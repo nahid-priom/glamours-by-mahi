@@ -25,4 +25,8 @@ describe('reported route breadcrumbs', () => {
   it('resolves /stores as top-level (not under Settings)', () => {
     expect(resolveBreadcrumbs('/stores')).toEqual([{ label: 'Stores' }])
   })
+
+  it('resolves /suppliers as top-level (not under Accounts)', () => {
+    expect(resolveBreadcrumbs('/suppliers')).toEqual([{ label: 'Suppliers' }])
+  })
 })

@@ -190,19 +190,15 @@ const STATIC_TRAILS: Array<{ pattern: RegExp; crumbs: BreadcrumbCrumb[] }> = [
   },
   {
     pattern: /^\/suppliers\/new\/?$/,
-    crumbs: [{ label: 'Accounts', to: '/accounts' }, { label: 'Suppliers', to: '/suppliers' }, { label: 'New' }],
+    crumbs: [{ label: 'Suppliers', to: '/suppliers' }, { label: 'New' }],
   },
   {
     pattern: /^\/suppliers\/import\/?$/,
-    crumbs: [
-      { label: 'Accounts', to: '/accounts' },
-      { label: 'Suppliers', to: '/suppliers' },
-      { label: 'Import' },
-    ],
+    crumbs: [{ label: 'Suppliers', to: '/suppliers' }, { label: 'Import' }],
   },
   {
     pattern: /^\/suppliers\/?$/,
-    crumbs: [{ label: 'Accounts', to: '/accounts' }, { label: 'Supplier directory', to: '/suppliers' }],
+    crumbs: [{ label: 'Suppliers' }],
   },
   {
     pattern: /^\/customers\/new\/?$/,
