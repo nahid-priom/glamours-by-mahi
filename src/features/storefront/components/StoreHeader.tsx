@@ -81,39 +81,39 @@ export function StoreHeader() {
 
         {/* Main header — FULL burgundy like reference (not white) */}
         <div className="bg-[#4A0E1A]">
-          <div className="sf-container flex h-[72px] max-w-[1440px] items-center gap-3 sm:h-[88px] lg:gap-6">
+          <div className="sf-container flex h-16 max-w-[1440px] items-center gap-1.5 sm:h-[88px] sm:gap-3 lg:gap-6">
             <button
               type="button"
-              className="-ml-1 grid h-11 w-11 place-items-center rounded-lg text-white hover:bg-white/10 lg:hidden"
+              className="-ml-1 grid h-10 w-10 place-items-center rounded-lg text-white hover:bg-white/10 lg:hidden"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <MahiCrestLogo />
+            <MahiCrestLogo className="min-w-0" />
 
             <div className="hidden min-w-0 flex-1 md:flex">
               <HeaderSearch className="mx-auto w-full max-w-[640px]" variant="onBurgundy" />
             </div>
 
-            <div className="ml-auto flex shrink-0 items-center gap-1.5 text-white sm:gap-4">
+            <div className="ml-auto flex shrink-0 items-center gap-0.5 text-white sm:gap-3 lg:gap-4">
               <button
                 type="button"
                 onClick={openSearch}
-                className="rounded-full p-2.5 text-white hover:bg-white/10 md:hidden"
+                className="rounded-full p-2 text-white hover:bg-white/10 md:hidden"
                 aria-label="Search"
               >
-                <Search className="h-6 w-6" />
+                <Search className="h-5 w-5 sm:h-6 sm:w-6" />
               </button>
               <PWAInstallButton />
 
               <Link
                 to="/account/wishlist"
-                className="relative flex flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-white transition hover:bg-white/10"
+                className="relative flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:px-2 sm:py-1.5"
               >
                 <span className="relative">
-                  <Heart className="h-7 w-7" strokeWidth={1.75} />
+                  <Heart className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.75} />
                   <Badge count={wishlistIds.size} />
                 </span>
                 <span className="hidden text-xs font-medium text-white/90 sm:block">Wishlist</span>
@@ -121,10 +121,10 @@ export function StoreHeader() {
 
               <Link
                 to="/account"
-                className="relative flex flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-white transition hover:bg-white/10"
+                className="relative flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:px-2 sm:py-1.5"
               >
                 <span className="relative flex items-center gap-0.5">
-                  <User className="h-7 w-7" strokeWidth={1.75} />
+                  <User className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.75} />
                   <ChevronDown className="hidden h-3.5 w-3.5 opacity-80 sm:block" aria-hidden />
                 </span>
                 <span className="hidden text-xs font-medium text-white/90 sm:block">My Account</span>
@@ -133,11 +133,11 @@ export function StoreHeader() {
               <button
                 type="button"
                 onClick={openCart}
-                className="relative flex flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-white transition hover:bg-white/10"
+                className="relative flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:px-2 sm:py-1.5"
                 aria-label="Cart"
               >
                 <span className="relative inline-flex">
-                  <ShoppingCart className="h-7 w-7" strokeWidth={1.75} />
+                  <ShoppingCart className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.75} />
                   <Badge count={itemCount} />
                 </span>
                 <span className="hidden text-xs font-medium text-white/90 sm:block">Cart</span>
