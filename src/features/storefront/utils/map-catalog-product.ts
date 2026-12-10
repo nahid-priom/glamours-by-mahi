@@ -122,7 +122,7 @@ export async function mapCatalogToStorefront(row: CatalogProductRow): Promise<St
     stock,
     store_id: ECOMMERCE_STORE_ID,
     store_name: ECOMMERCE_STORE_NAME,
-    status: stock > 0 ? 'active' : 'out_of_stock',
+    status: !row.is_active ? 'inactive' : stock > 0 ? 'active' : 'out_of_stock',
     created_at: row.created_at,
     updated_at: row.updated_at,
     deleted_at: null,

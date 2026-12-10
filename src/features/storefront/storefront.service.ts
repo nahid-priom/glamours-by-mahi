@@ -91,6 +91,15 @@ function isShopVisible(product: StorefrontProduct): boolean {
   return product.status === 'active' && product.stock > 0
 }
 
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items]
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}
+
 const STATUS_TIMELINE: OrderStatus[] = ['New', 'Confirmed', 'Packed', 'Courier Booked', 'Shipped', 'Delivered']
 
 // Products manually excluded from the storefront "Best Sellers" section.
@@ -178,6 +187,11 @@ export const storefrontService = {
     return [...all]
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .slice(0, limit)
+  },
+
+  async getRandomProducts(limit = 12): Promise<StorefrontProduct[]> {
+    const all = (await loadCatalog()).filter((product) => product.status !== 'inactive')
+    return shuffle(all).slice(0, limit)
   },
 
   async getByStyle(style: StyleTag, limit = 12): Promise<StorefrontProduct[]> {

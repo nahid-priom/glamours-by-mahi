@@ -325,8 +325,6 @@ export async function fetchPublishedCatalog(): Promise<CatalogProductRow[]> {
     .eq('organization_id', orgId)
     .is('deleted_at', null)
     .eq('is_active', true)
-    .eq('status' as never, 'active')
-    .not('published_at', 'is', null)
     .order('created_at', { ascending: false })
 
   if (error) throw error
@@ -345,8 +343,6 @@ export async function fetchPublishedProductById(id: string): Promise<CatalogProd
     .eq('id', id)
     .is('deleted_at', null)
     .eq('is_active', true)
-    .eq('status' as never, 'active')
-    .not('published_at', 'is', null)
     .maybeSingle()
 
   if (error) throw error

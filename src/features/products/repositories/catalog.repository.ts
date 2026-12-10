@@ -121,18 +121,29 @@ export async function getCategoryProductCounts(): Promise<{
   uncategorized: number
   categories: CategoryProductCount[]
 }> {
-  const { data, error } = await supabase
-    .from('products')
-    .select('id, category_id, categories(id, name)')
-    .is('deleted_at', null)
-
-  if (error) throw error
-
-  const rows = (data ?? []) as Array<{
+  type ProductCategoryRow = {
     id: string
     category_id: string | null
     categories: { id: string; name: string } | null
-  }>
+  }
+
+  // Supabase projects commonly cap a response at 1,000 rows. Fetch every page
+  // so the sidebar total and per-category counts match the catalog KPIs.
+  const rows: ProductCategoryRow[] = []
+  const pageSize = 1_000
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('products')
+      .select('id, category_id, categories(id, name)')
+      .is('deleted_at', null)
+      .range(from, from + pageSize - 1)
+
+    if (error) throw error
+
+    const page = (data ?? []) as ProductCategoryRow[]
+    rows.push(...page)
+    if (page.length < pageSize) break
+  }
 
   let uncategorized = 0
   const counts = new Map<string, CategoryProductCount>()
