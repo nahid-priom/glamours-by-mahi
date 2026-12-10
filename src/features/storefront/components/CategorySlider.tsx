@@ -38,7 +38,7 @@ export function CategorySlider() {
             <CategoryImage
               src={getCategoryFallback(cat.slug)}
               alt={cat.label}
-              className="rounded-2xl border border-[var(--sf-border)] bg-white transition duration-300 group-hover:-translate-y-0.5 group-hover:border-[var(--sf-primary)] group-hover:shadow-[0_16px_40px_-24px_rgba(255,63,127,0.45)]"
+              className="rounded-2xl border border-[var(--sf-border)] bg-white transition duration-300 group-hover:-translate-y-1 group-hover:border-[var(--sf-gold)] group-hover:shadow-[var(--sf-shadow-hover)]"
               imgClassName="transition-transform duration-300 group-hover:scale-105"
             />
             <h3 className="mt-2 line-clamp-1 text-xs font-semibold text-[var(--sf-ink)] sm:text-sm">

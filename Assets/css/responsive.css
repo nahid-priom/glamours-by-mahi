@@ -1,0 +1,11 @@
+/* 3:1 hero + three 5:1 cards, with 2 gaps. Side column width follows from the aspect ratios. */
+.mahi-container { width: min(100% - 32px, 1480px); margin-inline: auto; min-width: 0; }
+.mahi-hero-grid { --mahi-gap: 12px; display:grid; grid-template-columns: minmax(0,1fr) minmax(0,calc(35.7142857% - 30px)); gap:var(--mahi-gap); align-items:start; }
+.mahi-promo-stack { display:grid; gap:var(--mahi-gap); min-width:0; }
+.mahi-hero-grid > .mahi-banner { aspect-ratio:3/1; }
+.mahi-promo-stack .mahi-banner { aspect-ratio:5/1; }
+.mahi-product-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; }
+.mahi-category-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; }
+@media (max-width: 1199px) { .mahi-product-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (max-width: 767px) { .mahi-container { width:calc(100% - 24px); } .mahi-hero-grid { grid-template-columns:minmax(0,1fr); } .mahi-hero-grid > .mahi-banner { aspect-ratio:11/4; } .mahi-promo-stack { grid-template-columns:repeat(2,minmax(0,1fr)); } .mahi-promo-stack .mahi-banner { aspect-ratio:9/4; } .mahi-promo-stack .mahi-banner:last-child { grid-column:1/-1; } .mahi-product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } .mahi-category-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (prefers-reduced-motion: reduce) { .mahi-theme *, .mahi-theme *::before, .mahi-theme *::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important; } }

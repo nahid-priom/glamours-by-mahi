@@ -29,14 +29,14 @@ export function buildBadges(product: StorefrontProduct, discount: number): Badge
   if (product.onSale && discount > 0) {
     candidates.push({
       label: `-${discount}%`,
-      className: 'bg-[#FF3F7F] text-white',
+      className: 'bg-[var(--sf-cta)] text-white',
       priority: 1,
     })
   }
   if (product.isFeatured || product.isTrending) {
     candidates.push({
       label: 'HOT',
-      className: 'bg-[#22171C] text-white',
+      className: 'bg-[var(--sf-rose)] text-white',
       priority: 2,
     })
   }
@@ -50,14 +50,21 @@ export function buildBadges(product: StorefrontProduct, discount: number): Badge
   if (product.isBestSeller) {
     candidates.push({
       label: 'Bestseller',
-      className: 'bg-[#22171C]/90 text-white backdrop-blur-sm',
+      className: 'bg-[var(--sf-primary)]/95 text-white backdrop-blur-sm',
+      priority: 4,
+    })
+  }
+  if (product.isNew) {
+    candidates.push({
+      label: 'New',
+      className: 'bg-[var(--sf-gold)] text-[var(--sf-primary)]',
       priority: 4,
     })
   }
   if (product.isLimited) {
     candidates.push({
       label: 'Limited',
-      className: 'bg-white/95 text-[#22171C] backdrop-blur-sm',
+      className: 'bg-white/95 text-[var(--sf-ink)] backdrop-blur-sm',
       priority: 5,
     })
   }

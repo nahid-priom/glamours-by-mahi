@@ -16,7 +16,7 @@ export function BrandMark({ variant = 'stacked', className, animate = false, lig
     return (
       <span className={cn('font-serif text-base font-semibold tracking-wide', titleClass, className)}>
         <span className={cn(animate && 'brand-gradient-text')}>{brandConfig.displayLine1}</span>{' '}
-        <span className={cn(!animate && 'text-[#E11D48]')}>{brandConfig.displayLine2}</span>
+        <span className={cn(!animate && 'text-[var(--sf-rose)]')}>{brandConfig.displayLine2}</span>
       </span>
     )
   }
@@ -41,16 +41,17 @@ export function BrandMark({ variant = 'stacked', className, animate = false, lig
     <div className={cn('min-w-0', className)}>
       <p
         className={cn(
-          'text-[10px] font-semibold uppercase tracking-[0.28em]',
-          animate ? 'brand-gradient-text' : subClass,
+          'text-[10px] font-semibold uppercase tracking-[0.22em]',
+          light ? 'text-white/70' : 'text-[#4A0E1A]',
         )}
       >
         {brandConfig.displayLine1}
       </p>
       <p
         className={cn(
-          'mt-0.5 font-serif text-xl font-semibold tracking-[0.18em]',
-          light ? 'text-white' : titleClass,
+          'mt-0.5 font-serif text-xl font-semibold tracking-[0.14em]',
+          light ? 'text-white' : 'text-[#A6094D]',
+          animate && !light && 'brand-gradient-text',
         )}
       >
         {brandConfig.displayLine2}

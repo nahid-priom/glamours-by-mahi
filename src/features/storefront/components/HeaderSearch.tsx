@@ -10,6 +10,8 @@ import { useOnClickOutside } from '../hooks/useOnClickOutside'
 
 type HeaderSearchProps = {
   className?: string
+  /** White pill on burgundy header bar (desktop reference) */
+  variant?: 'default' | 'onBurgundy'
 }
 
 /**
@@ -17,7 +19,8 @@ type HeaderSearchProps = {
  * dropdown aligned to the field. Enter (or a suggestion click) performs the
  * existing `/search` navigation and product routing.
  */
-export function HeaderSearch({ className }: HeaderSearchProps) {
+export function HeaderSearch({ className, variant = 'default' }: HeaderSearchProps) {
+  const onBurgundy = variant === 'onBurgundy'
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -58,9 +61,16 @@ export function HeaderSearch({ className }: HeaderSearchProps) {
   return (
     <div ref={wrapperRef} className={cn('relative', className)}>
       <form onSubmit={handleSubmit} role="search">
-        <div className="group relative flex h-11 items-center rounded-2xl border border-[var(--sf-border)] bg-white transition-colors focus-within:border-[var(--sf-primary)] focus-within:ring-2 focus-within:ring-[var(--sf-primary)]/30">
+        <div
+          className={cn(
+            'group relative flex h-12 items-center overflow-hidden rounded-full shadow-sm transition-colors',
+            onBurgundy
+              ? 'border-0 bg-white focus-within:ring-2 focus-within:ring-[#FF477E]/35'
+              : 'border border-[#FFC6D8] bg-[#FFFAFC] focus-within:border-[#FF477E] focus-within:ring-2 focus-within:ring-[#FF477E]/20',
+          )}
+        >
           <Search
-            className="pointer-events-none absolute left-3.5 h-4 w-4 text-[var(--sf-primary)]"
+            className="pointer-events-none absolute left-4 h-4 w-4 text-[#A6094D]"
             aria-hidden
           />
           <input
@@ -78,20 +88,26 @@ export function HeaderSearch({ className }: HeaderSearchProps) {
                 inputRef.current?.blur()
               }
             }}
-            placeholder="Search products, categories or brands…"
-            aria-label="Search products, categories or brands"
-            className="h-full w-full min-w-0 flex-1 rounded-2xl bg-transparent pl-10 pr-10 text-sm text-[var(--sf-ink)] outline-none placeholder:text-[var(--sf-muted)]/80 [&::-webkit-search-cancel-button]:appearance-none"
+            placeholder="Search for products, brands, categories…"
+            aria-label="Search for products, brands, categories"
+            className="h-full w-full min-w-0 flex-1 bg-transparent pl-11 pr-[6.75rem] text-sm text-[#2E2328] outline-none placeholder:text-[#71616A]/75 [&::-webkit-search-cancel-button]:appearance-none"
           />
           {query ? (
             <button
               type="button"
               onClick={clear}
               aria-label="Clear search"
-              className="absolute right-2 grid h-7 w-7 place-items-center rounded-full text-[var(--sf-muted)] transition-colors hover:bg-[var(--sf-primary-soft)] hover:text-[var(--sf-primary)]"
+              className="absolute right-[5.9rem] grid h-7 w-7 place-items-center rounded-full text-[#71616A] transition-colors hover:bg-[#FFEEF4] hover:text-[#A6094D]"
             >
               <X className="h-4 w-4" aria-hidden />
             </button>
           ) : null}
+          <button
+            type="submit"
+            className="absolute right-1.5 top-1.5 bottom-1.5 rounded-full bg-[#FF477E] px-5 text-sm font-semibold text-white transition hover:bg-[#C91D51]"
+          >
+            Search
+          </button>
         </div>
       </form>
 

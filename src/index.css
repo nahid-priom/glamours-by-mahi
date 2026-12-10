@@ -1,25 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  /* Premium pink beauty/fashion storefront */
-  --color-primary: #ff3f7f;
-  --color-primary-hover: #d91e5b;
-  --color-primary-dark: #d91e5b;
-  --color-primary-light: #ffe3ec;
-  --color-primary-soft: #fff1f6;
-  --color-rose: #f7b4c9;
-  --color-sidebar: #0f172a;
-  --color-success: #168f5c;
-  --color-warning: #f59e0b;
-  --color-danger: #d92d20;
-  --color-text-primary: #0f172a;
-  --color-text-muted: #64748b;
-  --color-border: #e2e8f0;
-  --color-background: #f8fafc;
+  /* Glamorous Gallery by Mahi — burgundy luxury storefront */
+  --color-primary: #4a0e1a;
+  --color-primary-hover: #701b30;
+  --color-primary-dark: #2d070f;
+  --color-primary-light: #ffe4ed;
+  --color-primary-soft: #ffeef4;
+  --color-rose: #a6094d;
+  --color-sidebar: #2d070f;
+  --color-success: #15803d;
+  --color-warning: #b45309;
+  --color-danger: #dc2626;
+  --color-text-primary: #2e2328;
+  --color-text-muted: #71616a;
+  --color-border: #ffc6d8;
+  --color-background: #fffafc;
   --color-surface: #ffffff;
-  --color-surface-soft: #fff1f6;
+  --color-surface-soft: #ffeef4;
   --color-card: #ffffff;
-  --font-sans: "Manrope", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", "Hind Siliguri", Inter, ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Playfair Display", Georgia, serif;
 }
 
@@ -34,17 +34,25 @@
 :root {
   --pwa-install-bar-height: 0px;
   --app-header-height: 4rem;
-  --sf-primary: #ff3f7f;
-  --sf-primary-hover: #d91e5b;
-  --sf-primary-light: #ffe3ec;
-  --sf-primary-soft: #fff1f6;
-  --sf-rose: #f7b4c9;
-  --sf-ink: #22171c;
-  --sf-muted: #6f6268;
-  --sf-bg: #fff9fb;
+  --sf-primary: #4a0e1a;
+  --sf-primary-hover: #701b30;
+  --sf-primary-light: #ffe4ed;
+  --sf-primary-soft: #ffeef4;
+  --sf-cta: #ff477e;
+  --sf-cta-hover: #c91d51;
+  --sf-rose: #a6094d;
+  --sf-gold: #d4af37;
+  --sf-gold-light: #f3d77c;
+  --sf-champagne: #fff6d6;
+  --sf-ink: #2e2328;
+  --sf-muted: #71616a;
+  --sf-bg: #fffafc;
   --sf-surface: #ffffff;
-  --sf-border: #f1dce4;
+  --sf-border: #ffc6d8;
+  --sf-divider: #f3e5eb;
   --sf-container: 1440px;
+  --sf-shadow-card: 0 4px 16px rgba(74, 14, 26, 0.06);
+  --sf-shadow-hover: 0 18px 40px -18px rgba(74, 14, 26, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -70,12 +78,12 @@
 .brand-gradient-text {
   background: linear-gradient(
     90deg,
-    #e11d48,
-    #ff3f7f,
-    #6366f1,
-    #059669,
-    #d97706,
-    #e11d48
+    #4a0e1a,
+    #a6094d,
+    #d4af37,
+    #ff477e,
+    #701b30,
+    #4a0e1a
   );
   background-size: 300% 100%;
   -webkit-background-clip: text;
@@ -94,7 +102,7 @@
   inset: 0;
   border-radius: inherit;
   padding: 1px;
-  background: linear-gradient(90deg, #e11d48, #6366f1, #059669, #ff3f7f, #e11d48);
+  background: linear-gradient(90deg, #4a0e1a, #d4af37, #a6094d, #ff477e, #4a0e1a);
   background-size: 300% 100%;
   animation: brand-gradient-shift 8s ease infinite;
   -webkit-mask:

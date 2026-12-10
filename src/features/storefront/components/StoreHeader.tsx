@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import {
-  ChevronDown,
-  Heart,
-  LayoutGrid,
-  Menu,
-  Search,
-  ShoppingBag,
-  User,
-  X,
-} from 'lucide-react'
-import { formatBDT } from '@/lib/format'
+import { ChevronDown, Heart, Menu, Search, ShoppingCart, User, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useCart } from '../cart.context'
 import { useStorefrontUI } from '../storefront-ui.context'
@@ -21,29 +11,22 @@ import { UtilityBar } from './UtilityBar'
 import { categoryShopUrl } from '../lib/category-links'
 import { CategoryMegaMenu } from './CategoryMegaMenu'
 import { HeaderSearch } from './HeaderSearch'
-import { brandConfig } from '@/config/brand'
-import { BrandMark } from '@/components/brand/BrandMark'
+import { HeaderIconNav } from './HeaderIconNav'
+import { MahiCrestLogo } from './MahiCrestLogo'
+import { HEADER_NAV_LINKS } from '../lib/mahi-assets'
 
 const MEGA_MENU_ID = 'storefront-category-menu'
 
-function BrandLogo({ className }: { className?: string }) {
+function Badge({ count }: { count: number }) {
   return (
-    <Link
-      to="/"
-      aria-label={`${brandConfig.name} — home`}
-      className={cn(
-        'block w-[150px] shrink-0 sm:w-[200px]',
-        'rounded-md outline-none focus-visible:ring-2 focus-visible:ring-[var(--sf-primary)]/50',
-        className,
-      )}
-    >
-      <BrandMark variant="stacked" animate />
-    </Link>
+    <span className="absolute -right-2 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF477E] px-1 text-[11px] font-bold leading-none text-white">
+      {count}
+    </span>
   )
 }
 
 export function StoreHeader() {
-  const { itemCount, total, wishlistIds } = useCart()
+  const { itemCount, wishlistIds } = useCart()
   const { openSearch, openCart } = useStorefrontUI()
   const location = useLocation()
   const [scrolled, setScrolled] = useState(false)
@@ -61,13 +44,11 @@ export function StoreHeader() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // Close menu + drawer after any route navigation.
   useEffect(() => {
     setMegaOpen(false)
     setDrawerOpen(false)
   }, [location.pathname, location.search])
 
-  // Escape closes the mobile navigation drawer.
   useEffect(() => {
     if (!drawerOpen) return
     const onKey = (event: KeyboardEvent) => {
@@ -78,23 +59,19 @@ export function StoreHeader() {
   }, [drawerOpen])
 
   const closeMega = useCallback(() => setMegaOpen(false), [])
-
   const dismissMega = useCallback(() => {
     setMegaOpen(false)
     categoriesTriggerRef.current?.focus()
   }, [])
 
-  // Close the desktop mega menu on any pointer press outside the trigger+menu.
   useOnClickOutside(megaWrapperRef, closeMega, megaOpen)
 
   return (
     <>
       <header
         className={cn(
-          'fixed left-0 right-0 z-50 transition-all duration-300',
-          scrolled || megaOpen
-            ? 'border-b border-[var(--sf-border)] bg-white/95 shadow-[0_8px_30px_-12px_rgba(255,63,127,0.18)] backdrop-blur-md'
-            : 'bg-[var(--sf-bg)]/90 backdrop-blur-sm',
+          'fixed left-0 right-0 z-50 transition-shadow duration-300',
+          (scrolled || megaOpen) && 'shadow-[0_10px_30px_-12px_rgba(45,7,15,0.45)]',
         )}
         style={{
           top: 'calc(var(--pwa-install-bar-height, 0px) + env(safe-area-inset-top, 0px))',
@@ -102,110 +79,90 @@ export function StoreHeader() {
       >
         <UtilityBar />
 
-        <div className="relative">
-          <div className="sf-container flex h-[60px] max-w-[1440px] items-center gap-3 sm:h-[72px] lg:gap-5">
+        {/* Main header — FULL burgundy like reference (not white) */}
+        <div className="bg-[#4A0E1A]">
+          <div className="sf-container flex h-[72px] max-w-[1440px] items-center gap-3 sm:h-[88px] lg:gap-6">
             <button
               type="button"
-              className="-ml-1 grid h-11 w-11 place-items-center rounded-lg text-[var(--sf-ink)] transition-colors hover:bg-[var(--sf-primary-soft)] lg:hidden"
+              className="-ml-1 grid h-11 w-11 place-items-center rounded-lg text-white hover:bg-white/10 lg:hidden"
               onClick={() => setDrawerOpen(true)}
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <BrandLogo />
+            <MahiCrestLogo />
 
-            {/* display:contents wrapper keeps the trigger in the flex row while
-                grouping it with the absolutely-positioned menu for outside-click
-                detection. */}
-            <div ref={megaWrapperRef} className="contents">
-              {menuCategories.length > 0 ? (
-                <button
-                  ref={categoriesTriggerRef}
-                  type="button"
-                  onClick={() => setMegaOpen((prev) => !prev)}
-                  aria-expanded={megaOpen}
-                  aria-controls={MEGA_MENU_ID}
-                  aria-haspopup="true"
-                  className={cn(
-                    'hidden h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--sf-primary)]/50 lg:flex',
-                    megaOpen
-                      ? 'bg-[var(--sf-primary)]'
-                      : 'bg-[var(--sf-ink)] hover:bg-[var(--sf-primary)]',
-                  )}
-                >
-                  <LayoutGrid className="h-4 w-4" aria-hidden />
-                  Categories
-                  <ChevronDown
-                    className={cn('h-4 w-4 transition-transform', megaOpen && 'rotate-180')}
-                    aria-hidden
-                  />
-                </button>
-              ) : null}
-
-              <div className="hidden lg:contents">
-                <CategoryMegaMenu
-                  id={MEGA_MENU_ID}
-                  open={megaOpen}
-                  categories={menuCategories}
-                  onClose={dismissMega}
-                  onNavigate={closeMega}
-                />
-              </div>
+            <div className="hidden min-w-0 flex-1 md:flex">
+              <HeaderSearch className="mx-auto w-full max-w-[640px]" variant="onBurgundy" />
             </div>
 
-            <div className="hidden min-w-0 flex-1 justify-center md:flex">
-              <HeaderSearch className="w-full max-w-[600px]" />
-            </div>
-
-            <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 text-white sm:gap-4">
               <button
                 type="button"
                 onClick={openSearch}
-                className="rounded-full p-2.5 text-[var(--sf-ink)] hover:bg-[var(--sf-primary-soft)] md:hidden"
+                className="rounded-full p-2.5 text-white hover:bg-white/10 md:hidden"
                 aria-label="Search"
-                title="Search"
               >
-                <Search className="h-5 w-5" />
+                <Search className="h-6 w-6" />
               </button>
               <PWAInstallButton />
-              <Link
-                to="/account"
-                className="hidden rounded-full p-2.5 text-[var(--sf-ink)] hover:bg-[var(--sf-primary-soft)] sm:block"
-                aria-label="Account"
-                title="My account"
-              >
-                <User className="h-5 w-5" />
-              </Link>
+
               <Link
                 to="/account/wishlist"
-                className="relative hidden rounded-full p-2.5 text-[var(--sf-ink)] hover:bg-[var(--sf-primary-soft)] sm:block"
-                aria-label="Wishlist"
-                title="Wishlist"
+                className="relative flex flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-white transition hover:bg-white/10"
               >
-                <Heart className="h-5 w-5" />
-                {wishlistIds.size > 0 ? (
-                  <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--sf-primary)] text-[9px] font-bold text-white">
-                    {wishlistIds.size}
-                  </span>
-                ) : null}
+                <span className="relative">
+                  <Heart className="h-7 w-7" strokeWidth={1.75} />
+                  <Badge count={wishlistIds.size} />
+                </span>
+                <span className="hidden text-xs font-medium text-white/90 sm:block">Wishlist</span>
               </Link>
+
+              <Link
+                to="/account"
+                className="relative flex flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-white transition hover:bg-white/10"
+              >
+                <span className="relative flex items-center gap-0.5">
+                  <User className="h-7 w-7" strokeWidth={1.75} />
+                  <ChevronDown className="hidden h-3.5 w-3.5 opacity-80 sm:block" aria-hidden />
+                </span>
+                <span className="hidden text-xs font-medium text-white/90 sm:block">My Account</span>
+              </Link>
+
               <button
                 type="button"
                 onClick={openCart}
-                className="relative flex items-center gap-2 rounded-full p-2.5 text-[var(--sf-ink)] hover:bg-[var(--sf-primary-soft)]"
+                className="relative flex flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-white transition hover:bg-white/10"
                 aria-label="Cart"
-                title="Cart"
               >
-                <ShoppingBag className="h-5 w-5" />
-                <span className="hidden text-sm font-semibold xl:inline">{formatBDT(total)}</span>
-                {itemCount > 0 ? (
-                  <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--sf-primary)] text-[9px] font-bold text-white xl:static xl:ml-0 xl:h-5 xl:w-5 xl:text-[10px]">
-                    {itemCount}
-                  </span>
-                ) : null}
+                <span className="relative inline-flex">
+                  <ShoppingCart className="h-7 w-7" strokeWidth={1.75} />
+                  <Badge count={itemCount} />
+                </span>
+                <span className="hidden text-xs font-medium text-white/90 sm:block">Cart</span>
               </button>
             </div>
+          </div>
+        </div>
+
+        {/* White icon nav row */}
+        <div ref={megaWrapperRef} className="relative bg-white">
+          <HeaderIconNav
+            showCategoriesButton
+            onOpenCategories={() => setMegaOpen((prev) => !prev)}
+            categoriesOpen={megaOpen}
+            categoriesButtonRef={categoriesTriggerRef}
+            categoriesControlsId={MEGA_MENU_ID}
+          />
+          <div className="hidden lg:block">
+            <CategoryMegaMenu
+              id={MEGA_MENU_ID}
+              open={megaOpen && menuCategories.length > 0}
+              categories={menuCategories}
+              onClose={dismissMega}
+              onNavigate={closeMega}
+            />
           </div>
         </div>
       </header>
@@ -214,109 +171,80 @@ export function StoreHeader() {
         <div className="fixed inset-0 z-[60] lg:hidden">
           <button
             type="button"
-            className="absolute inset-0 bg-[var(--sf-ink)]/40"
+            className="absolute inset-0 bg-black/40"
             onClick={() => setDrawerOpen(false)}
             aria-label="Close menu"
           />
-          <div className="absolute left-0 top-0 flex h-full w-[min(340px,90vw)] flex-col bg-[var(--sf-bg)] shadow-xl">
-            <div className="flex items-center justify-between border-b border-[var(--sf-border)] px-5 py-4">
-              <BrandLogo />
+          <div className="absolute left-0 top-0 flex h-full w-[min(340px,90vw)] flex-col bg-white shadow-xl">
+            <div className="flex items-center justify-between bg-[#4A0E1A] px-4 py-4">
+              <MahiCrestLogo />
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close"
-                className="rounded-lg p-2"
+                className="rounded-lg p-2 text-white"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className="flex-1 overflow-y-auto p-4" aria-label="Categories">
-              <p className="px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--sf-muted)]">
-                Categories
-              </p>
-              <ul className="mt-1">
-                {menuCategories.map((category) => {
-                  const expanded = expandedCategoryId === category.id
-                  const hasChildren = category.children.length > 0
-                  return (
-                    <li key={category.id} className="border-b border-[var(--sf-border)]/60 last:border-0">
-                      <div className="flex items-center">
-                        <Link
-                          to={categoryShopUrl(category.slug)}
-                          className="min-h-[44px] flex-1 px-3 py-3 text-sm font-semibold text-[var(--sf-ink)]"
-                          onClick={() => setDrawerOpen(false)}
+            <nav className="flex-1 overflow-y-auto p-4" aria-label="Menu">
+              <ul className="mb-4">
+                {HEADER_NAV_LINKS.map((item) => (
+                  <li key={item.label}>
+                    <Link
+                      to={item.to}
+                      className="flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#2E2328]"
+                      onClick={() => setDrawerOpen(false)}
+                    >
+                      <img src={item.icon} alt="" className="h-6 w-6 object-contain" aria-hidden />
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              {menuCategories.map((category) => {
+                const expanded = expandedCategoryId === category.id
+                const hasChildren = category.children.length > 0
+                return (
+                  <div key={category.id} className="border-b border-[#F3E5EB]">
+                    <div className="flex items-center">
+                      <Link
+                        to={categoryShopUrl(category.slug)}
+                        className="min-h-[44px] flex-1 px-3 py-3 text-sm font-semibold"
+                        onClick={() => setDrawerOpen(false)}
+                      >
+                        {category.name}
+                      </Link>
+                      {hasChildren ? (
+                        <button
+                          type="button"
+                          className="grid h-11 w-11 place-items-center"
+                          aria-expanded={expanded}
+                          onClick={() => setExpandedCategoryId(expanded ? null : category.id)}
                         >
-                          {category.name}
-                        </Link>
-                        {hasChildren ? (
-                          <button
-                            type="button"
-                            className="grid h-11 w-11 shrink-0 place-items-center text-[var(--sf-muted)]"
-                            aria-expanded={expanded}
-                            aria-label={`${expanded ? 'Collapse' : 'Expand'} ${category.name}`}
-                            onClick={() =>
-                              setExpandedCategoryId(expanded ? null : category.id)
-                            }
-                          >
-                            <ChevronDown
-                              className={cn('h-4 w-4 transition-transform', expanded && 'rotate-180')}
-                            />
-                          </button>
-                        ) : null}
-                      </div>
-                      {expanded && hasChildren ? (
-                        <ul className="mb-2 space-y-0.5 pl-4">
-                          {category.children.map((child) => (
-                            <li key={child.id}>
-                              <Link
-                                to={categoryShopUrl(child.slug)}
-                                className="block min-h-[44px] rounded-lg px-3 py-2.5 text-sm text-[var(--sf-muted)]"
-                                onClick={() => setDrawerOpen(false)}
-                              >
-                                {child.name}
-                              </Link>
-                            </li>
-                          ))}
-                          <li>
+                          <ChevronDown className={cn('h-4 w-4', expanded && 'rotate-180')} />
+                        </button>
+                      ) : null}
+                    </div>
+                    {expanded && hasChildren ? (
+                      <ul className="mb-2 pl-4">
+                        {category.children.map((child) => (
+                          <li key={child.id}>
                             <Link
-                              to={categoryShopUrl(category.slug)}
-                              className="block min-h-[44px] rounded-lg px-3 py-2.5 text-sm font-semibold text-[var(--sf-primary)]"
+                              to={categoryShopUrl(child.slug)}
+                              className="block min-h-[44px] px-3 py-2.5 text-sm text-[#71616A]"
                               onClick={() => setDrawerOpen(false)}
                             >
-                              View All {category.name}
+                              {child.name}
                             </Link>
                           </li>
-                        </ul>
-                      ) : null}
-                    </li>
-                  )
-                })}
-              </ul>
-
-              <div className="mt-4 space-y-1 border-t border-[var(--sf-border)] pt-3">
-                <Link
-                  to="/account"
-                  className="block min-h-[44px] rounded-xl px-3 py-2.5 text-sm font-medium"
-                  onClick={() => setDrawerOpen(false)}
-                >
-                  My account
-                </Link>
-                <Link
-                  to="/account/wishlist"
-                  className="block min-h-[44px] rounded-xl px-3 py-2.5 text-sm font-medium"
-                  onClick={() => setDrawerOpen(false)}
-                >
-                  Wishlist
-                </Link>
-                <Link
-                  to="/track-order"
-                  className="block min-h-[44px] rounded-xl px-3 py-2.5 text-sm font-medium"
-                  onClick={() => setDrawerOpen(false)}
-                >
-                  Track order
-                </Link>
-                <PWAInstallButton variant="menu" onAfterClick={() => setDrawerOpen(false)} />
-              </div>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                )
+              })}
+              <PWAInstallButton variant="menu" onAfterClick={() => setDrawerOpen(false)} />
             </nav>
           </div>
         </div>
