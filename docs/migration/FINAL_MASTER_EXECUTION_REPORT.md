@@ -31,7 +31,7 @@ Production Release Status: OWNER ACCEPTANCE PENDING — not PRODUCTION READY
 | Complete purchase headers | 2,339 / 55 blocked | 2,394 / 0 blocked | DB counts | PASS |
 | Purchase item recovery | 0 | **8,735** items; 154 source-404 tagged | detail API + 404 register | **FINALIZED** (documented gap) |
 | Five-branch inventory | Unverified/BLOCKED | 0 diff all 5 branches | branch-stock-reconciliation | PASS |
-| Customer and supplier balances | current_due retained | **151 XLSX ledgers PASS** purchase/payment/due; 26 extras inactive | supplier-151-ledger-reconciliation | PASS (Mode B + HOLD 151) |
+| Customer and supplier balances | current_due retained | **39,104 final customers** + ledger 156k; **151** supplier XLSX; stock sync 30,577 (0 vs Amar) | customer-master-merge + stock-sync | PASS |
 | Financial transactions | 0 Amar FT | still 0 Amar FT | discovery | BLOCKED |
 | All ERP reports | pending | 28 routes inventoried; key aggregates PASS | report-reconciliation.json | PARTIALLY_VERIFIED |
 | Production build and UAT | pending | typecheck/lint/build PASS; full UAT NOT_RUN | build logs | PARTIALLY_VERIFIED |

@@ -1,11 +1,3 @@
-import {
-  Banknote,
-  RotateCcw,
-  ShoppingBag,
-  TrendingUp,
-  Wallet,
-  CircleDollarSign,
-} from 'lucide-react'
 import { DashboardKpiCard } from '@/features/dashboard/components/DashboardKpiCard'
 
 interface SalesKpiRowProps {
@@ -20,11 +12,10 @@ interface SalesKpiRowProps {
 
 export function SalesKpiRow(props: SalesKpiRowProps) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 [&>*]:min-w-0">
       <DashboardKpiCard
         title="Today's Sales"
         value={props.todaySales}
-        icon={ShoppingBag}
         tone="rose"
         trend={props.todayTrend}
         trendLabel="vs yesterday"
@@ -32,7 +23,6 @@ export function SalesKpiRow(props: SalesKpiRowProps) {
       <DashboardKpiCard
         title="This Month Sales"
         value={props.monthSales}
-        icon={TrendingUp}
         tone="blue"
         trend={0}
         trendLabel="this month"
@@ -40,7 +30,6 @@ export function SalesKpiRow(props: SalesKpiRowProps) {
       <DashboardKpiCard
         title="Collections"
         value={props.collections}
-        icon={Banknote}
         tone="green"
         trend={0}
         trendLabel="collected"
@@ -48,7 +37,6 @@ export function SalesKpiRow(props: SalesKpiRowProps) {
       <DashboardKpiCard
         title="Outstanding Due"
         value={props.outstandingDue}
-        icon={Wallet}
         tone="amber"
         trend={0}
         trendLabel="receivable"
@@ -56,7 +44,6 @@ export function SalesKpiRow(props: SalesKpiRowProps) {
       <DashboardKpiCard
         title="Returns"
         value={props.returns}
-        icon={RotateCcw}
         tone="slate"
         trend={0}
         trendLabel="this month"
@@ -64,7 +51,6 @@ export function SalesKpiRow(props: SalesKpiRowProps) {
       <DashboardKpiCard
         title="Average Order Value"
         value={props.averageOrderValue}
-        icon={CircleDollarSign}
         tone="blue"
         trend={0}
         trendLabel="AOV"

@@ -1,20 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Banknote,
-  Building2,
-  Calendar,
-  Loader2,
-  Package,
-  RotateCcw,
-  ShoppingBag,
-  Store,
-  TrendingUp,
-  Users,
-} from 'lucide-react'
+import { Calendar, Loader2, Store } from 'lucide-react'
 import { AppDateField } from '@/components/date-picker'
 import { useAuth } from '@/features/auth/auth.context'
 import { queryKeys } from '@/lib/query/keys'
@@ -176,7 +163,6 @@ export function DashboardPage() {
         size="primary"
         title={salesTitle}
         value={data.kpis.todaySales}
-        icon={Banknote}
         tone="rose"
         trend={meaningfulTrend(data.kpis.trends.sales, data.kpis.todaySales)}
         sparkline={salesSpark}
@@ -186,7 +172,6 @@ export function DashboardPage() {
         size="primary"
         title={collectionTitle}
         value={data.kpis.todayCollection}
-        icon={ArrowDownRight}
         tone="green"
         trend={meaningfulTrend(data.kpis.trends.collection, data.kpis.todayCollection)}
         sparkline={collectionSpark}
@@ -196,7 +181,6 @@ export function DashboardPage() {
         size="primary"
         title={expensesTitle}
         value={data.kpis.todayExpenses}
-        icon={ArrowUpRight}
         tone="amber"
         trend={meaningfulTrend(data.kpis.trends.expenses, data.kpis.todayExpenses)}
         to={`/accounts/expenses${filterSuffix}`}
@@ -205,7 +189,6 @@ export function DashboardPage() {
         size="primary"
         title={profitTitle}
         value={data.kpis.profitToday ?? 0}
-        icon={TrendingUp}
         tone="blue"
         trend={meaningfulTrend(data.kpis.trends.profit, data.kpis.profitToday ?? 0)}
         to={`/reports/profit${filterSuffix}`}
@@ -218,7 +201,6 @@ export function DashboardPage() {
       <DashboardKpiCard
         title="Customer Due"
         value={data.kpis.customerDue}
-        icon={Users}
         tone="violet"
         trendLabel="current balance"
         to={`/customers?due=1${filterSuffix ? `&${filterSuffix.slice(1)}` : ''}`}
@@ -226,7 +208,6 @@ export function DashboardPage() {
       <DashboardKpiCard
         title="Supplier Due"
         value={data.kpis.supplierDue}
-        icon={Building2}
         tone="slate"
         trendLabel="current balance"
         to={`/suppliers?due=1${filterSuffix ? `&${filterSuffix.slice(1)}` : ''}`}
@@ -234,7 +215,6 @@ export function DashboardPage() {
       <DashboardKpiCard
         title="Low Stock"
         value={data.kpis.lowStockCount}
-        icon={Package}
         tone="amber"
         valueAsCount
         trendLabel="current"
@@ -243,7 +223,6 @@ export function DashboardPage() {
       <DashboardKpiCard
         title="Online Orders"
         value={data.kpis.onlineOrders ?? 0}
-        icon={ShoppingBag}
         tone="violet"
         valueAsCount
         trendLabel="in range"
@@ -252,7 +231,6 @@ export function DashboardPage() {
       <DashboardKpiCard
         title="Returns"
         value={data.kpis.returnsToday ?? 0}
-        icon={RotateCcw}
         tone="rose"
         valueAsCount
         trendLabel="in range"
@@ -261,7 +239,6 @@ export function DashboardPage() {
       <DashboardKpiCard
         title="Total Products"
         value={data.kpis.totalProducts ?? 0}
-        icon={Package}
         tone="amber"
         valueAsCount
         trendLabel="active catalog"
@@ -393,8 +370,12 @@ export function DashboardPage() {
 
       {data ? (
         <>
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">{primaryKpis}</div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">{secondaryKpis}</div>
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3 [&>*]:min-w-0">
+            {primaryKpis}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 [&>*]:min-w-0">
+            {secondaryKpis}
+          </div>
 
           {/* Mid row: Quick Actions (left) + Sales & Collection (right) — height-matched, no stretch gap */}
           <div className="grid items-start gap-3 lg:grid-cols-12">

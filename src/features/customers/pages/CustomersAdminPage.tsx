@@ -82,7 +82,7 @@ export function CustomersAdminPage() {
   const dueOnly = searchParams.get('due') === '1'
 
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState('active')
   const [sortBy, setSortBy] = useState<CustomerSortKey>('name')
   const [viewMode, setViewMode] = useState<CustomerDirectoryViewMode>('cards')
   const [page, setPage] = useState(1)

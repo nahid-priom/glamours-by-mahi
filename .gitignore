@@ -48,3 +48,7 @@ migration/amar-solution/target-maps.json
 migration/amar-solution/.session*
 migration/cache/
 scripts/amar_migration/.cache/
+amarsolution_migration_data/
+amarsolution_migration_data.zip
+MAHI_ERP_151_LEDGERS_45_SUMMARIES_HOLD*/
+MAHI_ERP_151_LEDGERS_45_SUMMARIES_HOLD*.zip
