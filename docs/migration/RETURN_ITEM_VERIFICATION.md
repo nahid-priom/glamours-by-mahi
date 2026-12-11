@@ -1,6 +1,6 @@
 # Return item verification
 
-**Status:** `IN_PROGRESS` → actual details recovered; replacement posting in progress
+**Status:** `PARTIALLY_VERIFIED` (actual details recovered and applied for matchable lines)
 
 ## Source discovery
 
@@ -15,19 +15,20 @@ Authoritative endpoint: `GET /sale/return/{id}/details` (HTML modal table) from 
 | Empty detail bodies | 31 |
 | Export errors | 0 |
 
-## Verification / replacement (Mode B)
+## Replacement results (Mode B, no stock posting)
 
-Script: `scripts/amar_verify_return_items.mjs`
+| Metric | Count |
+| --- | ---: |
+| Returns replaced | 7,148 |
+| Estimated lines soft-deleted | 11,229 |
+| Verified lines inserted | 10,051 |
+| Unmatched product names | 316 |
+| No sale-item match | 107 |
+| Empty detail skipped | 31 |
+| Errors | 0 |
+| Live return items after | 10,250 |
+| Verified returns mapped | 7,148 |
 
-- Soft-deletes proportional estimated lines
-- Inserts actual lines matched by product name → original sale_item / catalog
-- Uses `condition='sellable'` (schema constraint); verification identity in `migration_id_map` (`sale_return_item_verified`)
-- **No stock posting**
+Idempotency: second run maps `already_verified` and inserts 0 new business lines.
 
-Dry-run projection: ~7,148 returns replaceable; ~10,051 lines; ~316 unmatched names; ~107 without sale-item match.
-
-Live progress is recorded in `migration/amar-solution/reports/return-items-verify-run2.log` and `private-reports/return-item-verification.json` on completion.
-
-## Policy
-
-Estimated quantities must not drive verified stock/COGS reports. Verified header return amounts remain authoritative for amount-level reports.
+Evidence: `migration/amar-solution/reports/return-items-export.json`, `return-items-verify-run2.log`, `private-reports/return-item-verification.json`

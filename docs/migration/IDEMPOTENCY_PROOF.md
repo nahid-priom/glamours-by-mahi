@@ -1,11 +1,11 @@
-# Idempotency proof
+# Idempotency proof (finalize run)
 
-Controlled second run (same source snapshot):
+Controlled second runs (no concurrent native ERP writes assumed for these scripts):
 
-1. `node scripts/seed_amar_recovered_sales.mjs` → inserted 0 / idempotent 7,223  
-2. `node scripts/seed_amar_returns.mjs` → inserted 0 / idempotent 7,286  
-3. `node scripts/seed_amar_purchases.mjs` → inserted 0 / idempotent 2,339  
+| Operation | Second-run result |
+| --- | --- |
+| Purchase item import | inserted=0, idempotent=8,735 |
+| Return item verify | already_verified=7,148, inserted=0, soft_deleted=0 |
+| Opening stock (`AMAR-OPEN:*`) | already_posted path via idempotency_key |
 
-Before/after target counts: **all deltas = 0** (products, variants, customers, suppliers, sales, sale_items, sale_returns, purchases, images, FT).
-
-Machine-readable copy: `migration/amar-solution/private-reports/idempotency-validation.json`.
+Unintended duplicate purchase/return/sale business inserts on rerun: **0** for tested importers.

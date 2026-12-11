@@ -3,7 +3,8 @@
 **Org:** `aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa`  
 **Target:** `vahqinuminrcjpussimn`  
 **Mode:** B (historical sales/returns/purchases as reporting rows; no stock/FT replay)  
-**Final status:** `DATA MIGRATION VERIFIED — FINANCIAL HISTORY INCOMPLETE`
+**Final status:** `OPERATIONAL READY — HISTORICAL LIMITATIONS DOCUMENTED`  
+(prior label `DATA MIGRATION VERIFIED — FINANCIAL HISTORY INCOMPLETE` remains accurate for FT/cashbook scope)
 
 ## Live target counts (post idempotency)
 
