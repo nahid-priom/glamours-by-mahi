@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Loader2, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -8,21 +8,31 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useToast } from '@/components/ui/toast'
+import { PageShell } from '@/components/layout/PageShell'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
+import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/features/auth/auth-session'
-import { formatBDT } from '@/lib/format'
+import { formatBDT, formatNumber } from '@/lib/format'
 import { queryKeys } from '@/lib/query/keys'
+import { toastRpcError } from '@/lib/errors/rpc-error'
 import { CustomerRatingStars } from '@/features/customer-rating'
+import { CustomerCard } from '../components/CustomerCard'
+import {
+  CustomerDirectoryFilters,
+  type CustomerSortKey,
+} from '../components/CustomerDirectoryFilters'
+import { CustomerDirectoryKPIs } from '../components/CustomerDirectoryKPIs'
+import type { CustomerDirectoryViewMode } from '../types/customer-profile.types'
+import { formatActivityDate } from '../utils/customer-display'
 import {
   createCustomer,
-  listCustomers,
+  getCustomerDirectorySummary,
+  listCustomerDirectoryCards,
   softDeleteCustomer,
   updateCustomer,
   type Customer,
+  type CustomerDirectoryCard,
 } from '../repositories/customers.repository'
-import { supabase } from '@/lib/supabase/client'
-import { toastRpcError } from '@/lib/errors/rpc-error'
 
 type FormState = {
   name: string
@@ -44,77 +54,71 @@ const empty: FormState = {
   status: 'active',
 }
 
+const pageSize = 30
+
+function sortKeyToRpc(sort: CustomerSortKey): string {
+  switch (sort) {
+    case 'due':
+      return 'due'
+    case 'activity':
+      return 'activity'
+    case 'spent':
+      return 'spent'
+    case 'paid':
+      return 'paid'
+    case 'orders':
+      return 'orders'
+    default:
+      return 'name'
+  }
+}
+
 export function CustomersAdminPage() {
   const { profile } = useAuth()
   const { toast } = useToast()
   const qc = useQueryClient()
+  const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const dueOnly = searchParams.get('due') === '1'
+
   const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const [sortBy, setSortBy] = useState<CustomerSortKey>('name')
+  const [viewMode, setViewMode] = useState<CustomerDirectoryViewMode>('cards')
   const [page, setPage] = useState(1)
   const [open, setOpen] = useState(false)
-  const [editing, setEditing] = useState<Customer | null>(null)
+  const [editing, setEditing] = useState<Customer | CustomerDirectoryCard | null>(null)
   const [form, setForm] = useState<FormState>(empty)
 
-  const filters = useMemo(
-    () => ({ search, page, pageSize: 30, dueOnly }),
-    [search, page, dueOnly],
+  useEffect(() => {
+    if (location.pathname === '/customers/new') {
+      setEditing(null)
+      setForm(empty)
+      setOpen(true)
+    }
+  }, [location.pathname])
+
+  const cardFilters = useMemo(
+    () => ({
+      search,
+      status: status || null,
+      dueOnly,
+      page,
+      pageSize,
+      sortBy: sortKeyToRpc(sortBy),
+      sortDir: sortBy === 'name' ? ('asc' as const) : ('desc' as const),
+    }),
+    [search, status, dueOnly, page, sortBy],
   )
-  const { data, isLoading, error } = useQuery({
-    queryKey: queryKeys.customersAdmin(filters),
-    queryFn: () => listCustomers(filters),
+
+  const { data: summary, isLoading: summaryLoading } = useQuery({
+    queryKey: queryKeys.customerDirectorySummary({}),
+    queryFn: () => getCustomerDirectorySummary(),
   })
 
-  const customerIds = (data?.items ?? []).map((r) => r.id)
-  const { data: ratingMap = {} } = useQuery({
-    queryKey: ['customer-ratings-batch', customerIds],
-    queryFn: async () => {
-      if (customerIds.length === 0) {
-        return {} as Record<string, { score: number | null; status: 'unrated' | 'provisional' | 'rated' }>
-      }
-      const client = supabase as unknown as {
-        from: (t: string) => {
-          select: (cols: string) => {
-            in: (col: string, vals: string[]) => {
-              is: (
-                col: string,
-                val: null,
-              ) => PromiseLike<{
-                data: Array<{
-                  customer_id: string
-                  score: number | null
-                  rating_status: string | null
-                }> | null
-                error: { message: string } | null
-              }>
-            }
-          }
-        }
-      }
-      const { data: rows, error: ratingError } = await client
-        .from('customer_rating_summaries')
-        .select('customer_id, score, rating_status')
-        .in('customer_id', customerIds)
-        .is('deleted_at', null)
-      if (ratingError) {
-        return {} as Record<string, { score: number | null; status: 'unrated' | 'provisional' | 'rated' }>
-      }
-      const map: Record<string, { score: number | null; status: 'unrated' | 'provisional' | 'rated' }> =
-        {}
-      for (const row of rows ?? []) {
-        const status =
-          row.rating_status === 'provisional' || row.rating_status === 'rated'
-            ? row.rating_status
-            : 'unrated'
-        map[row.customer_id] = {
-          score: row.score == null ? null : Number(row.score),
-          status,
-        }
-      }
-      return map
-    },
-    enabled: customerIds.length > 0,
-    staleTime: 60_000,
+  const { data, isLoading, error } = useQuery({
+    queryKey: queryKeys.customerDirectoryCards(cardFilters),
+    queryFn: () => listCustomerDirectoryCards(cardFilters),
   })
 
   const saveMutation = useMutation({
@@ -135,7 +139,10 @@ export function CustomersAdminPage() {
       return createCustomer(profile.organization_id, payload)
     },
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['customers'] })
       void qc.invalidateQueries({ queryKey: ['customers-admin'] })
+      void qc.invalidateQueries({ queryKey: ['customer-directory-summary'] })
+      void qc.invalidateQueries({ queryKey: ['customer-directory-cards'] })
       toast(editing ? 'Customer updated' : 'Customer created')
       setOpen(false)
       setEditing(null)
@@ -147,7 +154,10 @@ export function CustomersAdminPage() {
   const deleteMutation = useMutation({
     mutationFn: softDeleteCustomer,
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['customers'] })
       void qc.invalidateQueries({ queryKey: ['customers-admin'] })
+      void qc.invalidateQueries({ queryKey: ['customer-directory-summary'] })
+      void qc.invalidateQueries({ queryKey: ['customer-directory-cards'] })
       toast('Customer deleted')
     },
     onError: (e: Error) => toastRpcError(toast, e),
@@ -159,7 +169,7 @@ export function CustomersAdminPage() {
     setOpen(true)
   }
 
-  function openEdit(row: Customer) {
+  function openEdit(row: Customer | CustomerDirectoryCard) {
     setEditing(row)
     setForm({
       name: row.name,
@@ -175,15 +185,23 @@ export function CustomersAdminPage() {
     setOpen(true)
   }
 
-  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / 30))
+  function setDueOnly(next: boolean) {
+    const params = new URLSearchParams(searchParams)
+    if (next) params.set('due', '1')
+    else params.delete('due')
+    setSearchParams(params, { replace: true })
+    setPage(1)
+  }
+
+  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize))
+  const items = data?.items ?? []
 
   return (
-    <div className="mx-auto w-full max-w-6xl min-w-0 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-[#111827]">Customers</h1>
-          <p className="text-sm text-[#6B7280]">Supabase-backed customer directory and dues.</p>
-        </div>
+    <PageShell
+      title="Customer directory"
+      description="Manage customers, track dues, sales and collections in one place."
+      className="mx-auto max-w-6xl"
+      actions={
         <div className="flex flex-wrap gap-2">
           <PermissionGate permission="customers.import">
             <Button size="sm" variant="outline" asChild>
@@ -200,126 +218,146 @@ export function CustomersAdminPage() {
             </Button>
           </PermissionGate>
         </div>
-      </div>
+      }
+    >
+      <CustomerDirectoryKPIs summary={summary} isLoading={summaryLoading} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          placeholder="Search name, phone, email…"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value)
-            setPage(1)
-          }}
-          className="max-w-sm"
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant={dueOnly ? 'default' : 'outline'}
-          onClick={() => {
-            const next = new URLSearchParams(searchParams)
-            if (dueOnly) next.delete('due')
-            else next.set('due', '1')
-            setSearchParams(next, { replace: true })
-            setPage(1)
-          }}
-        >
-          Due only
-        </Button>
-      </div>
+      <CustomerDirectoryFilters
+        search={search}
+        onSearchChange={(v) => {
+          setSearch(v)
+          setPage(1)
+        }}
+        status={status}
+        onStatusChange={(v) => {
+          setStatus(v)
+          setPage(1)
+        }}
+        dueOnly={dueOnly}
+        onDueOnlyChange={setDueOnly}
+        sortBy={sortBy}
+        onSortByChange={(v) => {
+          setSortBy(v)
+          setPage(1)
+        }}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+      />
 
       {isLoading ? (
-        <div className="flex items-center gap-2 text-sm text-[#6B7280]">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Loading customers…
         </div>
       ) : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load customers.</p> : null}
 
-      <div className="rounded-xl border border-border bg-white">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>District</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Rating</TableHead>
-              <TableHead className="text-right">Due</TableHead>
-              <TableHead className="text-right">Spent</TableHead>
-              <TableHead className="w-24" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(data?.items ?? []).map((row) => (
-              <TableRow key={row.id}>
-                <TableCell>
-                  <Link
-                    to={`/customers/${row.id}?tab=ledger`}
-                    className="font-medium text-[#E11D48] hover:underline"
-                  >
-                    {row.name}
-                  </Link>
-                </TableCell>
-                <TableCell className="text-[#6B7280]">{row.phone}</TableCell>
-                <TableCell className="text-[#6B7280]">{row.district || '—'}</TableCell>
-                <TableCell>
-                  <Badge
-                    variant={
-                      row.status === 'active'
-                        ? 'success'
-                        : row.status === 'blocked'
-                          ? 'danger'
-                          : 'default'
-                    }
-                  >
-                    {row.status}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {ratingMap[row.id] ? (
-                    <CustomerRatingStars
-                      score={ratingMap[row.id].score}
-                      status={ratingMap[row.id].status}
-                    />
-                  ) : (
-                    <span className="text-xs text-[#9CA3AF]">Unrated</span>
-                  )}
-                </TableCell>
-                <TableCell className="text-right text-[#E11D48]">
-                  {Number(row.current_due) > 0 ? formatBDT(Number(row.current_due)) : '—'}
-                </TableCell>
-                <TableCell className="text-right">{formatBDT(Number(row.total_spent))}</TableCell>
-                <TableCell>
-                  <PermissionGate permission="customers.manage">
-                    <div className="flex justify-end gap-1">
-                      <Button size="icon" variant="ghost" onClick={() => openEdit(row)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => {
-                          if (confirm(`Delete ${row.name}?`)) deleteMutation.mutate(row.id)
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4 text-[#E11D48]" />
-                      </Button>
-                    </div>
-                  </PermissionGate>
-                </TableCell>
+      {viewMode === 'cards' ? (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {items.map((row) => (
+            <CustomerCard key={row.id} customer={row} />
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-border bg-white">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Rating</TableHead>
+                <TableHead className="text-right">Due</TableHead>
+                <TableHead className="text-right">Collected</TableHead>
+                <TableHead className="text-right">Orders</TableHead>
+                <TableHead>Last activity</TableHead>
+                <TableHead className="w-24" />
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        {!isLoading && (data?.items.length ?? 0) === 0 ? (
-          <p className="p-6 text-center text-sm text-[#6B7280]">No customers found.</p>
-        ) : null}
-      </div>
+            </TableHeader>
+            <TableBody>
+              {items.map((row) => {
+                const ratingStatus =
+                  row.rating_status === 'provisional' || row.rating_status === 'rated'
+                    ? row.rating_status
+                    : 'unrated'
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell>
+                      <Link
+                        to={`/customers/${row.id}?tab=ledger`}
+                        className="font-medium text-[#E11D48] hover:underline"
+                      >
+                        {row.name}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      <div>{row.phone || '—'}</div>
+                      <div className="text-xs">{row.district || row.email || ''}</div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          row.status === 'active'
+                            ? 'success'
+                            : row.status === 'blocked'
+                              ? 'danger'
+                              : 'default'
+                        }
+                      >
+                        {row.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <CustomerRatingStars score={row.rating} status={ratingStatus} />
+                    </TableCell>
+                    <TableCell className="text-right font-medium text-[#E11D48]">
+                      {Number(row.current_due) > 0 ? formatBDT(Number(row.current_due)) : '—'}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {formatBDT(row.total_paid)}
+                    </TableCell>
+                    <TableCell className="text-right text-sm tabular-nums">
+                      {formatNumber(row.order_count)}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {formatActivityDate(row.last_activity_at)}
+                    </TableCell>
+                    <TableCell>
+                      <PermissionGate permission="customers.manage">
+                        <div className="flex justify-end gap-1">
+                          <Button size="icon" variant="ghost" onClick={() => openEdit(row)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => {
+                              if (confirm(`Delete ${row.name}?`)) deleteMutation.mutate(row.id)
+                            }}
+                          >
+                            <Trash2 className="h-4 w-4 text-[#E11D48]" />
+                          </Button>
+                        </div>
+                      </PermissionGate>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      {!isLoading && items.length === 0 ? (
+        <p className="text-center text-sm text-muted-foreground">No customers found.</p>
+      ) : null}
 
       <div className="flex justify-end gap-2">
         <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
           Prev
         </Button>
+        <span className="self-center text-sm text-muted-foreground">
+          Page {page} / {totalPages}
+        </span>
         <Button
           size="sm"
           variant="outline"
@@ -330,7 +368,16 @@ export function CustomersAdminPage() {
         </Button>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog
+        open={open}
+        onOpenChange={(v) => {
+          setOpen(v)
+          if (!v) {
+            setEditing(null)
+            setForm(empty)
+          }
+        }}
+      >
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit customer' : 'New customer'}</DialogTitle>
@@ -413,6 +460,6 @@ export function CustomersAdminPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </PageShell>
   )
 }

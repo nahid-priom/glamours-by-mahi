@@ -280,6 +280,7 @@ export type CustomerSaleSummary = {
   id: string
   invoice_no: string
   created_at: string
+  completed_at: string | null
   status: string
   payment_status: string
   grand_total: number
@@ -292,9 +293,12 @@ export async function listCustomerSales(
 ): Promise<CustomerSaleSummary[]> {
   const { data, error } = await supabase
     .from('sales')
-    .select('id, invoice_no, created_at, status, payment_status, grand_total, due_total')
+    .select(
+      'id, invoice_no, created_at, completed_at, status, payment_status, grand_total, due_total',
+    )
     .eq('customer_id', customerId)
     .is('deleted_at', null)
+    .order('completed_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .limit(limit)
   if (error) throw error
@@ -302,11 +306,121 @@ export async function listCustomerSales(
     id: row.id,
     invoice_no: row.invoice_no,
     created_at: row.created_at,
+    completed_at: (row as { completed_at?: string | null }).completed_at ?? null,
     status: row.status,
     payment_status: row.payment_status,
     grand_total: Number(row.grand_total ?? 0),
     due_total: Number(row.due_total ?? 0),
   }))
+}
+
+export type CustomerDirectorySummary = {
+  total_customers: number
+  total_sales: number
+  total_collections: number
+  current_due: number
+  completed_orders: number
+}
+
+export type CustomerDirectoryCard = Customer & {
+  total_paid: number
+  total_spent: number
+  order_count: number
+  last_activity_at: string | null
+  rating: number | null
+  rating_status: 'unrated' | 'provisional' | 'rated' | string
+}
+
+export async function getCustomerDirectorySummary(params?: {
+  branchId?: string | null
+}): Promise<CustomerDirectorySummary> {
+  const { data, error } = await (supabase as unknown as {
+    rpc: (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: Error | null }>
+  }).rpc('get_customer_directory_summary', {
+    p_branch_id: params?.branchId ?? null,
+  })
+  if (error) throw error
+  const raw = (data ?? {}) as Record<string, unknown>
+  return {
+    total_customers: Number(raw.total_customers ?? 0),
+    total_sales: Number(raw.total_sales ?? 0),
+    total_collections: Number(raw.total_collections ?? 0),
+    current_due: Number(raw.current_due ?? 0),
+    completed_orders: Number(raw.completed_orders ?? 0),
+  }
+}
+
+export async function listCustomerDirectoryCards(
+  filters: CustomerFilters & {
+    sortBy?: string
+    sortDir?: 'asc' | 'desc'
+    dueMin?: number | null
+    dueMax?: number | null
+    branchId?: string | null
+  } = {},
+): Promise<{ items: CustomerDirectoryCard[]; total: number }> {
+  const { data, error } = await (supabase as unknown as {
+    rpc: (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: Error | null }>
+  }).rpc('get_customer_directory_cards', {
+    p_search: filters.search?.trim() || null,
+    p_status: filters.status ?? null,
+    p_due_only: filters.dueOnly ?? false,
+    p_due_min: filters.dueMin ?? null,
+    p_due_max: filters.dueMax ?? null,
+    p_branch_id: filters.branchId ?? null,
+    p_sort_by: filters.sortBy ?? 'name',
+    p_sort_dir: filters.sortDir ?? 'asc',
+    p_page: filters.page ?? 1,
+    p_page_size: filters.pageSize ?? 30,
+  })
+  if (error) throw error
+  const raw = (data ?? {}) as Record<string, unknown>
+  const items = Array.isArray(raw.items) ? raw.items : []
+  return {
+    total: Number(raw.total_count ?? 0),
+    items: items.map((row) => {
+      const r = row as Record<string, unknown>
+      const ratingStatusRaw = String(r.rating_status ?? 'unrated')
+      const rating_status =
+        ratingStatusRaw === 'provisional' || ratingStatusRaw === 'rated'
+          ? ratingStatusRaw
+          : 'unrated'
+      return {
+        ...(r as unknown as Customer),
+        id: String(r.id),
+        name: String(r.name ?? ''),
+        phone: String(r.phone ?? ''),
+        email: (r.email as string | null) ?? null,
+        address: (r.address as string | null) ?? null,
+        district: (r.district as string | null) ?? null,
+        status: String(r.status ?? 'active'),
+        current_due: Number(r.current_due ?? 0),
+        current_advance: Number(r.current_advance ?? 0),
+        organization_id: String(r.organization_id ?? ''),
+        branch_id: (r.branch_id as string | null) ?? null,
+        barcode: (r.barcode as string | null) ?? null,
+        preferred_channel: (r.preferred_channel as string | null) ?? null,
+        notes: (r.notes as string | null) ?? null,
+        created_at: String(r.created_at ?? ''),
+        updated_at: String(r.updated_at ?? ''),
+        created_by: (r.created_by as string | null) ?? null,
+        updated_by: (r.updated_by as string | null) ?? null,
+        deleted_at: (r.deleted_at as string | null) ?? null,
+        total_paid: Number(r.total_paid ?? 0),
+        total_spent: Number(r.total_spent ?? 0),
+        order_count: Number(r.order_count ?? 0),
+        last_activity_at: (r.last_activity_at as string | null) ?? null,
+        rating: r.rating == null ? null : Number(r.rating),
+        rating_status,
+      }
+    }),
+  }
 }
 
 export const customersRepository = {
@@ -320,4 +434,6 @@ export const customersRepository = {
   listCustomerCollections,
   getCustomerLedgerStatement,
   listCustomerSales,
+  getCustomerDirectorySummary,
+  listCustomerDirectoryCards,
 }

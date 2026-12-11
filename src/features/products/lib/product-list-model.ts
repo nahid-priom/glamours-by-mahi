@@ -131,6 +131,13 @@ export function normalizeProductInventoryItem(
   }
 }
 
+function inStockRank(item: ProductInventoryViewModel): number {
+  // Prefer true in-stock, then low/negative with qty, then out of stock.
+  if (item.availableStock > 0 && item.stockStatus !== 'out_of_stock') return 0
+  if (item.availableStock > 0) return 1
+  return 2
+}
+
 export function sortProductInventoryItems(
   items: ProductInventoryViewModel[],
   sort: ProductCatalogSort | undefined,
@@ -139,6 +146,15 @@ export function sortProductInventoryItems(
   switch (sort) {
     case 'recently_added':
       sorted.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      break
+    case 'in_stock_first':
+      sorted.sort((a, b) => {
+        const byStock = inStockRank(a) - inStockRank(b)
+        if (byStock !== 0) return byStock
+        const byQty = b.availableStock - a.availableStock
+        if (byQty !== 0) return byQty
+        return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+      })
       break
     case 'stock_desc':
       sorted.sort((a, b) => b.availableStock - a.availableStock)

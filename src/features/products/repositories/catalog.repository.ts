@@ -26,6 +26,7 @@ export type ProductLifecycleStatus =
   | 'archived'
 
 export type ProductStockStatus =
+  | 'in_stock'
   | 'low_stock'
   | 'out_of_stock'
   | 'expiring_soon'
@@ -33,6 +34,7 @@ export type ProductStockStatus =
 export type ProductListSort =
   | 'recently_added'
   | 'name_asc'
+  | 'in_stock_first'
   | 'stock_desc'
   | 'stock_asc'
   | 'value_desc'
@@ -562,7 +564,11 @@ export async function listProducts(params: PageParams = {}): Promise<PagedResult
     }),
   )
 
-  if (stockFilter === 'low_stock') {
+  if (stockFilter === 'in_stock') {
+    items = items.filter(
+      (p) => (p.totalStock ?? 0) > Number(p.reorder_level ?? 0),
+    )
+  } else if (stockFilter === 'low_stock') {
     items = items.filter(
       (p) => (p.totalStock ?? 0) > 0 && (p.totalStock ?? 0) <= Number(p.reorder_level ?? 0),
     )
@@ -1435,14 +1441,16 @@ export async function getProductCatalogKpis(): Promise<ProductCatalogKpis> {
   }
 
   try {
-    const { data, error } = await untypedFrom('v_inventory_valuation_balances')
-      .select('stock_value')
-      .limit(5000)
-    if (!error && Array.isArray(data)) {
-      inventoryValue = data.reduce(
-        (sum: number, row: { stock_value?: number | null }) => sum + Number(row.stock_value ?? 0),
-        0,
-      )
+    // View has no stock_value column — use the valuation summary RPC.
+    const { data, error } = await untypedRpc('get_inventory_valuation_summary', {})
+    if (!error) {
+      const row = (Array.isArray(data) ? data[0] : data) as
+        | { total_stock_value?: number | null }
+        | null
+        | undefined
+      if (row?.total_stock_value != null) {
+        inventoryValue = Number(row.total_stock_value) || 0
+      }
     }
   } catch {
     inventoryValue = null

@@ -79,14 +79,9 @@ export function HomePage() {
     queryKey: ['storefront', 'recent'],
     queryFn: () => storefrontService.getRecentlyAdded(12),
   })
-  const { data: randomProducts, isLoading: l5 } = useQuery({
-    queryKey: ['storefront', 'random-home-products'],
-    queryFn: () => storefrontService.getRandomProducts(24),
-  })
 
-  const homepageBestSellers = bestSellers?.length ? bestSellers : randomProducts?.slice(0, 12)
-  const homepageNewArrivals = newArrivals?.length ? newArrivals : randomProducts?.slice(12, 24)
-
+  const homepageBestSellers = bestSellers ?? []
+  const homepageNewArrivals = newArrivals ?? []
   const beautyEssentials = (featured ?? trending ?? []).slice(0, 8)
   const fashionPicks = (newArrivals ?? []).slice(0, 8)
 
@@ -102,7 +97,7 @@ export function HomePage() {
           title="Best Sellers"
           to="/shop"
         />
-        {l3 || l5 ? <SectionSkeleton /> : <MasonryProducts products={homepageBestSellers ?? []} />}
+        {l3 ? <SectionSkeleton /> : <MasonryProducts products={homepageBestSellers} />}
       </section>
 
       <section className="bg-white py-10 lg:py-16">
@@ -112,11 +107,11 @@ export function HomePage() {
             title="New Arrivals"
             to="/category/new-arrival"
           />
-          {l1 || l5 ? (
+          {l1 ? (
             <SectionSkeleton />
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-              {homepageNewArrivals?.map((p) => (
+              {homepageNewArrivals.map((p) => (
                 <ProductCard key={p.id} product={p} />
               ))}
             </div>

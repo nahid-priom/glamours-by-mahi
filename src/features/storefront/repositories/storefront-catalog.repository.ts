@@ -319,18 +319,27 @@ async function mapRawProduct(
 export async function fetchPublishedCatalog(): Promise<CatalogProductRow[]> {
   const orgId = await resolveStorefrontOrgId()
   const fulfillment = await resolveStorefrontFulfillmentContext(orgId)
-  const { data, error } = await supabase
-    .from('products')
-    .select(PRODUCT_SELECT)
-    .eq('organization_id', orgId)
-    .is('deleted_at', null)
-    .eq('is_active', true)
-    .order('created_at', { ascending: false })
+  const pageSize = 1_000
+  const rows: RawProduct[] = []
 
-  if (error) throw error
-  return Promise.all(
-    ((data ?? []) as unknown as RawProduct[]).map((row) => mapRawProduct(row, fulfillment)),
-  )
+  // PostgREST caps a single response (often 1000). Page until we have every active product.
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from('products')
+      .select(PRODUCT_SELECT)
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .range(from, from + pageSize - 1)
+
+    if (error) throw error
+    const page = (data ?? []) as unknown as RawProduct[]
+    rows.push(...page)
+    if (page.length < pageSize) break
+  }
+
+  return Promise.all(rows.map((row) => mapRawProduct(row, fulfillment)))
 }
 
 export async function fetchPublishedProductById(id: string): Promise<CatalogProductRow | null> {

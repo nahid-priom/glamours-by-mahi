@@ -1,5 +1,5 @@
 import type { StorefrontProduct } from '../storefront.types'
-import { getDisplayCategory, getDisplayName, getDisplayPrice, getDisplayRating, getDisplayReviewCount, getDisplayStock } from '../utils/product-display'
+import { getDisplayCategory, getDisplayName, getDisplayPrice, getDisplayRating, getDisplayReviewCount } from '../utils/product-display'
 
 export interface BadgeItem {
   label: string
@@ -24,7 +24,6 @@ export function getCardPrice(product: StorefrontProduct): number {
 
 export function buildBadges(product: StorefrontProduct, discount: number): BadgeItem[] {
   const candidates: BadgeCandidate[] = []
-  const stock = getDisplayStock(product)
 
   if (product.onSale && discount > 0) {
     candidates.push({
@@ -38,13 +37,6 @@ export function buildBadges(product: StorefrontProduct, discount: number): Badge
       label: 'HOT',
       className: 'bg-[#22171C] text-white',
       priority: 2,
-    })
-  }
-  if (stock > 0 && stock <= 5) {
-    candidates.push({
-      label: 'Low Stock',
-      className: 'bg-amber-500 text-white',
-      priority: 3,
     })
   }
   if (product.isBestSeller) {
@@ -74,9 +66,8 @@ export function getProductDiscount(product: StorefrontProduct): number {
   return discount > 0 && discount < 100 ? discount : 0
 }
 
-export function showStockPill(product: StorefrontProduct): boolean {
-  const stock = getDisplayStock(product)
-  return stock > 5 && stock <= 8
+export function showStockPill(_product: StorefrontProduct): boolean {
+  return false
 }
 
 export function getCardRating(product: StorefrontProduct): number {

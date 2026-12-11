@@ -18,6 +18,10 @@ export const queryKeys = {
   customers: (q: string) => ['customers', q] as const,
   customersAdmin: (filters: Record<string, unknown> = {}) => ['customers-admin', filters] as const,
   customer: (id: string) => ['customer', id] as const,
+  customerDirectorySummary: (filters: Record<string, unknown> = {}) =>
+    ['customer-directory-summary', filters] as const,
+  customerDirectoryCards: (filters: Record<string, unknown> = {}) =>
+    ['customer-directory-cards', filters] as const,
   suppliers: (filters: Record<string, unknown> = {}) => ['suppliers', filters] as const,
   supplier: (id: string) => ['supplier', id] as const,
   supplierDirectorySummary: (filters: Record<string, unknown> = {}) =>

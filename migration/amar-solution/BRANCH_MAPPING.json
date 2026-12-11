@@ -1,0 +1,46 @@
+{
+  "organization_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "source_system": "amar_solution",
+  "mapping": {
+    "942": {
+      "amar_code": "HQ",
+      "amar_name": "Head Office Glamorous Gallery By Mahi",
+      "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1",
+      "target_code": "HQ",
+      "target_name": "Head Office / Central Warehouse"
+    },
+    "969": {
+      "amar_code": "B01",
+      "amar_name": "Branch 01 Glamorous Gallery By Mahi",
+      "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2",
+      "target_code": "BNG",
+      "target_name": "Bashundhara City"
+    },
+    "1150": {
+      "amar_code": "B02",
+      "amar_name": "Branch 02 Glamorous Gallery By Mahi",
+      "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb3",
+      "target_code": "JAM",
+      "target_name": "Jamuna Future Park"
+    },
+    "1530": {
+      "amar_code": "B03",
+      "amar_name": "Branch 03 Glamorous Gallery By Mahi",
+      "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb4",
+      "target_code": "GP",
+      "target_name": "Gulshan Pink City"
+    },
+    "1893": {
+      "amar_code": "B04",
+      "amar_name": "Glamorous Gallery By Mahi (Branch 04)",
+      "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb5",
+      "target_code": "MTJ",
+      "target_name": "Mirpur Taj Tower"
+    }
+  },
+  "notes": [
+    "Amar cutover branches only: HQ, BNG, JAM, GP, MTJ.",
+    "Legacy GGM (Glamorous Gallery By Mahi) and ZT (Zamzam Tower) are soft-deleted and filtered from UI.",
+    "Opening stock posted from /products-all?bussiness_id=… stock_qty per Amar business (scripts/seed_amar_opening_stock.mjs)."
+  ]
+}

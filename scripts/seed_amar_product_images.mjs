@@ -5,7 +5,6 @@ import { createClient } from '@supabase/supabase-js'
 import { Pool } from 'pg'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const organizationId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 const bucket = 'product-images'
 const concurrency = Math.max(1, Number.parseInt(process.env.IMAGE_IMPORT_CONCURRENCY ?? '8', 10) || 8)
 
@@ -28,6 +27,7 @@ function readEnvFile(filename) {
 }
 
 const env = { ...readEnvFile('.env.local'), ...readEnvFile('.env.e2e.local'), ...process.env }
+const organizationId = env.MIGRATION_ORG_ID?.trim() || 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 
 function required(name) {
   const value = env[name]?.trim()

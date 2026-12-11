@@ -197,12 +197,6 @@ export const ProductCard = memo(function ProductCard({
           )}
         </div>
 
-        <div className="mb-1.5 mt-0.5 h-3.5 text-[9px] font-medium">
-          <span className={outOfStock ? 'text-danger' : stock <= 5 ? 'text-warning' : 'text-success'}>
-            {outOfStock ? 'Out of stock' : stock <= 5 ? `Only ${stock} left` : 'In stock'}
-          </span>
-        </div>
-
         <button
           type="button"
           onClick={handleCta}

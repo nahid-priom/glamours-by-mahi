@@ -88,7 +88,12 @@ function applyStorefrontFilters(products: StorefrontProduct[], filters?: Storefr
 }
 
 function isShopVisible(product: StorefrontProduct): boolean {
-  return product.status === 'active' && product.stock > 0
+  // Show every active catalog product on the public site (including zero stock).
+  return product.status !== 'inactive'
+}
+
+function pickRandomVisible(products: StorefrontProduct[], limit: number): StorefrontProduct[] {
+  return shuffle(products.filter(isShopVisible)).slice(0, limit)
 }
 
 function shuffle<T>(items: T[]): T[] {
@@ -156,42 +161,35 @@ export const storefrontService = {
   },
 
   async getNewArrivals(limit = 12): Promise<StorefrontProduct[]> {
-    const all = (await loadCatalog()).filter(isShopVisible)
-    return all.filter((p) => p.isNew).slice(0, limit)
+    return pickRandomVisible(await loadCatalog(), limit)
   },
 
   async getTrending(limit = 12): Promise<StorefrontProduct[]> {
-    const all = (await loadCatalog()).filter(isShopVisible)
-    return all.filter((p) => p.isTrending).slice(0, limit)
+    return pickRandomVisible(await loadCatalog(), limit)
   },
 
   async getFeatured(limit = 8): Promise<StorefrontProduct[]> {
-    const all = (await loadCatalog()).filter(isShopVisible)
-    return all.filter((p) => p.isFeatured).slice(0, limit)
+    return pickRandomVisible(await loadCatalog(), limit)
   },
 
   async getBestSellers(limit = 16): Promise<StorefrontProduct[]> {
-    const all = (await loadCatalog()).filter(isShopVisible)
-    return all
-      .filter((p) => p.isBestSeller && !BEST_SELLER_EXCLUDED_NAMES.has(p.name.trim().toLowerCase()))
-      .slice(0, limit)
+    const all = await loadCatalog()
+    const eligible = all.filter(
+      (p) => isShopVisible(p) && !BEST_SELLER_EXCLUDED_NAMES.has(p.name.trim().toLowerCase()),
+    )
+    return shuffle(eligible).slice(0, limit)
   },
 
   async getLimited(limit = 6): Promise<StorefrontProduct[]> {
-    const all = (await loadCatalog()).filter(isShopVisible)
-    return all.filter((p) => p.isLimited).slice(0, limit)
+    return pickRandomVisible(await loadCatalog(), limit)
   },
 
   async getRecentlyAdded(limit = 12): Promise<StorefrontProduct[]> {
-    const all = (await loadCatalog()).filter(isShopVisible)
-    return [...all]
-      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, limit)
+    return pickRandomVisible(await loadCatalog(), limit)
   },
 
   async getRandomProducts(limit = 12): Promise<StorefrontProduct[]> {
-    const all = (await loadCatalog()).filter((product) => product.status !== 'inactive')
-    return shuffle(all).slice(0, limit)
+    return pickRandomVisible(await loadCatalog(), limit)
   },
 
   async getByStyle(style: StyleTag, limit = 12): Promise<StorefrontProduct[]> {

@@ -39,3 +39,12 @@ apps/attendance-mobile/.expo
 apps/attendance-mobile/android
 apps/attendance-mobile/ios
 apps/attendance-mobile/node_modules
+
+# AmarSolution migration artifacts (PII / large exports / private reports)
+migration/amar-solution/*.jsonl.gz
+migration/amar-solution/reports/
+migration/amar-solution/private-reports/
+migration/amar-solution/target-maps.json
+migration/amar-solution/.session*
+migration/cache/
+scripts/amar_migration/.cache/

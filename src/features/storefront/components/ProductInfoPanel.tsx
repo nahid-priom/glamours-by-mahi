@@ -13,7 +13,6 @@ import {
   getDisplayReviewCount,
   getDisplayStock,
   getOriginalPrice,
-  getStockStatus,
 } from '../utils/product-display'
 import type { VariantSelection } from '../hooks/useVariantSelection'
 import { VariantAttributePicker } from './VariantAttributePicker'
@@ -51,15 +50,8 @@ export function ProductInfoPanel({
 }: ProductInfoPanelProps) {
   const variant = selection.selectedVariant
   const stock = variant ? variant.stock : getDisplayStock(product)
-  const stockStatus = variant
-    ? variant.stock <= 0
-      ? 'out_of_stock'
-      : variant.stock <= 8
-        ? 'low_stock'
-        : 'in_stock'
-    : getStockStatus(product)
-  const discount = getDiscountPercent(product)
   const outOfStock = stock <= 0
+  const discount = getDiscountPercent(product)
   const displayPrice = variant?.sellingPrice ?? getDisplayPrice(product)
 
   return (
@@ -112,17 +104,8 @@ export function ProductInfoPanel({
           )}
         </div>
 
-        <p
-          className={cn(
-            'mt-3 text-sm font-medium',
-            stockStatus === 'in_stock' && 'text-green-600',
-            stockStatus === 'low_stock' && 'text-amber-600',
-            stockStatus === 'out_of_stock' && 'text-[#FF3F7F]',
-          )}
-        >
-          {stockStatus === 'in_stock' && `In stock — ${stock} available`}
-          {stockStatus === 'low_stock' && `Low stock — only ${stock} left`}
-          {stockStatus === 'out_of_stock' && 'Out of stock'}
+        <p className={cn('mt-3 text-sm font-medium', outOfStock ? 'text-[#FF3F7F]' : 'text-green-600')}>
+          {outOfStock ? 'Out of stock' : 'In stock'}
         </p>
       </div>
 
