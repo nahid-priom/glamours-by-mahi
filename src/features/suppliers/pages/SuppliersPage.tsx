@@ -77,7 +77,7 @@ export function SuppliersPage() {
   const dueOnly = searchParams.get('due') === '1'
 
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState('active')
   const [sortBy, setSortBy] = useState<SupplierSortKey>('name')
   const [viewMode, setViewMode] = useState<SupplierDirectoryViewMode>('cards')
   const [page, setPage] = useState(1)

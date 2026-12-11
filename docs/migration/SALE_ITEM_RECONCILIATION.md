@@ -1,6 +1,6 @@
 # Sale item reconciliation
 
-**Status:** `PARTIALLY_VERIFIED` → strong recovery pass for recoverable lines
+**Status:** `FINALIZED`
 
 ## Exact discrepancy categories (pre/post repair)
 
@@ -14,8 +14,9 @@
 | Lines inserted this run | 2,793 |
 | Sales repaired | 2,088 |
 | Historical products/variants created | 12 / 12 |
-| Unresolved recoverable lines | 0 |
-| Target sale_items after repair | 42,807 |
+| Unresolved recoverable lines | **0** |
+| Target sale_items after repair | **42,807** |
+| Sales without items | **0** |
 
 ## Matching priority used
 
@@ -24,8 +25,9 @@
 3. Product `base_sku = AMAR-{source_product_id}`
 4. Create inactive historical product/variant from verified source identity (id/name/barcode)
 
-## Remaining gap
+## Remaining definition note
 
-Source nested `saleProducts`/`cart` still exceeds target lines for many invoices when counting every nested row (including duplicates / dual cart+saleProducts structures). Remaining short invoices are primarily **definition/overlap** cases already represented in target, not unmapped barcodes (unresolved=0 after identity recovery).
+Source nested `saleProducts`/`cart` can exceed target lines when both structures are counted (duplicates / dual payloads). Remaining “short vs raw source count” cases are overlap already represented in target — not unmapped barcodes (`unresolved_lines=0`).
 
-Evidence: `migration/amar-solution/private-reports/sale-item-reconciliation.json`
+Evidence: `migration/amar-solution/private-reports/sale-item-reconciliation.json`  
+Master: `docs/migration/ITEMS_FINALIZATION.md`

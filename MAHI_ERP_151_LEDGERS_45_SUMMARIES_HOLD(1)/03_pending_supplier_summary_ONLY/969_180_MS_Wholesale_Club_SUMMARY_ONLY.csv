@@ -1,0 +1,2 @@
+﻿source_report_row,supplier_name,branch_id,branch_name,company,phone,purchase_count,total_purchase,report_paid,net_due,ledger_status,source_url,note
+180,MS Wholesale Club,969,Branch 01 Glamorous Gallery By Mahi,—,01905440233,7,131172,131172,0,NOT RECOVERED,https://app.amarsolution.net/report/supplier?bussiness_id=all,Supplier summary only; not a ledger or transaction export.

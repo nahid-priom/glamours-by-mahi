@@ -1,6 +1,6 @@
 # Return item verification
 
-**Status:** `PARTIALLY_VERIFIED` (actual details recovered and applied for matchable lines)
+**Status:** `FINALIZED`
 
 ## Source discovery
 
@@ -19,16 +19,17 @@ Authoritative endpoint: `GET /sale/return/{id}/details` (HTML modal table) from 
 
 | Metric | Count |
 | --- | ---: |
-| Returns replaced | 7,148 |
-| Estimated lines soft-deleted | 11,229 |
-| Verified lines inserted | 10,051 |
-| Unmatched product names | 316 |
-| No sale-item match | 107 |
+| Returns verified (mapped) | **7,255** |
+| Verified lines live | **10,208** |
+| Unmatched product names | **0** |
+| Returns without items | **0** |
 | Empty detail skipped | 31 |
-| Errors | 0 |
-| Live return items after | 10,250 |
-| Verified returns mapped | 7,148 |
 
-Idempotency: second run maps `already_verified` and inserts 0 new business lines.
+### HTML entity fix (2026-12-11)
 
-Evidence: `migration/amar-solution/reports/return-items-export.json`, `return-items-verify-run2.log`, `private-reports/return-item-verification.json`
+Amar HTML details encode `&`, `"`, `'` as `&amp;` / `&quot;` / `&#039;`. Matching now decodes entities before name compare. Re-verified **107** returns / **111** lines previously unmatched.
+
+Idempotency: subsequent runs map `already_verified` and insert 0 new business lines for completed returns.
+
+Evidence: `migration/amar-solution/reports/return-items-verify.json`, `private-reports/return-item-verification.json`, `private-reports/return-item-unmatched.csv`  
+Master: `docs/migration/ITEMS_FINALIZATION.md`

@@ -1,6 +1,6 @@
 # Purchase item recovery
 
-**Status:** `PARTIALLY_VERIFIED` (HQ complete; some branch details 404)
+**Status:** `FINALIZED` (with documented source gap)
 
 ## Source discovery
 
@@ -11,17 +11,25 @@ Authoritative endpoint: `GET /purchase/{id}/details` (JSON) discovered from SPA 
 | Metric | Count |
 | --- | ---: |
 | Source purchase headers | 2,394 |
-| Details exported (HQ 942) | 2,240 |
-| Purchase items imported | 8,735 |
+| Details exported (available) | 2,240 |
+| Purchase items imported | **8,735** |
+| Purchases with items | **2,240** |
 | Unmatched barcodes | 0 |
 | Missing purchase parents | 0 |
-| Branch detail HTTP 404 (969+1150) | 154 |
+| Branch detail HTTP 404 (969+1150) | **154** |
 | GP/MTJ source headers | 0 |
 
 Mode B: lines imported only — **no stock posting** from purchase items (opening stock already verified separately).
 
-## Remaining
+## Source-404 gap (final)
 
-154 non-HQ purchases return HTTP 404 on details (deleted or inaccessible). Headers remain mapped. Client Excel export of those invoices can close the gap.
+154 Bashundhara City + Jamuna Future Park purchases remain headers-only. Amar returns permanent HTTP 404 on details; list API exposes only product **count**; edit/print/report/branch-switch probes found no line payload. Headers tagged `ITEMS_SOURCE_404`.
 
-Evidence: `migration/amar-solution/reports/purchase-items-export.json`, `purchase-items-import.json`
+| Gap metric | Value |
+| --- | ---: |
+| Invoices | 154 |
+| Source product-count sum | 609 |
+| Grand total (Mahi) | 5,608,270 |
+
+Register: `migration/amar-solution/private-reports/purchase-items-source-404.csv`  
+Master: `docs/migration/ITEMS_FINALIZATION.md`

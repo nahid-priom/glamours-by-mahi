@@ -34,8 +34,21 @@ function readGz(file) {
   return text.split('\n').filter(Boolean).map((l) => JSON.parse(l))
 }
 
-function normName(s) {
+function decodeHtmlEntities(s) {
   return String(s || '')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#039;/g, "'")
+    .replace(/&#39;/g, "'")
+    .replace(/&apos;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(Number.parseInt(n, 16)))
+}
+
+function normName(s) {
+  return decodeHtmlEntities(s)
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim()

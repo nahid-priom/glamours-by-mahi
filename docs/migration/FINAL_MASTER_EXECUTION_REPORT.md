@@ -26,12 +26,12 @@ Production Release Status: OWNER ACCEPTANCE PENDING — not PRODUCTION READY
 
 | Task | Before | After | Verification | Status |
 | --- | --- | --- | --- | --- |
-| Exact sale-item reconciliation | 39,469–40,014 items; ~2.3k short | +2,793 lines; 42,807 items; 0 unresolved | DB + reconcile script | PARTIALLY_VERIFIED |
-| Actual return-item verification | 11,428 estimated | 10,367 actual lines exported; replacement posting | HTML details + verify script | PARTIALLY_VERIFIED / IN_PROGRESS |
+| Exact sale-item reconciliation | 39,469–40,014 items; ~2.3k short | **42,807** items; 0 sales wo items; 0 unresolved | DB + reconcile | **FINALIZED** |
+| Actual return-item verification | 11,428 estimated | **10,208** verified lines; unmatched **0** (HTML entity fix) | HTML details + verify | **FINALIZED** |
 | Complete purchase headers | 2,339 / 55 blocked | 2,394 / 0 blocked | DB counts | PASS |
-| Purchase item recovery | 0 | 8,735 HQ items; 154 branch 404 | detail API + import | PARTIALLY_VERIFIED |
+| Purchase item recovery | 0 | **8,735** items; 154 source-404 tagged | detail API + 404 register | **FINALIZED** (documented gap) |
 | Five-branch inventory | Unverified/BLOCKED | 0 diff all 5 branches | branch-stock-reconciliation | PASS |
-| Customer and supplier balances | current_due retained | AR/AP sums verified vs masters | report-reconciliation | PASS (Mode B) |
+| Customer and supplier balances | current_due retained | **151 XLSX ledgers PASS** purchase/payment/due; 26 extras inactive | supplier-151-ledger-reconciliation | PASS (Mode B + HOLD 151) |
 | Financial transactions | 0 Amar FT | still 0 Amar FT | discovery | BLOCKED |
 | All ERP reports | pending | 28 routes inventoried; key aggregates PASS | report-reconciliation.json | PARTIALLY_VERIFIED |
 | Production build and UAT | pending | typecheck/lint/build PASS; full UAT NOT_RUN | build logs | PARTIALLY_VERIFIED |

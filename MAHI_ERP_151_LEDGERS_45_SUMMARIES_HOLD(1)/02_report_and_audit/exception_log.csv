@@ -1,0 +1,6 @@
+﻿scope,reference,issue,status
+Reconciliation,222319,"Source ledger vs supplier-report variance: purchase -54400.00, net due 0.00",HOLD
+Coverage,All,45 individual ledgers pending; complete migration is HOLD,HOLD
+Branch access,Other branches,Current ledger selector did not return another branch supplier; authorized branch switch/login required,OPEN
+Paid semantics,J-Fashion House,Report paid includes 59000 due dismiss; do not double post as cash,OPEN
+Source,All,Source report bulk download timed out; validated captured report rows against aggregate totals,OPEN

@@ -1,0 +1,2 @@
+﻿source_report_row,supplier_name,branch_id,branch_name,company,phone,purchase_count,total_purchase,report_paid,net_due,ledger_status,source_url,note
+87,GGBM Import,1150,Branch 02 Glamorous Gallery By Mahi,—,01707167589,2,16400,16400,0,NOT RECOVERED,https://app.amarsolution.net/report/supplier?bussiness_id=all,Supplier summary only; not a ledger or transaction export.
