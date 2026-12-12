@@ -1,5 +1,9 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, MoreHorizontal, Pencil, ShoppingCart, Wallet } from 'lucide-react'
+import {
+  MissingAmarDataBanner,
+  hasMissingAmarData,
+} from '@/components/shared/MissingAmarDataBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,6 +28,7 @@ export function CustomerProfileHeader({ customer, rating, onEdit, onSoftDelete }
   const contactLine = [customer.phone, customer.email, customer.district].filter(Boolean).join(' · ')
   const statusVariant =
     customer.status === 'active' ? 'success' : customer.status === 'blocked' ? 'danger' : 'default'
+  const showMissingAmar = hasMissingAmarData(customer.notes, customer.name)
 
   return (
     <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
@@ -33,6 +38,8 @@ export function CustomerProfileHeader({ customer, rating, onEdit, onSoftDelete }
           Customers
         </Link>
       </Button>
+
+      {showMissingAmar ? <MissingAmarDataBanner className="mb-3" /> : null}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex gap-3">
@@ -46,6 +53,7 @@ export function CustomerProfileHeader({ customer, rating, onEdit, onSoftDelete }
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-foreground">{customer.name}</h1>
               <Badge variant={statusVariant}>{customer.status}</Badge>
+              {showMissingAmar ? <Badge variant="warning">Amar incomplete</Badge> : null}
             </div>
             {rating ? (
               <div className="mt-1">

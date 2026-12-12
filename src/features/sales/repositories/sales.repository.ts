@@ -367,7 +367,13 @@ export async function approveSalesReturn(payload: {
 }
 
 export async function listSaleReturns(
-  filters: { page?: number; pageSize?: number; status?: string; search?: string } = {},
+  filters: {
+    page?: number
+    pageSize?: number
+    status?: string
+    search?: string
+    branchId?: string | null
+  } = {},
 ): Promise<{ items: Array<SaleReturn & { sales?: { invoice_no: string } | null }>; total: number }> {
   const page = filters.page ?? 1
   const pageSize = filters.pageSize ?? 30
@@ -382,6 +388,9 @@ export async function listSaleReturns(
 
   if (filters.status) {
     q = q.eq('status', filters.status as 'pending' | 'approved' | 'rejected' | 'completed')
+  }
+  if (filters.branchId) {
+    q = q.eq('branch_id', filters.branchId)
   }
 
   const { data, error, count } = await q

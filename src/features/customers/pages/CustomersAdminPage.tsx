@@ -74,7 +74,7 @@ function sortKeyToRpc(sort: CustomerSortKey): string {
 }
 
 export function CustomersAdminPage() {
-  const { profile } = useAuth()
+  const { profile, activeBranchId } = useAuth()
   const { toast } = useToast()
   const qc = useQueryClient()
   const location = useLocation()
@@ -107,13 +107,14 @@ export function CustomersAdminPage() {
       pageSize,
       sortBy: sortKeyToRpc(sortBy),
       sortDir: sortBy === 'name' ? ('asc' as const) : ('desc' as const),
+      branchId: activeBranchId ?? null,
     }),
-    [search, status, dueOnly, page, sortBy],
+    [search, status, dueOnly, page, sortBy, activeBranchId],
   )
 
   const { data: summary, isLoading: summaryLoading } = useQuery({
-    queryKey: queryKeys.customerDirectorySummary({}),
-    queryFn: () => getCustomerDirectorySummary(),
+    queryKey: queryKeys.customerDirectorySummary({ branchId: activeBranchId ?? null }),
+    queryFn: () => getCustomerDirectorySummary({ branchId: activeBranchId ?? null }),
   })
 
   const { data, isLoading, error } = useQuery({

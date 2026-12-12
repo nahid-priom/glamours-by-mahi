@@ -5,7 +5,8 @@
  *   amarsolution_migration_data/01_customers_master/all_customers_merged_profiles.csv
  *   amarsolution_migration_data/01_customers_master/all_customers_ledger_transactions.csv
  *
- * Policy: package set is final. Upsert AMAR-C-{contact_id}. Extra AMAR-C → inactive.
+ * Policy: package set is final. Upsert AMAR-C-{contact_id}. Extra AMAR-C → archived
+ * (customers_status_check: active|blocked|archived). Never archive AMAR-C-MISSING.
  * Rebuilds customer_ledger from package (signed amount = due impact).
  */
 import fs from 'node:fs'
@@ -173,6 +174,8 @@ try {
   const byBarcode = new Map(existing.map((r) => [r.barcode, r]))
   const phoneOwner = new Map() // phone -> barcode
   for (const r of existing) {
+    // Never let package phones steal the system MISSING party identity
+    if (r.barcode === 'AMAR-C-MISSING') continue
     if (r.phone) phoneOwner.set(String(r.phone), r.barcode)
   }
 
@@ -214,6 +217,8 @@ try {
     const district = String(row.area || '').trim() || null
     const notes = `AMAR_MASTER_20261211 source_id=${sid}; uid=${row.uid || ''}; FINAL_CUSTOMER_SET`
     const hit = byBarcode.get(barcode)
+    // Never overwrite the system MISSING party from package rows
+    if (barcode === 'AMAR-C-MISSING' || hit?.barcode === 'AMAR-C-MISSING') continue
     if (!hit) {
       toInsert.push([org, branchId, name, phone, email, address, district, barcode, due, advance, spent, paid, status, notes])
     } else {
@@ -297,7 +302,7 @@ try {
   if (!dryRun) {
     const inactive = await c.query(
       `update public.customers
-       set status='inactive',
+       set status='archived',
            notes = case
              when coalesce(notes,'') like '%EXTRA_NOT_IN_FINAL_CUSTOMER_SET%' then notes
              else trim(both from coalesce(notes,'') || ' EXTRA_NOT_IN_FINAL_CUSTOMER_SET')
@@ -305,11 +310,31 @@ try {
            updated_at=timezone('utc', now())
        where organization_id=$1 and deleted_at is null
          and barcode like 'AMAR-C-%'
+         and barcode <> 'AMAR-C-MISSING'
+         and phone is distinct from 'AMAR-MISSING-C'
          and not (barcode = any($2::text[]))
-         and coalesce(status,'') <> 'inactive'`,
+         and coalesce(status,'') <> 'archived'
+         -- customers_status_check: active|blocked|archived only (never inactive)
+         and coalesce(status,'') in ('active','blocked','archived')`,
       [org, barcodes],
     )
     stats.inactivated = inactive.rowCount ?? 0
+    // Keep system missing party active for orphan sale FKs (valid status only)
+    await c.query(
+      `update public.customers
+       set status='active',
+           name='Missing data in Amar Solutions',
+           barcode='AMAR-C-MISSING',
+           phone='AMAR-MISSING-C',
+           notes = case
+             when coalesce(notes,'') like '%MISSING_AMAR_DATA%' then notes
+             else trim(both from coalesce(notes,'') || ' MISSING_AMAR_DATA')
+           end,
+           updated_at=timezone('utc', now())
+       where organization_id=$1 and deleted_at is null
+         and (barcode='AMAR-C-MISSING' or phone='AMAR-MISSING-C')`,
+      [org],
+    )
   }
 
   // Refresh uuid map
@@ -428,7 +453,7 @@ try {
     await c.query(
       `select
          count(*) filter (where deleted_at is null and status='active')::int active,
-         count(*) filter (where deleted_at is null and status='inactive')::int inactive,
+         count(*) filter (where deleted_at is null and status='archived')::int inactive,
          count(*) filter (where deleted_at is null and barcode like 'AMAR-C-%')::int amar,
          count(*) filter (where deleted_at is null and notes like '%FINAL_CUSTOMER_SET%')::int final_tagged,
          coalesce(sum(current_due) filter (where deleted_at is null and status='active'),0)::numeric due_active

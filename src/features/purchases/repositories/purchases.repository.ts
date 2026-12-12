@@ -89,15 +89,24 @@ async function completePurchase(payload: CompletePurchasePayload) {
   return data as { purchase_id: string; invoice_no: string; grand_total: number }
 }
 
-async function listPurchases(limit = 100) {
-  const { data, error } = await supabase
+async function listPurchases(
+  limitOrFilters: number | { limit?: number; branchId?: string | null } = 100,
+) {
+  const filters =
+    typeof limitOrFilters === 'number'
+      ? { limit: limitOrFilters, branchId: null as string | null }
+      : { limit: limitOrFilters.limit ?? 100, branchId: limitOrFilters.branchId ?? null }
+
+  let builder = supabase
     .from('purchases')
     .select(
-      'id, invoice_no, status, payment_status, grand_total, paid_total, due_total, completed_at, created_at, supplier_id, suppliers(name)',
+      'id, invoice_no, status, payment_status, grand_total, paid_total, due_total, completed_at, created_at, supplier_id, branch_id, note, client_txn_key, suppliers(name)',
     )
     .is('deleted_at', null)
     .order('created_at', { ascending: false })
-    .limit(limit)
+    .limit(filters.limit)
+  if (filters.branchId) builder = builder.eq('branch_id', filters.branchId)
+  const { data, error } = await builder
   if (error) throw error
   return data ?? []
 }
@@ -120,15 +129,24 @@ async function getPurchase(id: string) {
   return data
 }
 
-async function listPurchaseReturns(limit = 100) {
-  const { data, error } = await supabase
+async function listPurchaseReturns(
+  limitOrFilters: number | { limit?: number; branchId?: string | null } = 100,
+) {
+  const filters =
+    typeof limitOrFilters === 'number'
+      ? { limit: limitOrFilters, branchId: null as string | null }
+      : { limit: limitOrFilters.limit ?? 100, branchId: limitOrFilters.branchId ?? null }
+
+  let builder = supabase
     .from('purchase_returns')
     .select(
-      'id, return_no, status, total, reason, created_at, supplier_id, purchase_id, suppliers(name)',
+      'id, return_no, status, total, reason, created_at, supplier_id, purchase_id, branch_id, suppliers(name)',
     )
     .is('deleted_at', null)
     .order('created_at', { ascending: false })
-    .limit(limit)
+    .limit(filters.limit)
+  if (filters.branchId) builder = builder.eq('branch_id', filters.branchId)
+  const { data, error } = await builder
   if (error) throw error
   return data ?? []
 }

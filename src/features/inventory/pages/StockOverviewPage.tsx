@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
@@ -48,16 +48,17 @@ import {
 const PAGE_SIZE = 20
 
 export function StockOverviewPage() {
-  const { can } = useAuth()
+  const { can, activeBranchId, setActiveBranchId } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const [detailsRow, setDetailsRow] = useState<InventoryProductStockRow | null>(null)
   const [supplierDetails, setSupplierDetails] = useState<SupplierStockSummaryRow | null>(null)
   const [exportBusy, setExportBusy] = useState(false)
 
-  const filters: InventoryPageFilters = useMemo(
-    () => filtersFromSearchParams(searchParams),
-    [searchParams],
-  )
+  const filters: InventoryPageFilters = useMemo(() => {
+    const base = filtersFromSearchParams(searchParams)
+    // Header BranchSwitcher is SSOT for branch scope (null = all branches).
+    return { ...base, branchId: activeBranchId ?? null }
+  }, [searchParams, activeBranchId])
 
   const valuationFilters = useMemo(() => toValuationFilters(filters), [filters])
   const supplierFilters = useMemo(() => toSupplierStockFilters(filters), [filters])
@@ -65,10 +66,24 @@ export function StockOverviewPage() {
   const setFilters = useCallback(
     (patch: Partial<InventoryPageFilters>) => {
       const next = { ...filters, ...patch }
+      if ('branchId' in patch) {
+        setActiveBranchId(patch.branchId ?? null)
+      }
       setSearchParams(filtersToSearchParams(next), { replace: true })
     },
-    [filters, setSearchParams],
+    [filters, setSearchParams, setActiveBranchId],
   )
+
+  // Keep URL branch param aligned with header so deep links stay consistent.
+  useEffect(() => {
+    const urlBranch =
+      searchParams.get('branch') === 'all' || !searchParams.get('branch')
+        ? null
+        : searchParams.get('branch')
+    if ((activeBranchId ?? null) === (urlBranch ?? null)) return
+    const next = { ...filtersFromSearchParams(searchParams), branchId: activeBranchId ?? null }
+    setSearchParams(filtersToSearchParams(next), { replace: true })
+  }, [activeBranchId, searchParams, setSearchParams])
 
   const setView = useCallback(
     (view: InventoryView) => setFilters({ view, page: 1 }),

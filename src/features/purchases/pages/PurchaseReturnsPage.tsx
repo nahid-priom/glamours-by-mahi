@@ -49,8 +49,12 @@ export function PurchaseReturnsPage() {
   } | null>(null)
 
   const { data = [], isLoading, error } = useQuery({
-    queryKey: ['purchase-returns'],
-    queryFn: () => purchasesRepository.listPurchaseReturns(),
+    queryKey: queryKeys.purchaseReturns({ branchId: activeBranchId ?? null }),
+    queryFn: () =>
+      purchasesRepository.listPurchaseReturns({
+        limit: 200,
+        branchId: activeBranchId ?? null,
+      }),
   })
 
   const { data: purchase, isLoading: loadingPurchase } = useQuery({

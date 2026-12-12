@@ -231,10 +231,19 @@ try {
            updated_at = timezone('utc', now())
        where organization_id=$1 and deleted_at is null
          and barcode like 'AMAR-S-%'
+         and barcode <> 'AMAR-S-MISSING'
+         and barcode not like 'AMAR-S-PEND-%'
          and not (barcode = any($2::text[]))`,
       [org, baselineBarcodes],
     )
     stats.extras_soft_hidden = extras.rowCount ?? 0
+    // Keep system missing party active for orphan document FKs
+    await c.query(
+      `update public.suppliers
+       set status='active', updated_at=timezone('utc', now())
+       where organization_id=$1 and deleted_at is null and barcode='AMAR-S-MISSING'`,
+      [org],
+    )
   }
 
   // Purchase map by invoice for reference linking
