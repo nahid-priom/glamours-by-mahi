@@ -3,6 +3,11 @@ import { toQueryBounds } from '@/lib/datetime/bd'
 import { downloadCsv } from '@/lib/format'
 import { defaultPeriodRange } from '../reports.filters'
 
+const untypedRpc = supabase.rpc.bind(supabase) as unknown as (
+  fn: string,
+  args?: Record<string, unknown>,
+) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+
 export type ReportRange = { from: string; to: string }
 
 export type SalesReportFilters = ReportRange & {
@@ -11,6 +16,8 @@ export type SalesReportFilters = ReportRange & {
   salespersonId?: string | null
   search?: string | null
   channel?: string | null
+  page?: number
+  pageSize?: number
 }
 
 export type InventoryReportPage = {
@@ -41,62 +48,91 @@ function rangeBounds(range: ReportRange) {
   return { fromIso: b.fromIso!, toIso: b.toIso! }
 }
 
-async function salesReport(filters: SalesReportFilters) {
+function salesRpcParams(filters: SalesReportFilters) {
   const { fromIso, toIso } = rangeBounds(filters)
-  let q = supabase
-    .from('sales')
-    .select(
-      'id, invoice_no, channel, order_source, subtotal, discount, tax, shipping, grand_total, paid_total, due_total, completed_at, branch_id, salesperson_id, customer_id, customers(name)',
-    )
-    .is('deleted_at', null)
-    .eq('status', 'completed')
-    .gte('completed_at', fromIso)
-    .lte('completed_at', toIso)
-    .order('completed_at', { ascending: false })
+  return {
+    p_date_from: fromIso,
+    p_date_to: toIso,
+    p_branch_id: filters.branchId ?? null,
+    p_customer_id: filters.customerId ?? null,
+    p_salesperson_id: filters.salespersonId ?? null,
+    p_channel: filters.channel ?? null,
+    p_search: filters.search ?? null,
+  }
+}
 
-  if (filters.branchId) q = q.eq('branch_id', filters.branchId)
-  if (filters.customerId) q = q.eq('customer_id', filters.customerId)
-  if (filters.salespersonId) q = q.eq('salesperson_id', filters.salespersonId)
-  if (filters.channel) q = q.eq('order_source', filters.channel)
+function salesGroupRpcParams(filters: SalesReportFilters) {
+  const { fromIso, toIso } = rangeBounds(filters)
+  return {
+    p_date_from: fromIso,
+    p_date_to: toIso,
+    p_branch_id: filters.branchId ?? null,
+  }
+}
 
-  const { data, error } = await q
-  if (error) throw error
+type SalesGroupRow = {
+  group_id: string
+  sales: number
+  total: number
+  discount?: number
+  due?: number
+  paid?: number
+}
 
-  const needle = filters.search?.trim().toLowerCase()
-  if (!needle) return data ?? []
+type PartyDuePayload = {
+  total_count?: number
+  due_total?: number
+  page?: number
+  page_size?: number
+  rows?: Array<Record<string, unknown>>
+}
 
-  return (data ?? []).filter((r) => {
-    const c = r.customers as unknown as { name?: string } | null
-    return (
-      r.invoice_no?.toLowerCase().includes(needle) ||
-      (c?.name || '').toLowerCase().includes(needle) ||
-      (r.order_source || '').toLowerCase().includes(needle)
-    )
+async function salesReport(filters: SalesReportFilters) {
+  const page = Math.max(1, filters.page ?? 1)
+  const pageSize = Math.min(200, Math.max(1, filters.pageSize ?? 100))
+
+  const { data, error } = await untypedRpc('get_sales_report_page', {
+    ...salesRpcParams(filters),
+    p_page: page,
+    p_page_size: pageSize,
   })
+  if (error) throw new Error(error.message)
+
+  const payload = data as { rows?: unknown[] } | null
+  return (payload?.rows ?? []) as Array<{
+    id: string
+    invoice_no: string
+    channel: string | null
+    order_source: string | null
+    subtotal: number
+    discount: number
+    tax: number
+    shipping: number
+    grand_total: number
+    paid_total: number
+    due_total: number
+    completed_at: string
+    branch_id: string
+    salesperson_id: string | null
+    customer_id: string | null
+    customers: { name: string } | null
+  }>
 }
 
 /** Full-filter sales KPIs from the same completed-sales set (not page slice). */
 async function salesRegisterSummary(filters: SalesReportFilters) {
-  const rows = await salesReport(filters)
-  const returns = await salesReturnsReport({
-    from: filters.from,
-    to: filters.to,
-    branchId: filters.branchId,
-  })
-  const returnValue = returns.reduce((s, r) => s + Number(r.total ?? 0), 0)
-  const gross = rows.reduce((s, r) => s + Number(r.subtotal ?? r.grand_total ?? 0), 0)
-  const discount = rows.reduce((s, r) => s + Number(r.discount ?? 0), 0)
-  const netDoc = rows.reduce((s, r) => s + Number(r.grand_total ?? 0), 0)
-  const paid = rows.reduce((s, r) => s + Number(r.paid_total ?? 0), 0)
-  const due = rows.reduce((s, r) => s + Number(r.due_total ?? 0), 0)
+  const { data, error } = await untypedRpc('get_sales_report_summary', salesRpcParams(filters))
+  if (error) throw new Error(error.message)
+
+  const s = (data ?? {}) as Record<string, unknown>
   return {
-    transactions: rows.length,
-    grossSales: gross,
-    totalDiscount: discount,
-    salesReturns: returnValue,
-    netSales: Math.max(0, netDoc - returnValue),
-    receivedAmount: paid,
-    outstandingAmount: due,
+    transactions: Number(s.transactions ?? 0),
+    grossSales: Number(s.grossSales ?? 0),
+    totalDiscount: Number(s.totalDiscount ?? 0),
+    salesReturns: Number(s.salesReturns ?? 0),
+    netSales: Number(s.netSales ?? 0),
+    receivedAmount: Number(s.receivedAmount ?? 0),
+    outstandingAmount: Number(s.outstandingAmount ?? 0),
   }
 }
 
@@ -127,7 +163,7 @@ async function salesReturnsReport(filters: ReturnsReportFilters) {
   }
   if (filters.branchId) q = q.eq('branch_id', filters.branchId)
 
-  const { data, error } = await q
+  const { data, error } = await q.limit(500)
   if (error) throw error
 
   const needle = filters.search?.trim().toLowerCase()
@@ -148,23 +184,27 @@ async function salesReturnsReport(filters: ReturnsReportFilters) {
 }
 
 async function channelPerformanceReport(filters: SalesReportFilters) {
-  const sales = await salesReport(filters)
-  const map = new Map<string, { channel: string; orders: number; revenue: number; due: number }>()
-  for (const s of sales) {
-    // Authoritative: order_source only — never free-text channel fallback
-    const key = (s.order_source || 'other').toLowerCase() || 'other'
-    const cur = map.get(key) ?? { channel: key, orders: 0, revenue: 0, due: 0 }
-    cur.orders += 1
-    cur.revenue += Number(s.grand_total)
-    cur.due += Number(s.due_total)
-    map.set(key, cur)
-  }
-  return [...map.values()]
-    .map((r) => ({
-      ...r,
-      avgOrderValue: r.orders > 0 ? r.revenue / r.orders : 0,
-    }))
-    .sort((a, b) => b.revenue - a.revenue)
+  const { data, error } = await untypedRpc('get_sales_group_summary', {
+    ...salesGroupRpcParams(filters),
+    p_group_by: 'channel',
+  })
+  if (error) throw new Error(error.message)
+
+  const groups = (Array.isArray(data) ? data : []) as SalesGroupRow[]
+  return groups.map((row) => {
+    const channel =
+      row.group_id === 'unknown' ? 'other' : row.group_id.toLowerCase() || 'other'
+    const orders = Number(row.sales ?? 0)
+    const revenue = Number(row.total ?? 0)
+    const due = Number(row.due ?? 0)
+    return {
+      channel,
+      orders,
+      revenue,
+      due,
+      avgOrderValue: orders > 0 ? revenue / orders : 0,
+    }
+  })
 }
 
 export type CodSettlementFilters = ReportRange & { status?: string | null }
@@ -189,8 +229,14 @@ async function codSettlementReport(filters: CodSettlementFilters) {
 }
 
 async function customerDueTotal(): Promise<number> {
-  const rows = await customerDueReport()
-  return rows.reduce((s, r) => s + Number(r.current_due ?? 0), 0)
+  const { data, error } = await untypedRpc('get_party_due_report', {
+    p_party_type: 'customer',
+    p_search: null,
+    p_page: 1,
+    p_page_size: 1,
+  })
+  if (error) throw new Error(error.message)
+  return Number((data as PartyDuePayload | null)?.due_total ?? 0)
 }
 
 export type PurchasesReportFilters = ReportRange & {
@@ -215,7 +261,7 @@ async function purchasesReport(filters: PurchasesReportFilters) {
   if (filters.branchId) q = q.eq('branch_id', filters.branchId)
   if (filters.supplierId) q = q.eq('supplier_id', filters.supplierId)
 
-  const { data, error } = await q
+  const { data, error } = await q.limit(500)
   if (error) throw error
 
   const needle = filters.search?.trim().toLowerCase()
@@ -257,37 +303,18 @@ async function inventoryReport(
   const from = (page - 1) * pageSize
   const to = from + pageSize - 1
 
-  // Totals query (authoritative across matching rows, not the visible page)
-  type TotalsRow = { quantity: number; average_unit_cost: number | null }
-  let allForTotals: TotalsRow[] = []
-  let count: number | null = null
-
-  if (filters.branchId) {
-    const { data, error: totalsErr, count: c } = await supabase
-      .from('inventory_balances')
-      .select('quantity, average_unit_cost, stock_locations!inner(branch_id)', { count: 'exact' })
-      .is('deleted_at', null)
-      .gt('quantity', 0)
-      .eq('stock_locations.branch_id', filters.branchId)
-    if (totalsErr) throw totalsErr
-    allForTotals = (data ?? []) as unknown as TotalsRow[]
-    count = c
-  } else {
-    const { data, error: totalsErr, count: c } = await supabase
-      .from('inventory_balances')
-      .select('quantity, average_unit_cost', { count: 'exact' })
-      .is('deleted_at', null)
-      .gt('quantity', 0)
-    if (totalsErr) throw totalsErr
-    allForTotals = (data ?? []) as TotalsRow[]
-    count = c
+  const { data: totalsData, error: totalsErr } = await untypedRpc('get_inventory_balance_totals', {
+    p_branch_id: filters.branchId ?? null,
+  })
+  if (totalsErr) throw new Error(totalsErr.message)
+  const totals = (totalsData ?? {}) as {
+    row_count?: number
+    qty_total?: number
+    cost_total?: number
   }
-
-  const qtyTotal = allForTotals.reduce((s, r) => s + Number(r.quantity ?? 0), 0)
-  const costTotal = allForTotals.reduce(
-    (s, r) => s + Number(r.quantity ?? 0) * Number(r.average_unit_cost ?? 0),
-    0,
-  )
+  const qtyTotal = Number(totals.qty_total ?? 0)
+  const costTotal = Number(totals.cost_total ?? 0)
+  const count = totals.row_count ?? null
 
   let pageQ = filters.branchId
     ? supabase
@@ -341,37 +368,39 @@ async function inventoryReport(
 }
 
 async function customerDueReport(search?: string | null) {
-  const { data, error } = await supabase
-    .from('customers')
-    .select('id, name, phone, current_due, total_spent, total_paid')
-    .is('deleted_at', null)
-    .gt('current_due', 0)
-    .order('current_due', { ascending: false })
-  if (error) throw error
-  const needle = search?.trim().toLowerCase()
-  if (!needle) return data ?? []
-  return (data ?? []).filter(
-    (r) =>
-      r.name?.toLowerCase().includes(needle) ||
-      (r.phone || '').toLowerCase().includes(needle),
-  )
+  const { data, error } = await untypedRpc('get_party_due_report', {
+    p_party_type: 'customer',
+    p_search: search ?? null,
+    p_page: 1,
+    p_page_size: 200,
+  })
+  if (error) throw new Error(error.message)
+  const payload = data as PartyDuePayload | null
+  return (payload?.rows ?? []) as Array<{
+    id: string
+    name: string
+    phone: string | null
+    current_due: number
+    total_spent: number
+    total_paid: number
+  }>
 }
 
 async function supplierDueReport(search?: string | null) {
-  const { data, error } = await supabase
-    .from('suppliers')
-    .select('id, name, phone, current_due')
-    .is('deleted_at', null)
-    .gt('current_due', 0)
-    .order('current_due', { ascending: false })
-  if (error) throw error
-  const needle = search?.trim().toLowerCase()
-  if (!needle) return data ?? []
-  return (data ?? []).filter(
-    (r) =>
-      r.name?.toLowerCase().includes(needle) ||
-      (r.phone || '').toLowerCase().includes(needle),
-  )
+  const { data, error } = await untypedRpc('get_party_due_report', {
+    p_party_type: 'supplier',
+    p_search: search ?? null,
+    p_page: 1,
+    p_page_size: 200,
+  })
+  if (error) throw new Error(error.message)
+  const payload = data as PartyDuePayload | null
+  return (payload?.rows ?? []) as Array<{
+    id: string
+    name: string
+    phone: string | null
+    current_due: number
+  }>
 }
 
 async function loadBranchNames(ids: string[]) {
@@ -401,56 +430,60 @@ async function loadSalespersonNames(ids: string[]) {
 }
 
 async function branchReport(filters: SalesReportFilters) {
-  const sales = await salesReport(filters)
-  const map = new Map<
-    string,
-    { branchId: string; sales: number; total: number; discount: number; due: number }
-  >()
-  for (const s of sales) {
-    const key = s.branch_id || 'unknown'
-    const cur = map.get(key) ?? { branchId: key, sales: 0, total: 0, discount: 0, due: 0 }
-    cur.sales += 1
-    cur.total += Number(s.grand_total)
-    cur.discount += Number(s.discount ?? 0)
-    cur.due += Number(s.due_total ?? 0)
-    map.set(key, cur)
-  }
-  const names = await loadBranchNames([...map.keys()])
-  const grand = [...map.values()].reduce((s, r) => s + r.total, 0)
-  return [...map.values()]
-    .map((r) => ({
-      ...r,
-      branchName: r.branchId === 'unknown' ? 'Unassigned' : names.get(r.branchId) || r.branchId,
-      contributionPct: grand > 0 ? (r.total / grand) * 100 : 0,
-      avgTransaction: r.sales > 0 ? r.total / r.sales : 0,
-    }))
+  const { data, error } = await untypedRpc('get_sales_group_summary', {
+    ...salesGroupRpcParams(filters),
+    p_group_by: 'branch',
+  })
+  if (error) throw new Error(error.message)
+
+  const groups = (Array.isArray(data) ? data : []) as SalesGroupRow[]
+  const names = await loadBranchNames(groups.map((g) => g.group_id))
+  const grand = groups.reduce((s, g) => s + Number(g.total ?? 0), 0)
+  return groups
+    .map((g) => {
+      const branchId = g.group_id
+      const sales = Number(g.sales ?? 0)
+      const total = Number(g.total ?? 0)
+      return {
+        branchId,
+        sales,
+        total,
+        discount: Number(g.discount ?? 0),
+        due: Number(g.due ?? 0),
+        branchName: branchId === 'unknown' ? 'Unassigned' : names.get(branchId) || branchId,
+        contributionPct: grand > 0 ? (total / grand) * 100 : 0,
+        avgTransaction: sales > 0 ? total / sales : 0,
+      }
+    })
     .sort((a, b) => b.total - a.total)
 }
 
 async function salespersonReport(filters: SalesReportFilters) {
-  const sales = await salesReport(filters)
-  const map = new Map<
-    string,
-    { salespersonId: string; sales: number; total: number; due: number }
-  >()
-  for (const s of sales) {
-    const key = s.salesperson_id || 'unassigned'
-    const cur = map.get(key) ?? { salespersonId: key, sales: 0, total: 0, due: 0 }
-    cur.sales += 1
-    cur.total += Number(s.grand_total)
-    cur.due += Number(s.due_total ?? 0)
-    map.set(key, cur)
-  }
-  const names = await loadSalespersonNames([...map.keys()])
-  return [...map.values()]
-    .map((r) => ({
-      ...r,
-      salespersonName:
-        r.salespersonId === 'unassigned'
-          ? 'Unassigned'
-          : names.get(r.salespersonId) || r.salespersonId,
-      avgTransaction: r.sales > 0 ? r.total / r.sales : 0,
-    }))
+  const { data, error } = await untypedRpc('get_sales_group_summary', {
+    ...salesGroupRpcParams(filters),
+    p_group_by: 'salesperson',
+  })
+  if (error) throw new Error(error.message)
+
+  const groups = (Array.isArray(data) ? data : []) as SalesGroupRow[]
+  const names = await loadSalespersonNames(groups.map((g) => g.group_id))
+  return groups
+    .map((g) => {
+      const salespersonId = g.group_id
+      const sales = Number(g.sales ?? 0)
+      const total = Number(g.total ?? 0)
+      return {
+        salespersonId,
+        sales,
+        total,
+        due: Number(g.due ?? 0),
+        salespersonName:
+          salespersonId === 'unassigned'
+            ? 'Unassigned'
+            : names.get(salespersonId) || salespersonId,
+        avgTransaction: sales > 0 ? total / sales : 0,
+      }
+    })
     .sort((a, b) => b.total - a.total)
 }
 
@@ -459,151 +492,33 @@ async function productPerformanceReport(
   level: 'product' | 'variant' = 'variant',
 ) {
   const { fromIso, toIso } = rangeBounds(filters)
-  let q = supabase
-    .from('sale_items')
-    .select(
-      `
-      variant_id, qty, line_total, unit_price, cost_price,
-      product_variants(sku, name, products(id, name)),
-      sales!inner(completed_at, status, deleted_at, branch_id, order_source)
-    `,
-    )
-    .is('deleted_at', null)
-    .eq('sales.status', 'completed')
-    .is('sales.deleted_at', null)
-    .gte('sales.completed_at', fromIso)
-    .lte('sales.completed_at', toIso)
-
-  if (filters.branchId) q = q.eq('sales.branch_id', filters.branchId)
-
-  const { data, error } = await q
-  if (error) throw error
-
-  // Net returns qty/value for same period (posted returns only)
-  const returns = await salesReturnsReport({
-    from: filters.from,
-    to: filters.to,
-    branchId: filters.branchId,
+  const { data, error } = await untypedRpc('get_product_performance_report', {
+    p_date_from: fromIso,
+    p_date_to: toIso,
+    p_branch_id: filters.branchId ?? null,
+    p_level: level,
+    p_limit: 500,
   })
-  const returnByVariant = new Map<string, { qty: number; value: number }>()
-  for (const ret of returns) {
-    const items = (ret.sale_return_items ?? []) as unknown as Array<{
-      variant_id: string
-      qty: number
-      line_total: number
-    }>
-    for (const it of items) {
-      const cur = returnByVariant.get(it.variant_id) ?? { qty: 0, value: 0 }
-      cur.qty += Number(it.qty)
-      cur.value += Number(it.line_total)
-      returnByVariant.set(it.variant_id, cur)
-    }
-  }
+  if (error) throw new Error(error.message)
 
-  type Agg = {
-    key: string
-    label: string
-    sku: string
-    variantName: string
-    qty: number
-    returnedQty: number
-    revenue: number
-    returnValue: number
-    cogs: number
-  }
-  const map = new Map<string, Agg>()
-  for (const row of data ?? []) {
-    const v = row.product_variants as unknown as {
-      sku: string
-      name: string | null
-      products: { id: string; name: string } | null
-    }
-    const productId = v?.products?.id ?? 'unknown'
-    const key = level === 'product' ? productId : row.variant_id
-    const label =
-      level === 'product'
-        ? v?.products?.name ?? 'Product'
-        : `${v?.products?.name ?? 'Product'} · ${v?.name || v?.sku || row.variant_id}`
-    const cur = map.get(key) ?? {
-      key,
-      label,
-      sku: v?.sku || '',
-      variantName: v?.name || '',
-      qty: 0,
-      returnedQty: 0,
-      revenue: 0,
-      returnValue: 0,
-      cogs: 0,
-    }
-    const qty = Number(row.qty)
-    cur.qty += qty
-    cur.revenue += Number(row.line_total)
-    cur.cogs += Number(row.cost_price ?? 0) * qty
-    map.set(key, cur)
-  }
-
-  // Apply return netting at variant grain; for product grain, fold variant returns
-  if (level === 'variant') {
-    for (const [variantId, ret] of returnByVariant) {
-      const cur = map.get(variantId)
-      if (!cur) continue
-      cur.returnedQty += ret.qty
-      cur.returnValue += ret.value
-    }
-  } else {
-    for (const row of data ?? []) {
-      const v = row.product_variants as unknown as {
-        products: { id: string } | null
-      }
-      const productId = v?.products?.id ?? 'unknown'
-      const ret = returnByVariant.get(row.variant_id)
-      if (!ret) continue
-      const cur = map.get(productId)
-      if (!cur) continue
-      // Avoid double-counting: only apply once per variant per product
-    }
-    const applied = new Set<string>()
-    for (const [variantId, ret] of returnByVariant) {
-      // Find product key via any sale_item with this variant
-      for (const row of data ?? []) {
-        if (row.variant_id !== variantId) continue
-        const v = row.product_variants as unknown as {
-          products: { id: string } | null
-        }
-        const productId = v?.products?.id ?? 'unknown'
-        const dedupe = `${productId}:${variantId}`
-        if (applied.has(dedupe)) break
-        applied.add(dedupe)
-        const cur = map.get(productId)
-        if (!cur) break
-        cur.returnedQty += ret.qty
-        cur.returnValue += ret.value
-        break
-      }
-    }
-  }
-
-  return [...map.values()]
-    .map((r) => {
-      const netQty = r.qty - r.returnedQty
-      const netRevenue = Math.max(0, r.revenue - r.returnValue)
-      // Approximate returned COGS proportionally by qty when returns exist
-      const returnedCogs =
-        r.qty > 0 && r.returnedQty > 0 ? (r.cogs / r.qty) * r.returnedQty : 0
-      const netCogs = Math.max(0, r.cogs - returnedCogs)
-      const grossProfit = netRevenue - netCogs
-      const marginPct = netRevenue > 0 ? (grossProfit / netRevenue) * 100 : 0
-      return {
-        ...r,
-        variantId: r.key,
-        netQty,
-        netRevenue,
-        netCogs,
-        grossProfit,
-        marginPct,
-      }
-    })
-    .sort((a, b) => b.netRevenue - a.netRevenue)
+  const rows = (Array.isArray(data) ? data : []) as Array<Record<string, unknown>>
+  return rows.map((row) => ({
+    key: String(row.key ?? ''),
+    label: String(row.label ?? ''),
+    sku: String(row.sku ?? ''),
+    variantName: String(row.variantName ?? ''),
+    qty: Number(row.qty ?? 0),
+    returnedQty: Number(row.returnedQty ?? 0),
+    revenue: Number(row.revenue ?? 0),
+    returnValue: Number(row.returnValue ?? 0),
+    cogs: Number(row.cogs ?? 0),
+    variantId: String(row.variantId ?? row.key ?? ''),
+    netQty: Number(row.netQty ?? 0),
+    netRevenue: Number(row.netRevenue ?? 0),
+    netCogs: Number(row.netCogs ?? 0),
+    grossProfit: Number(row.grossProfit ?? 0),
+    marginPct: Number(row.marginPct ?? 0),
+  }))
 }
 
 export type CourierReturnsFilters = ReportRange & { status?: string | null }
@@ -628,8 +543,14 @@ async function courierReturnsReport(filters: CourierReturnsFilters) {
 }
 
 async function supplierDueTotal(): Promise<number> {
-  const rows = await supplierDueReport()
-  return rows.reduce((s, r) => s + Number(r.current_due ?? 0), 0)
+  const { data, error } = await untypedRpc('get_party_due_report', {
+    p_party_type: 'supplier',
+    p_search: null,
+    p_page: 1,
+    p_page_size: 1,
+  })
+  if (error) throw new Error(error.message)
+  return Number((data as PartyDuePayload | null)?.due_total ?? 0)
 }
 
 async function outstandingCodSettlementTotal(range: ReportRange): Promise<number> {

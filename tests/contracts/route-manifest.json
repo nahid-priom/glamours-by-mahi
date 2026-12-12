@@ -1,12 +1,12 @@
 {
   "summary": {
-    "generated_at": "2026-11-16T03:09:24.793Z",
+    "generated_at": "2026-12-12T21:33:44.620Z",
     "source": "src/app/routes",
-    "total_paths": 179,
-    "primary_routes": 149,
+    "total_paths": 192,
+    "primary_routes": 162,
     "redirect_routes": 30,
-    "primary_with_e2e_reference": 54,
-    "primary_untested": 95,
+    "primary_with_e2e_reference": 55,
+    "primary_untested": 107,
     "docs_baseline_note": "ROUTE_AUDIT_TEST_BRIEF.md is an audit baseline (~147 primary); live count is recalculated here."
   },
   "routes": [
@@ -136,11 +136,11 @@
       "module": "accounts",
       "parent_guard": null,
       "nested_permission": null,
-      "redirect_target": null,
+      "redirect_target": "/accounts/dues?tab=customers",
       "dynamic_params": [],
-      "kind": "primary",
+      "kind": "redirect",
       "source_file": "src/app/routes/accounts.routes.tsx",
-      "test_status": "untested"
+      "test_status": "redirect_assert_only"
     },
     {
       "route_id": "ACCOUN-ACCOUNTS_CASH_FLOW",
@@ -208,7 +208,7 @@
       "module": "accounts",
       "parent_guard": null,
       "nested_permission": null,
-      "redirect_target": "/accounts/customer-due",
+      "redirect_target": "/accounts/dues?tab=customers",
       "dynamic_params": [],
       "kind": "redirect",
       "source_file": "src/app/routes/accounts.routes.tsx",
@@ -220,7 +220,7 @@
       "module": "accounts",
       "parent_guard": null,
       "nested_permission": null,
-      "redirect_target": "/accounts/customer-due",
+      "redirect_target": "/accounts/dues?tab=customers",
       "dynamic_params": [],
       "kind": "redirect",
       "source_file": "src/app/routes/accounts.routes.tsx",
@@ -229,6 +229,18 @@
     {
       "route_id": "ACCOUN-ACCOUNTS_DAILY_CLOSING",
       "path": "/accounts/daily-closing",
+      "module": "accounts",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/accounts.routes.tsx",
+      "test_status": "untested"
+    },
+    {
+      "route_id": "ACCOUN-ACCOUNTS_DUES",
+      "path": "/accounts/dues",
       "module": "accounts",
       "parent_guard": null,
       "nested_permission": null,
@@ -352,11 +364,11 @@
       "module": "accounts",
       "parent_guard": null,
       "nested_permission": null,
-      "redirect_target": null,
+      "redirect_target": "/accounts/dues?tab=suppliers",
       "dynamic_params": [],
-      "kind": "primary",
+      "kind": "redirect",
       "source_file": "src/app/routes/accounts.routes.tsx",
-      "test_status": "untested"
+      "test_status": "redirect_assert_only"
     },
     {
       "route_id": "ACCOUN-ACCOUNTS_SUPPLIER_DUES",
@@ -364,7 +376,7 @@
       "module": "accounts",
       "parent_guard": null,
       "nested_permission": null,
-      "redirect_target": "/accounts/supplier-due",
+      "redirect_target": "/accounts/dues?tab=suppliers",
       "dynamic_params": [],
       "kind": "redirect",
       "source_file": "src/app/routes/accounts.routes.tsx",
@@ -376,7 +388,7 @@
       "module": "accounts",
       "parent_guard": null,
       "nested_permission": null,
-      "redirect_target": "/accounts/supplier-due",
+      "redirect_target": "/accounts/dues?tab=suppliers",
       "dynamic_params": [],
       "kind": "redirect",
       "source_file": "src/app/routes/accounts.routes.tsx",
@@ -538,6 +550,32 @@
       "dynamic_params": [],
       "kind": "primary",
       "source_file": "src/app/routes/administration.routes.tsx",
+      "test_status": "untested"
+    },
+    {
+      "route_id": "STOREF-BEAUTY_GUIDES",
+      "path": "/beauty-guides",
+      "module": "storefront",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/storefront.routes.tsx",
+      "test_status": "untested"
+    },
+    {
+      "route_id": "STOREF-BEAUTY_GUIDES_GUIDEID",
+      "path": "/beauty-guides/:guideId",
+      "module": "storefront",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [
+        "guideId"
+      ],
+      "kind": "primary",
+      "source_file": "src/app/routes/storefront.routes.tsx",
       "test_status": "untested"
     },
     {
@@ -1050,7 +1088,7 @@
       "dynamic_params": [],
       "kind": "primary",
       "source_file": "src/app/routes/inventory.routes.tsx",
-      "test_status": "untested"
+      "test_status": "has_e2e_reference"
     },
     {
       "route_id": "MODERA-MODERATOR",
@@ -1490,18 +1528,21 @@
       "module": "reports",
       "parent_guard": null,
       "nested_permission": null,
-      "redirect_target": "/accounts/profit-loss",
+      "redirect_target": null,
       "dynamic_params": [],
-      "kind": "redirect",
+      "kind": "primary",
       "source_file": "src/app/routes/reports.routes.tsx",
-      "test_status": "redirect_assert_only"
+      "test_status": "untested"
     },
     {
       "route_id": "REPORT-REPORTS_BRANCH",
       "path": "/reports/branch",
       "module": "reports",
-      "parent_guard": null,
-      "nested_permission": null,
+      "parent_guard": "PermissionRoute",
+      "nested_permission": [
+        "accounts.read",
+        "profit_loss.read"
+      ],
       "redirect_target": null,
       "dynamic_params": [],
       "kind": "primary",
@@ -1521,8 +1562,32 @@
       "test_status": "redirect_assert_only"
     },
     {
-      "route_id": "REPORT-REPORTS_COURIER",
-      "path": "/reports/courier",
+      "route_id": "REPORT-REPORTS_CASH_BOOK",
+      "path": "/reports/cash-book",
+      "module": "reports",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/reports.routes.tsx",
+      "test_status": "untested"
+    },
+    {
+      "route_id": "REPORT-REPORTS_CHANNELS",
+      "path": "/reports/channels",
+      "module": "reports",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/reports.routes.tsx",
+      "test_status": "untested"
+    },
+    {
+      "route_id": "REPORT-REPORTS_COD_SETTLEMENT",
+      "path": "/reports/cod-settlement",
       "module": "reports",
       "parent_guard": null,
       "nested_permission": null,
@@ -1531,6 +1596,21 @@
       "kind": "redirect",
       "source_file": "src/app/routes/reports.routes.tsx",
       "test_status": "redirect_assert_only"
+    },
+    {
+      "route_id": "REPORT-REPORTS_COURIER",
+      "path": "/reports/courier",
+      "module": "reports",
+      "parent_guard": "PermissionRoute",
+      "nested_permission": [
+        "accounts.read",
+        "profit_loss.read"
+      ],
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/reports.routes.tsx",
+      "test_status": "untested"
     },
     {
       "route_id": "REPORT-REPORTS_COURIER_RETURNS",
@@ -1557,16 +1637,28 @@
       "test_status": "untested"
     },
     {
+      "route_id": "REPORT-REPORTS_DUES",
+      "path": "/reports/dues",
+      "module": "reports",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/reports.routes.tsx",
+      "test_status": "untested"
+    },
+    {
       "route_id": "REPORT-REPORTS_HR",
       "path": "/reports/hr",
       "module": "reports",
       "parent_guard": null,
       "nested_permission": null,
-      "redirect_target": "/hr/payroll",
+      "redirect_target": null,
       "dynamic_params": [],
-      "kind": "redirect",
+      "kind": "primary",
       "source_file": "src/app/routes/reports.routes.tsx",
-      "test_status": "redirect_assert_only"
+      "test_status": "untested"
     },
     {
       "route_id": "REPORT-REPORTS_INVENTORY",
@@ -1581,11 +1673,26 @@
       "test_status": "untested"
     },
     {
-      "route_id": "REPORT-REPORTS_PRODUCT_PERFORMANCE",
-      "path": "/reports/product-performance",
+      "route_id": "REPORT-REPORTS_INVENTORY_VALUATION",
+      "path": "/reports/inventory-valuation",
       "module": "reports",
       "parent_guard": null,
       "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/reports.routes.tsx",
+      "test_status": "untested"
+    },
+    {
+      "route_id": "REPORT-REPORTS_PRODUCT_PERFORMANCE",
+      "path": "/reports/product-performance",
+      "module": "reports",
+      "parent_guard": "PermissionRoute",
+      "nested_permission": [
+        "accounts.read",
+        "profit_loss.read"
+      ],
       "redirect_target": null,
       "dynamic_params": [],
       "kind": "primary",
@@ -1629,6 +1736,18 @@
       "test_status": "untested"
     },
     {
+      "route_id": "REPORT-REPORTS_RETURNS",
+      "path": "/reports/returns",
+      "module": "reports",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/reports.routes.tsx",
+      "test_status": "untested"
+    },
+    {
       "route_id": "REPORT-REPORTS_SALES",
       "path": "/reports/sales",
       "module": "reports",
@@ -1644,8 +1763,11 @@
       "route_id": "REPORT-REPORTS_SALESPERSON",
       "path": "/reports/salesperson",
       "module": "reports",
-      "parent_guard": null,
-      "nested_permission": null,
+      "parent_guard": "PermissionRoute",
+      "nested_permission": [
+        "accounts.read",
+        "profit_loss.read"
+      ],
       "redirect_target": null,
       "dynamic_params": [],
       "kind": "primary",
@@ -1667,6 +1789,18 @@
     {
       "route_id": "REPORT-REPORTS_TOP_CUSTOMERS",
       "path": "/reports/top-customers",
+      "module": "reports",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/reports.routes.tsx",
+      "test_status": "untested"
+    },
+    {
+      "route_id": "REPORT-REPORTS_VARIANT_PERFORMANCE",
+      "path": "/reports/variant-performance",
       "module": "reports",
       "parent_guard": null,
       "nested_permission": null,
@@ -1946,6 +2080,18 @@
       "test_status": "untested"
     },
     {
+      "route_id": "SETTIN-SETTINGS_WEBSITE_FOOTER",
+      "path": "/settings/website/footer",
+      "module": "settings",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/settings.routes.tsx",
+      "test_status": "untested"
+    },
+    {
       "route_id": "SETTIN-SETTINGS_WEBSITE_HERO_ID",
       "path": "/settings/website/hero/:id",
       "module": "settings",
@@ -1986,8 +2132,32 @@
       "test_status": "untested"
     },
     {
+      "route_id": "SETTIN-SETTINGS_WEBSITE_HERO_SIDE_BANNERS",
+      "path": "/settings/website/hero/side-banners",
+      "module": "settings",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/settings.routes.tsx",
+      "test_status": "untested"
+    },
+    {
       "route_id": "SETTIN-SETTINGS_WEBSITE_HOMEPAGE",
       "path": "/settings/website/homepage",
+      "module": "settings",
+      "parent_guard": null,
+      "nested_permission": null,
+      "redirect_target": null,
+      "dynamic_params": [],
+      "kind": "primary",
+      "source_file": "src/app/routes/settings.routes.tsx",
+      "test_status": "untested"
+    },
+    {
+      "route_id": "SETTIN-SETTINGS_WEBSITE_NAVBAR",
+      "path": "/settings/website/navbar",
       "module": "settings",
       "parent_guard": null,
       "nested_permission": null,
@@ -2252,22 +2422,23 @@
     "/account/profile",
     "/account/wishlist",
     "/accounts",
-    "/accounts/cash-bank",
     "/accounts/chart",
     "/accounts/collections",
     "/accounts/customer-due",
     "/accounts/daily-closing",
+    "/accounts/dues",
     "/accounts/expenses",
     "/accounts/income",
     "/accounts/profit-loss",
     "/accounts/settings",
-    "/accounts/supplier-due",
     "/accounts/supplier-payments",
     "/accounts/transactions",
     "/administration",
     "/administration/users",
     "/administration/users/:id",
     "/administration/users/new",
+    "/beauty-guides",
+    "/beauty-guides/:guideId",
     "/category/:slug",
     "/couriers/parcels",
     "/couriers/returns",
@@ -2287,7 +2458,6 @@
     "/hr/payroll/salary-structures",
     "/hr/payslips/:payrollItemId",
     "/inventory/low-stock",
-    "/inventory/transfers/new",
     "/moderator",
     "/moderator/orders/new",
     "/order-success/:orderId",
@@ -2303,27 +2473,39 @@
     "/product/:slug",
     "/products/:id/edit",
     "/products/subcategories",
+    "/reports/accounts",
     "/reports/branch",
+    "/reports/cash-book",
+    "/reports/channels",
+    "/reports/courier",
     "/reports/courier-returns",
     "/reports/customer-due",
+    "/reports/dues",
+    "/reports/hr",
     "/reports/inventory",
+    "/reports/inventory-valuation",
     "/reports/product-performance",
     "/reports/products",
     "/reports/profit",
     "/reports/purchases",
+    "/reports/returns",
     "/reports/sales",
     "/reports/salesperson",
     "/reports/supplier-due",
     "/reports/top-customers",
+    "/reports/variant-performance",
     "/sales/:id/collections",
     "/sales/:id/edit",
     "/sales/new",
     "/sales/online-orders/:id/approve",
     "/settings/website/contact",
+    "/settings/website/footer",
     "/settings/website/hero/:id",
     "/settings/website/hero/:id/preview",
     "/settings/website/hero/new",
+    "/settings/website/hero/side-banners",
     "/settings/website/homepage",
+    "/settings/website/navbar",
     "/settings/website/seo",
     "/settings/website/social",
     "/staff/dashboard",

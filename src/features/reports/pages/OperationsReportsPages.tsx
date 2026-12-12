@@ -316,7 +316,7 @@ export function CustomerDueReportPage() {
           ['Name', 'Phone', 'Due', 'Spent', 'Paid'],
           data.map((r) => [
             r.name,
-            r.phone,
+            r.phone ?? '',
             Number(r.current_due),
             Number(r.total_spent),
             Number(r.total_paid),

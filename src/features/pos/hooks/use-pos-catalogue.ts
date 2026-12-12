@@ -8,14 +8,19 @@ import {
 
 const PAGE_SIZE = 24
 
-export function usePosCatalogue(branchId: string | null | undefined) {
+export function usePosCatalogue(
+  branchId: string | null | undefined,
+  search?: string | null,
+) {
+  const q = (search ?? '').trim()
   return useInfiniteQuery({
-    queryKey: queryKeys.posProducts(branchId ?? 'none'),
+    queryKey: [...queryKeys.posProducts(branchId ?? 'none'), q || null],
     queryFn: ({ pageParam, signal }) =>
       listPosCatalogue({
         branchId: branchId!,
         cursor: pageParam ?? null,
         pageSize: PAGE_SIZE,
+        search: q || null,
         signal,
       }),
     initialPageParam: null as string | null,

@@ -1,10 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Calendar, Loader2, Store } from 'lucide-react'
+import { Calendar, Loader2 } from 'lucide-react'
 import { AppDateField } from '@/components/date-picker'
 import { useAuth } from '@/features/auth/auth.context'
-import { queryKeys } from '@/lib/query/keys'
 import { addDaysYmd, formatDisplayYmd, startOfMonthYmd, todayYmd } from '@/lib/datetime/bd'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
@@ -13,7 +11,6 @@ import { LowStockCard } from './components/LowStockCard'
 import { QuickActions } from './components/QuickActions'
 import { RecentSalesTable } from './components/RecentSalesTable'
 import { useDashboardOverview } from './hooks/use-dashboard-overview'
-import { listDashboardBranches } from './repositories/dashboard.repository'
 
 const SalesOverviewChart = lazy(() =>
   import('./components/SalesOverviewChart').then((m) => ({ default: m.SalesOverviewChart })),
@@ -56,40 +53,48 @@ export function DashboardPage() {
   const { profile, activeBranchId, setActiveBranchId } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const branchId = searchParams.get('branch_id') ?? activeBranchId ?? ''
+  // Header BranchSwitcher is the single SSOT (auth + localStorage).
+  const branchId = activeBranchId ?? ''
   const dateFrom = searchParams.get('date_from')
   const dateTo = searchParams.get('date_to')
+  const [branchScopeReady, setBranchScopeReady] = useState(false)
+  const deepLinkHandled = useRef(false)
 
+  // One-shot deep link: /dashboard?branch_id=… seeds the header SSOT once on mount.
   useEffect(() => {
+    if (deepLinkHandled.current) return
+    deepLinkHandled.current = true
     const urlBranch = searchParams.get('branch_id')
-    if (urlBranch && urlBranch !== activeBranchId) {
+    if (urlBranch) {
       setActiveBranchId(urlBranch)
     }
-  }, [searchParams, activeBranchId, setActiveBranchId])
+    setBranchScopeReady(true)
+    // Intentionally mount-only: header remains SSOT after hydrate.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Keep shareable URL in sync with header SSOT (never let a stale URL override the header).
+  useEffect(() => {
+    if (!branchScopeReady) return
+    const urlBranch = searchParams.get('branch_id') ?? ''
+    const desired = activeBranchId ?? ''
+    if (urlBranch === desired) return
+    const params = new URLSearchParams(searchParams)
+    if (desired) params.set('branch_id', desired)
+    else params.delete('branch_id')
+    setSearchParams(params, { replace: true })
+  }, [branchScopeReady, activeBranchId, searchParams, setSearchParams])
 
   const filterSuffix = useMemo(
     () => buildFilterQuery(branchId, dateFrom, dateTo),
     [branchId, dateFrom, dateTo],
   )
 
-  const { data: branches = [] } = useQuery({
-    queryKey: queryKeys.dashboardBranches,
-    queryFn: listDashboardBranches,
-    enabled: Boolean(profile),
-  })
-
   const { data, isLoading, error, refetch } = useDashboardOverview(branchId)
   const [customPickerOpen, setCustomPickerOpen] = useState(false)
 
   const salesSpark = data?.salesOverview.map((d) => d.sales) ?? []
   const collectionSpark = data?.salesOverview.map((d) => d.collection) ?? []
-  function onBranchChange(next: string) {
-    setActiveBranchId(next || null)
-    const params = new URLSearchParams(searchParams)
-    if (next) params.set('branch_id', next)
-    else params.delete('branch_id')
-    setSearchParams(params, { replace: true })
-  }
 
   function onDateChange(key: 'date_from' | 'date_to', value: string) {
     const params = new URLSearchParams(searchParams)
@@ -249,48 +254,16 @@ export function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-[1366px] space-y-4 pb-6 [--dash-pink:#E11D48]">
-      {/* Mobile branch + period chips */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:hidden">
-        <label className="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm">
-          <Store className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-          <select
-            className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-800 outline-none"
-            value={branchId}
-            onChange={(e) => onBranchChange(e.target.value)}
-            aria-label="Filter dashboard by branch"
-          >
-            <option value="">All Branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
+      {/* Mobile period chip — branch scope is header BranchSwitcher only */}
+      <div className="lg:hidden">
         <div className="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 shadow-sm">
           <Calendar className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
           <span className="truncate">{periodChipLabel}</span>
         </div>
       </div>
 
-      {/* Desktop / shared filter toolbar */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-        <div className="hidden lg:block">
-          <select
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800"
-            value={branchId}
-            onChange={(e) => onBranchChange(e.target.value)}
-            aria-label="Filter dashboard by branch"
-          >
-            <option value="">All Branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
+      {/* Date presets / custom range (branch filter = header SSOT) */}
+      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-end">
         <div className="flex flex-wrap items-center gap-1.5">
           {presets.map((p) => (
             <button

@@ -24,7 +24,10 @@ export async function invalidateCustomerCollectionCaches(
     tasks.push(qc.invalidateQueries({ queryKey: queryKeys.customersLedger(opts.customerId) }))
     tasks.push(qc.invalidateQueries({ queryKey: ['pos-customer-summary'] }))
     tasks.push(qc.invalidateQueries({ queryKey: ['customer-ratings-batch'] }))
-    tasks.push(qc.invalidateQueries({ queryKey: ['report-top-customers'] }))
+    // Mark inactive report caches stale; only active screens refetch.
+    tasks.push(
+      qc.invalidateQueries({ queryKey: ['report-top-customers'], refetchType: 'active' }),
+    )
   }
 
   if (opts.saleId) {
@@ -35,6 +38,7 @@ export async function invalidateCustomerCollectionCaches(
     tasks.push(qc.invalidateQueries({ queryKey: queryKeys.posFinancialAccounts(opts.branchId) }))
   }
 
+  // Do not invalidate historical report RPC caches on every collection.
   await Promise.all(tasks)
 }
 
@@ -95,13 +99,16 @@ export async function invalidateSaleCompletionCaches(
     tasks.push(qc.invalidateQueries({ queryKey: queryKeys.customers('') }))
     tasks.push(qc.invalidateQueries({ queryKey: ['pos-customer-summary'] }))
     tasks.push(qc.invalidateQueries({ queryKey: ['customer-ratings-batch'] }))
-    tasks.push(qc.invalidateQueries({ queryKey: ['report-top-customers'] }))
+    tasks.push(
+      qc.invalidateQueries({ queryKey: ['report-top-customers'], refetchType: 'active' }),
+    )
   }
 
   if (opts.branchId) {
     tasks.push(qc.invalidateQueries({ queryKey: queryKeys.posFinancialAccounts(opts.branchId) }))
   }
 
+  // Historical report pages refresh when remounted; avoid global report storms.
   await Promise.all(tasks)
 }
 

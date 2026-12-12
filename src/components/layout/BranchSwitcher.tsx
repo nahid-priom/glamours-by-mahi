@@ -14,37 +14,43 @@ interface BranchSwitcherProps {
   size?: 'sm' | 'md'
 }
 
+/** Drop previous-branch cache so money/stock from another branch cannot flash. */
 function invalidateBranchScopedQueries(qc: ReturnType<typeof useQueryClient>) {
-  void qc.invalidateQueries({ queryKey: ['products'] })
-  void qc.invalidateQueries({ queryKey: ['pos-products'] })
-  void qc.invalidateQueries({ queryKey: ['stock-overview'] })
-  void qc.invalidateQueries({ queryKey: ['inventory'] })
-  void qc.invalidateQueries({ queryKey: ['inventory-stock-breakdown'] })
-  void qc.invalidateQueries({ queryKey: ['inventory-valuation-summary'] })
-  void qc.invalidateQueries({ queryKey: ['inventory-branch-summary'] })
-  void qc.invalidateQueries({ queryKey: ['inventory-low-stock'] })
-  void qc.invalidateQueries({ queryKey: ['inventory-supplier-kpis'] })
-  void qc.invalidateQueries({ queryKey: ['inventory-supplier-summary'] })
-  void qc.invalidateQueries({ queryKey: ['low-stock'] })
-  void qc.invalidateQueries({ queryKey: ['stock-ledger'] })
-  void qc.invalidateQueries({ queryKey: ['product-catalog-kpis'] })
-  void qc.invalidateQueries({ queryKey: queryKeys.accounts })
-  void qc.invalidateQueries({ queryKey: ['sales'] })
-  void qc.invalidateQueries({ queryKey: ['sales-kpis'] })
-  void qc.invalidateQueries({ queryKey: ['sale-returns'] })
-  void qc.invalidateQueries({ queryKey: ['sales-commissions'] })
-  void qc.invalidateQueries({ queryKey: ['held-sales'] })
-  void qc.invalidateQueries({ queryKey: ['purchases'] })
-  void qc.invalidateQueries({ queryKey: ['purchase-returns'] })
-  void qc.invalidateQueries({ queryKey: ['customers'] })
-  void qc.invalidateQueries({ queryKey: ['customers-admin'] })
-  void qc.invalidateQueries({ queryKey: ['customer-directory-summary'] })
-  void qc.invalidateQueries({ queryKey: ['customer-directory-cards'] })
-  void qc.invalidateQueries({ queryKey: ['suppliers'] })
-  void qc.invalidateQueries({ queryKey: ['supplier-directory-summary'] })
-  void qc.invalidateQueries({ queryKey: ['supplier-directory-cards'] })
-  void qc.invalidateQueries({ queryKey: ['dashboard'] })
-  void qc.invalidateQueries({ queryKey: queryKeys.dashboardBranches })
+  const prefixes = [
+    ['products'],
+    ['pos-products'],
+    ['stock-overview'],
+    ['inventory'],
+    ['inventory-stock-breakdown'],
+    ['inventory-valuation-summary'],
+    ['inventory-branch-summary'],
+    ['inventory-low-stock'],
+    ['inventory-supplier-kpis'],
+    ['inventory-supplier-summary'],
+    ['low-stock'],
+    ['stock-ledger'],
+    ['product-catalog-kpis'],
+    queryKeys.accounts,
+    ['sales'],
+    ['sales-kpis'],
+    ['sale-returns'],
+    ['sales-commissions'],
+    ['held-sales'],
+    ['purchases'],
+    ['purchase-returns'],
+    ['customers'],
+    ['customers-admin'],
+    ['customer-directory-summary'],
+    ['customer-directory-cards'],
+    ['suppliers'],
+    ['supplier-directory-summary'],
+    ['supplier-directory-cards'],
+    ['dashboard'],
+    ['report'],
+  ] as const
+  for (const queryKey of prefixes) {
+    void qc.removeQueries({ queryKey: [...queryKey] })
+  }
 }
 
 export function BranchSwitcher({ className, allowAll = true, size = 'sm' }: BranchSwitcherProps) {

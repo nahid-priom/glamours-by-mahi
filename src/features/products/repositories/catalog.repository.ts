@@ -123,55 +123,38 @@ export async function getCategoryProductCounts(): Promise<{
   uncategorized: number
   categories: CategoryProductCount[]
 }> {
-  type ProductCategoryRow = {
-    id: string
+  type UntypedRpc = (
+    fn: string,
+    args?: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
+  const untypedRpc = supabase.rpc.bind(supabase) as unknown as UntypedRpc
+  const { data, error } = await untypedRpc('get_category_product_counts')
+  if (error) throw error
+  const rows = (Array.isArray(data) ? data : []) as Array<{
     category_id: string | null
-    categories: { id: string; name: string } | null
-  }
-
-  // Supabase projects commonly cap a response at 1,000 rows. Fetch every page
-  // so the sidebar total and per-category counts match the catalog KPIs.
-  const rows: ProductCategoryRow[] = []
-  const pageSize = 1_000
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await supabase
-      .from('products')
-      .select('id, category_id, categories(id, name)')
-      .is('deleted_at', null)
-      .range(from, from + pageSize - 1)
-
-    if (error) throw error
-
-    const page = (data ?? []) as ProductCategoryRow[]
-    rows.push(...page)
-    if (page.length < pageSize) break
-  }
-
+    category_name: string | null
+    product_count: number
+  }>
+  let total = 0
   let uncategorized = 0
-  const counts = new Map<string, CategoryProductCount>()
-
+  const categories: CategoryProductCount[] = []
   for (const row of rows) {
+    const count = Number(row.product_count ?? 0)
+    total += count
     if (!row.category_id) {
-      uncategorized += 1
+      uncategorized += count
       continue
     }
-    const existing = counts.get(row.category_id)
-    if (existing) {
-      existing.productCount += 1
-    } else {
-      counts.set(row.category_id, {
-        categoryId: row.category_id,
-        categoryName: row.categories?.name ?? 'Category',
-        productCount: 1,
-      })
-    }
+    categories.push({
+      categoryId: row.category_id,
+      categoryName: row.category_name || 'Category',
+      productCount: count,
+    })
   }
-
-  const categories = [...counts.values()].sort((a, b) =>
+  categories.sort((a, b) =>
     a.categoryName.localeCompare(b.categoryName, undefined, { sensitivity: 'base' }),
   )
-
-  return { total: rows.length, uncategorized, categories }
+  return { total, uncategorized, categories }
 }
 
 /** Escape ILIKE wildcards for exact case-insensitive match. */
@@ -493,7 +476,8 @@ export async function listProducts(params: PageParams = {}): Promise<PagedResult
   const stockFilter = params.stockStatus
   const useMemoryPaging = Boolean(stockFilter)
   const fetchPage = useMemoryPaging ? 1 : page
-  const fetchSize = useMemoryPaging ? 500 : pageSize
+  // Cap hydrate window — stock filter should move fully server-side in a later RPC.
+  const fetchSize = useMemoryPaging ? Math.min(120, Math.max(pageSize * 4, 48)) : pageSize
   const { from, to } = range(fetchPage, fetchSize)
 
   let expiringProductIds: Set<string> | null = null
@@ -704,7 +688,9 @@ export async function listProductsByIds(ids: string[]): Promise<ProductListItem[
   )
 
   const byId = new Map(items.map((p) => [p.id, p]))
-  return unique.map((id) => byId.get(id)).filter((p): p is ProductListItem => Boolean(p))
+  return unique
+    .map((id) => byId.get(id))
+    .filter((p): p is (typeof items)[number] => p != null)
 }
 
 export async function searchProducts(query: string): Promise<EntityOption[]> {

@@ -246,20 +246,33 @@ export async function lowStock(
 ): Promise<{ items: LowStockRow[]; total: number }> {
   const page = filters.page ?? 1
   const pageSize = filters.pageSize ?? 50
-  // Fetch a wider window then filter/page in memory — available qty drives low-stock.
-  const { items } = await branchStock({
+  const { getInventoryLowStock } = await import('./inventory-valuation.repository')
+  const result = await getInventoryLowStock({
     branchId: filters.branchId,
     search: filters.search,
-    page: 1,
-    pageSize: 2000,
+    page,
+    pageSize,
   })
-  const low = items
-    .filter((r) => r.reorderLevel > 0 && r.available <= r.reorderLevel)
-    .map((r) => ({ ...r, shortage: r.reorderLevel - r.available }))
-    .sort((a, b) => a.available - b.available)
-
-  const start = (page - 1) * pageSize
-  return { items: low.slice(start, start + pageSize), total: low.length }
+  const items: LowStockRow[] = result.items.map((r) => ({
+    balanceId: r.row_key,
+    variantId: r.variant_id,
+    locationId: '',
+    branchId: r.branch_id,
+    quantity: r.available_quantity,
+    qtyReserved: 0,
+    available: r.available_quantity,
+    sku: r.sku || '',
+    barcode: r.barcode,
+    variantName: r.variant_name,
+    productName: r.product_name,
+    productId: r.product_id,
+    locationName: '',
+    locationType: 'saleable',
+    branchName: r.branch_name,
+    reorderLevel: r.reorder_level,
+    shortage: r.shortage,
+  }))
+  return { items, total: result.total_count }
 }
 
 async function resolveLedgerVariantIds(filters: LedgerFilters): Promise<string[] | null> {

@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast'
 import { MissingBranchAccountsNotice } from '@/components/payments/ResolvedPaymentAccountField'
 import { useAuth } from '@/features/auth/auth-session'
 import { formatBDT } from '@/lib/format'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { invalidateSaleCompletionCaches } from '@/lib/mutations/party-finance-cache'
 import { queryKeys } from '@/lib/query/keys'
 import { cn } from '@/lib/utils'
@@ -96,9 +97,10 @@ export function PosPage() {
   const [productPreview, setProductPreview] = useState<PosVariant | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [catalogSearch, setCatalogSearch] = useState('')
+  const debouncedCatalogSearch = useDebouncedValue(catalogSearch, 300)
   const previewTriggerRef = useRef<HTMLElement | null>(null)
 
-  const catalogue = usePosCatalogue(branchId)
+  const catalogue = usePosCatalogue(branchId, debouncedCatalogSearch)
   const { lookup, loading: scanLoading } = usePosBarcodeLookup(branchId)
   const accountsQuery = usePosFinancialAccounts(branchId)
 
@@ -118,19 +120,12 @@ export function PosPage() {
   }, [variants])
 
   const visibleVariants = useMemo(() => {
-    const q = catalogSearch.trim().toLowerCase()
     return variants.filter((v) => {
       if (v.availableStock <= 0) return false
       if (categoryFilter !== 'all' && v.categoryId !== categoryFilter) return false
-      if (!q) return true
-      return (
-        v.productName.toLowerCase().includes(q) ||
-        v.sku.toLowerCase().includes(q) ||
-        (v.barcode ?? '').toLowerCase().includes(q) ||
-        v.variantLabel.toLowerCase().includes(q)
-      )
+      return true
     })
-  }, [variants, categoryFilter, catalogSearch])
+  }, [variants, categoryFilter])
 
   const posAccounts = useMemo((): FinancialAccountRow[] => {
     return (accountsQuery.data ?? []).map((a) => ({

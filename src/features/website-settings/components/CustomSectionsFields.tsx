@@ -379,7 +379,7 @@ export function CustomSectionsFields({
                                     {product.name}
                                   </span>
                                   <span className="block truncate text-[11px] text-[var(--sf-muted)]">
-                                    {product.base_sku || product.sku || '—'}
+                                    {product.base_sku || '—'}
                                     {product.categories?.name
                                       ? ` · ${product.categories.name}`
                                       : ''}

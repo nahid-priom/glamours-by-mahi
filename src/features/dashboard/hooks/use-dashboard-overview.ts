@@ -37,7 +37,7 @@ export function useDashboardOverview(branchId: string) {
         dateTo,
       }),
     enabled: Boolean(profile),
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 30_000,
+    refetchOnMount: true,
   })
 }

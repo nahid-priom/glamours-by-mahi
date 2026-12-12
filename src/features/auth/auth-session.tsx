@@ -1,4 +1,5 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase/client'
 import { hasPermission, type Permission } from '@/lib/permissions'
@@ -197,12 +198,14 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error('Invalid username/email or password')
   }, [])
 
+  const queryClient = useQueryClient()
   const signOut = useCallback(async () => {
     await supabase.auth.signOut()
     setProfile(null)
     setPermissions([])
     setBranchIds([])
-  }, [])
+    queryClient.clear()
+  }, [queryClient])
 
   const value = useMemo<AuthContextValue>(
     () => ({
