@@ -276,7 +276,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     children: [
       { to: '/settings', label: 'General', end: true, permission: 'settings.manage' },
       {
-        to: '/settings/website',
+        to: '/settings/website/navbar',
         label: 'Website',
         permission: ['website.hero.read', 'website.manage', 'settings.manage'],
       },

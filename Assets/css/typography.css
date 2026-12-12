@@ -1,0 +1,5 @@
+/* Font family names only; developer must supply properly licensed fonts. */
+:root { --mahi-font-heading: "Playfair Display", Georgia, serif; --mahi-font-body: Inter, "Hind Siliguri", system-ui, sans-serif; --mahi-font-bangla: "Hind Siliguri", "Noto Sans Bengali", sans-serif; --mahi-text-body: 1rem; --mahi-text-small: .875rem; --mahi-text-section: clamp(1.25rem, 1.1rem + .6vw, 1.75rem); }
+.mahi-theme { font-family: var(--mahi-font-body); color: var(--mahi-text); background: var(--mahi-background-soft); }
+.mahi-theme :lang(bn) { font-family: var(--mahi-font-bangla); }
+.mahi-heading { font-family: var(--mahi-font-heading); color: var(--mahi-burgundy); }

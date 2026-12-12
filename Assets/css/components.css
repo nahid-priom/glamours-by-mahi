@@ -1,0 +1,16 @@
+ :root { --mahi-radius-button: 8px; --mahi-radius-card: 12px; --mahi-radius-banner: 16px; --mahi-shadow-card: 0 4px 16px #4A0E1A0A; --mahi-shadow-hover: 0 8px 24px #4A0E1A14; --mahi-focus: #A6094D; }
+.mahi-header { background: var(--mahi-gradient-header); color: var(--mahi-white); }
+.mahi-card { background: var(--mahi-white); border: 1px solid var(--mahi-divider); border-radius: var(--mahi-radius-card); box-shadow: var(--mahi-shadow-card); min-width: 0; }
+.mahi-category { background: var(--mahi-gradient-blush); border: 1px solid var(--mahi-border); border-radius: var(--mahi-radius-card); }
+.mahi-button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .625rem 1rem; border: 0; border-radius: var(--mahi-radius-button); background: var(--mahi-burgundy); color: var(--mahi-white); font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+.mahi-button:hover { background: var(--mahi-wine); }
+.mahi-button--cta { background: var(--mahi-gradient-cta); }
+.mahi-button--gold { background: var(--mahi-gradient-gold); color: var(--mahi-dark); }
+.mahi-button--gold:hover { background: var(--mahi-gold-light); }
+.mahi-button:disabled { opacity: .55; cursor: not-allowed; }
+.mahi-theme :is(a,button,input,select,textarea):focus-visible { outline: 3px solid var(--mahi-focus); outline-offset: 3px; }
+.mahi-price { color: var(--mahi-rose); font-weight: 700; }
+.mahi-chat { background: var(--mahi-gradient-chat); color: white; border-radius: 20px; }
+.mahi-badge { background: var(--mahi-rose); color: white; padding: .25rem .5rem; border-radius: 999px; }
+.mahi-banner { display: block; overflow: hidden; border-radius: var(--mahi-radius-banner); min-width: 0; }
+.mahi-banner img { display: block; width: 100%; height: auto; object-fit: contain; }

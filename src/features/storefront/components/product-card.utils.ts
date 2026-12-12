@@ -1,13 +1,17 @@
+import type { ResolvedProductBadge } from '@/features/website-settings/types/homepage.types'
 import type { StorefrontProduct } from '../storefront.types'
-import { getDisplayCategory, getDisplayName, getDisplayPrice, getDisplayRating, getDisplayReviewCount } from '../utils/product-display'
+import {
+  getDisplayCategory,
+  getDisplayName,
+  getDisplayPrice,
+  getDisplayRating,
+  getDisplayReviewCount,
+} from '../utils/product-display'
 
 export interface BadgeItem {
   label: string
-  className: string
-}
-
-interface BadgeCandidate extends BadgeItem {
-  priority: number
+  className?: string
+  style?: { backgroundColor: string; color: string }
 }
 
 export function getCardProductName(product: StorefrontProduct): string {
@@ -22,39 +26,19 @@ export function getCardPrice(product: StorefrontProduct): number {
   return getDisplayPrice(product)
 }
 
-export function buildBadges(product: StorefrontProduct, discount: number): BadgeItem[] {
-  const candidates: BadgeCandidate[] = []
-
-  if (product.onSale && discount > 0) {
-    candidates.push({
-      label: `-${discount}%`,
-      className: 'bg-[#FF3F7F] text-white',
-      priority: 1,
-    })
-  }
-  if (product.isFeatured || product.isTrending) {
-    candidates.push({
-      label: 'HOT',
-      className: 'bg-[#22171C] text-white',
-      priority: 2,
-    })
-  }
-  if (product.isBestSeller) {
-    candidates.push({
-      label: 'Bestseller',
-      className: 'bg-[#22171C]/90 text-white backdrop-blur-sm',
-      priority: 4,
-    })
-  }
-  if (product.isLimited) {
-    candidates.push({
-      label: 'Limited',
-      className: 'bg-white/95 text-[#22171C] backdrop-blur-sm',
-      priority: 5,
-    })
-  }
-
-  return candidates.sort((a, b) => a.priority - b.priority).slice(0, 2)
+/** Only POS-assigned badges — never auto HOT/NEW. */
+export function buildBadges(
+  _product: StorefrontProduct,
+  _discount: number,
+  assignedBadges: ResolvedProductBadge[] = [],
+): BadgeItem[] {
+  return assignedBadges.slice(0, 2).map((badge) => ({
+    label: badge.label,
+    style: {
+      backgroundColor: badge.bgColor,
+      color: badge.textColor,
+    },
+  }))
 }
 
 export function getProductDiscount(product: StorefrontProduct): number {

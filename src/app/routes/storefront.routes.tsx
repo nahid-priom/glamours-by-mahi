@@ -10,6 +10,8 @@ import {
   CartPage,
   CategoryPage,
   CheckoutPage,
+  BeautyGuideDetailPage,
+  BeautyGuidesIndexPage,
   HomePage,
   OfflineFallbackPage,
   OrderSuccessPage,
@@ -27,6 +29,14 @@ export const storefrontRoutes: RouteObject = {
   children: [
     { index: true, element: withSuspense(HomePage, <StorefrontLoader />) },
     { path: 'shop', element: withSuspense(ShopPage, <StorefrontLoader />) },
+    {
+      path: 'beauty-guides',
+      element: withSuspense(BeautyGuidesIndexPage, <StorefrontLoader />),
+    },
+    {
+      path: 'beauty-guides/:guideId',
+      element: withSuspense(BeautyGuideDetailPage, <StorefrontLoader />),
+    },
     { path: 'category/:slug', element: withSuspense(CategoryPage, <StorefrontLoader />) },
     { path: 'product/:slug', element: withSuspense(ProductDetailsPage, <StorefrontLoader />) },
     { path: 'cart', element: withSuspense(CartPage) },

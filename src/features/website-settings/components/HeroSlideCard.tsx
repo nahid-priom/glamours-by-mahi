@@ -45,9 +45,8 @@ export function HeroSlideCard({
             <p className="text-xs text-[var(--sf-muted)]">{slide.internal_name}</p>
             <h3 className="font-serif text-lg text-[var(--sf-ink)]">{slide.heading}</h3>
             <p className="mt-1 text-xs text-[var(--sf-muted)]">
-              {HERO_CTA_TYPE_LABELS[slide.primary_cta_type]} ·{' '}
-              {slide.layout_direction === 'content_left' ? 'Content left' : 'Content right'} · Order{' '}
-              {slide.sort_order}
+              Button: {slide.primary_cta_label || '—'} → {HERO_CTA_TYPE_LABELS[slide.primary_cta_type]}
+              {slide.secondary_cta_enabled ? ' · Image clickable' : ''} · Order {slide.sort_order}
             </p>
           </div>
           <span

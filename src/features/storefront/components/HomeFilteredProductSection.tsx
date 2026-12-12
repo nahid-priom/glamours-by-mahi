@@ -1,0 +1,135 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { cn } from '@/lib/utils'
+import type { StorefrontProduct } from '../storefront.types'
+import { getDisplayCategory } from '../utils/product-display'
+import { HomeSectionHeader } from './HomeSectionHeader'
+import { ProductCarousel } from './ProductCarousel'
+
+function uniqueCategories(products: StorefrontProduct[]): string[] {
+  const seen = new Set<string>()
+  const ordered: string[] = []
+  for (const product of products) {
+    const name = getDisplayCategory(product)
+    if (!name || seen.has(name)) continue
+    seen.add(name)
+    ordered.push(name)
+  }
+  return ordered
+}
+
+export function HomeSectionCategoryFilters({
+  categories,
+  active,
+  onChange,
+}: {
+  categories: string[]
+  active: string | null
+  onChange: (next: string | null) => void
+}) {
+  if (categories.length < 2) return null
+
+  return (
+    <div className="mb-5 flex flex-wrap gap-2 sm:mb-6">
+      <button
+        type="button"
+        onClick={() => onChange(null)}
+        className={cn(
+          'rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm',
+          active == null
+            ? 'bg-[#4A0E1A] text-white shadow-sm'
+            : 'border border-[#4A0E1A]/25 bg-white text-[#4A0E1A] hover:border-[#4A0E1A] hover:bg-[#4A0E1A]/5',
+        )}
+      >
+        All
+      </button>
+      {categories.map((category) => {
+        const selected = active === category
+        return (
+          <button
+            key={category}
+            type="button"
+            onClick={() => onChange(selected ? null : category)}
+            className={cn(
+              'rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm',
+              selected
+                ? 'bg-[#4A0E1A] text-white shadow-sm'
+                : 'border border-[#4A0E1A]/25 bg-white text-[#4A0E1A] hover:border-[#4A0E1A] hover:bg-[#4A0E1A]/5',
+            )}
+          >
+            {category}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function HomeFilteredProductSection({
+  title,
+  subtitle,
+  to,
+  linkLabel,
+  products,
+  loading,
+  skeleton,
+  autoScroll = false,
+  className,
+  mobileLinkClassName,
+}: {
+  title: string
+  subtitle?: string
+  to: string
+  linkLabel: string
+  products: StorefrontProduct[]
+  loading?: boolean
+  skeleton: ReactNode
+  autoScroll?: boolean
+  className?: string
+  mobileLinkClassName?: string
+}) {
+  const categories = useMemo(() => uniqueCategories(products), [products])
+  const [activeCategory, setActiveCategory] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (activeCategory && !categories.includes(activeCategory)) {
+      setActiveCategory(null)
+    }
+  }, [activeCategory, categories])
+
+  const filtered = useMemo(() => {
+    if (!activeCategory) return products
+    return products.filter((p) => getDisplayCategory(p) === activeCategory)
+  }, [products, activeCategory])
+
+  return (
+    <section className={className}>
+      <div className="sf-container max-w-[1440px]">
+        <HomeSectionHeader
+          title={title}
+          subtitle={subtitle}
+          to={to}
+          linkLabel={linkLabel}
+          withCrown={false}
+        />
+        <HomeSectionCategoryFilters
+          categories={categories}
+          active={activeCategory}
+          onChange={setActiveCategory}
+        />
+        {loading ? skeleton : <ProductCarousel products={filtered} autoScroll={autoScroll} />}
+        <div className="mt-6 text-center sm:hidden">
+          <Link
+            to={to}
+            className={
+              mobileLinkClassName ??
+              'inline-flex items-center gap-1.5 rounded-full border border-[#FF477E] bg-white px-5 py-2.5 text-sm font-semibold text-[#FF477E]'
+            }
+          >
+            {linkLabel}
+          </Link>
+        </div>
+      </div>
+    </section>
+  )
+}

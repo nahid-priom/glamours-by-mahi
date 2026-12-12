@@ -1,187 +1,157 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
 import { storefrontService } from './storefront.service'
-import { DynamicHeroCarousel } from './components/DynamicHeroCarousel'
+import { HomeHeroShowcase } from './components/HomeHeroShowcase'
+import { HomeFlashSaleBar } from './components/HomeFlashSaleBar'
+import { HomePromoBannerSlider } from './components/HomePromoBannerSlider'
+import { HomeCustomSections } from './components/HomeCustomSections'
 import { BenefitStrip } from './components/BenefitStrip'
-import { CategorySlider } from './components/CategorySlider'
-import { ProductCard } from './components/ProductCard'
-import { ProductCarousel } from './components/ProductCarousel'
-import { MasonryProducts } from './components/MasonryProducts'
-import { LimitedCollection } from './components/LimitedCollection'
-import { FeaturedCollection } from './components/FeaturedCollection'
+import { HomeFilteredProductSection } from './components/HomeFilteredProductSection'
+import { FeaturedItemsEdit } from './components/FeaturedItemsEdit'
+import { HomeCategoriesStrip } from './components/HomeCategoriesStrip'
 import { ShopByStyle } from './components/ShopByStyle'
-import { InstagramGallery } from './components/InstagramGallery'
+import { HomeBeautyGuide } from './components/HomeBeautyGuide'
 import { NewsletterSection } from './components/NewsletterSection'
 import { Skeleton } from '@/components/ui/skeleton'
 
 function SectionSkeleton() {
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
       {Array.from({ length: 5 }).map((_, i) => (
-        <Skeleton key={i} className="aspect-[4/5] rounded-2xl" />
+        <Skeleton key={i} className="aspect-[3/4] rounded-2xl" />
       ))}
     </div>
   )
 }
 
-function SectionHeader({
-  eyebrow,
-  title,
-  to,
-  linkLabel = 'View all',
-}: {
-  eyebrow: string
-  title: string
-  to: string
-  linkLabel?: string
-}) {
-  return (
-    <div className="mb-8 flex items-end justify-between gap-4 sm:mb-10">
-      <div>
-        <p className="text-[11px] uppercase tracking-[0.3em] text-[var(--sf-muted)]">{eyebrow}</p>
-        <h2 className="mt-2 font-serif text-2xl text-[var(--sf-ink)] sm:text-3xl lg:text-4xl">
-          {title}
-        </h2>
-      </div>
-      <Link
-        to={to}
-        className="hidden items-center gap-1 text-sm font-semibold text-[var(--sf-primary)] sm:flex"
-      >
-        {linkLabel} <ArrowRight className="h-4 w-4" aria-hidden />
-      </Link>
-    </div>
-  )
-}
-
 export function HomePage() {
-  const { data: newArrivals, isLoading: l1 } = useQuery({
-    queryKey: ['storefront', 'new-arrivals'],
-    queryFn: () => storefrontService.getNewArrivals(12),
-  })
-  const { data: trending, isLoading: l2 } = useQuery({
-    queryKey: ['storefront', 'trending'],
-    queryFn: () => storefrontService.getTrending(14),
-  })
   const { data: limited } = useQuery({
     queryKey: ['storefront', 'limited'],
     queryFn: () => storefrontService.getLimited(6),
   })
+  const { data: homepageSettings, isLoading: homepageSettingsLoading } = useQuery({
+    queryKey: ['storefront', 'public-homepage'],
+    queryFn: async () => {
+      const { homepageService } = await import(
+        '@/features/website-settings/services/homepage.service'
+      )
+      return homepageService.fetchPublic()
+    },
+    staleTime: 30 * 1000,
+  })
+  const selectedBestSellerIds = homepageSettings?.bestSellingProductIds ?? []
+  const selectedNewArrivalIds = homepageSettings?.newArrivalsProductIds ?? []
+  const selectedTrendingIds = homepageSettings?.trendingProductIds ?? []
   const { data: bestSellers, isLoading: l3 } = useQuery({
-    queryKey: ['storefront', 'best-sellers'],
-    queryFn: () => storefrontService.getBestSellers(16),
+    queryKey: ['storefront', 'best-sellers', selectedBestSellerIds],
+    queryFn: () => storefrontService.getBestSellers(10, selectedBestSellerIds),
+    enabled: !homepageSettingsLoading && homepageSettings != null,
   })
+  const { data: newArrivals, isLoading: l1 } = useQuery({
+    queryKey: ['storefront', 'new-arrivals', selectedNewArrivalIds],
+    queryFn: () => storefrontService.getNewArrivals(10, selectedNewArrivalIds),
+    enabled: !homepageSettingsLoading && homepageSettings != null,
+  })
+  const { data: trending, isLoading: l2 } = useQuery({
+    queryKey: ['storefront', 'trending', selectedTrendingIds],
+    queryFn: () => storefrontService.getTrending(12, selectedTrendingIds),
+    enabled: !homepageSettingsLoading && homepageSettings != null,
+  })
+  const selectedFeaturedIds = homepageSettings?.featuredProductIds ?? []
   const { data: featured } = useQuery({
-    queryKey: ['storefront', 'featured'],
-    queryFn: () => storefrontService.getFeatured(8),
-  })
-  const { data: recent, isLoading: l4 } = useQuery({
-    queryKey: ['storefront', 'recent'],
-    queryFn: () => storefrontService.getRecentlyAdded(12),
+    queryKey: ['storefront', 'featured', selectedFeaturedIds],
+    queryFn: () => storefrontService.getFeatured(4, selectedFeaturedIds),
+    enabled: !homepageSettingsLoading && homepageSettings != null,
   })
 
-  const homepageBestSellers = bestSellers ?? []
-  const homepageNewArrivals = newArrivals ?? []
-  const beautyEssentials = (featured ?? trending ?? []).slice(0, 8)
-  const fashionPicks = (newArrivals ?? []).slice(0, 8)
+  const featuredEdit = (featured ?? limited ?? trending ?? []).slice(0, 4)
+
+  const flashEndsAt = homepageSettings?.flashEndsAt
+  const flashLive =
+    homepageSettings?.flashEnabled === true &&
+    !!flashEndsAt &&
+    new Date(flashEndsAt).getTime() > Date.now()
 
   return (
-    <div className="overflow-x-hidden">
-      <DynamicHeroCarousel />
-      <CategorySlider />
-      <BenefitStrip />
+    <div className="overflow-x-hidden bg-white">
+      <HomeHeroShowcase />
 
-      <section className="sf-container max-w-[1440px] py-10 lg:py-16">
-        <SectionHeader
-          eyebrow="Customer favorites"
-          title="Best Sellers"
-          to="/shop"
+      {flashLive && flashEndsAt ? (
+        <HomeFlashSaleBar
+          title={homepageSettings?.flashTitle || 'Mahi Flash'}
+          subtitle={homepageSettings?.flashSubtitle || 'Ends in'}
+          endsAt={flashEndsAt}
+          linkUrl={homepageSettings?.flashLinkUrl || '/shop'}
         />
-        {l3 ? <SectionSkeleton /> : <MasonryProducts products={homepageBestSellers} />}
-      </section>
-
-      <section className="bg-white py-10 lg:py-16">
-        <div className="sf-container max-w-[1440px]">
-          <SectionHeader
-            eyebrow="Just dropped"
-            title="New Arrivals"
-            to="/category/new-arrival"
-          />
-          {l1 ? (
-            <SectionSkeleton />
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-              {homepageNewArrivals.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
-
-      {limited && limited.length > 0 ? <LimitedCollection products={limited} /> : null}
-
-      <section className="sf-container max-w-[1440px] py-10 lg:py-16">
-        {l2 ? (
-          <SectionSkeleton />
-        ) : (
-          <ProductCarousel
-            products={trending ?? []}
-            title="Trending Now"
-            subtitle="Most loved this week"
-            autoScroll
-          />
-        )}
-      </section>
-
-      {beautyEssentials.length > 0 ? (
-        <section className="border-y border-[var(--sf-border)] bg-[var(--sf-primary-soft)] py-10 lg:py-16">
-          <div className="sf-container max-w-[1440px]">
-            <SectionHeader
-              eyebrow="Glow edit"
-              title="Beauty Essentials"
-              to="/shop"
-            />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-              {beautyEssentials.map((p) => (
-                <ProductCard key={`beauty-${p.id}`} product={p} />
-              ))}
-            </div>
-          </div>
-        </section>
       ) : null}
 
-      {fashionPicks.length > 0 ? (
-        <section className="sf-container max-w-[1440px] py-10 lg:py-16">
-          <SectionHeader eyebrow="Wardrobe" title="Fashion Picks" to="/category/dress" />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-            {fashionPicks.map((p) => (
-              <ProductCard key={`fashion-${p.id}`} product={p} />
-            ))}
-          </div>
-        </section>
+      <HomeCategoriesStrip />
+
+      {homepageSettings?.bestSellingEnabled !== false ? (
+        <HomeFilteredProductSection
+          className="bg-white py-8 sm:py-10 lg:py-12"
+          title={homepageSettings?.bestSellingTitle || 'Best Selling Products'}
+          subtitle={
+            homepageSettings?.bestSellingDescription ||
+            'Customer Favorites, Trusted by Thousands.'
+          }
+          to="/shop?collection=best-selling"
+          linkLabel="View All"
+          products={bestSellers ?? []}
+          loading={l3}
+          skeleton={<SectionSkeleton />}
+        />
       ) : null}
 
-      {featured && featured.length > 0 ? <FeaturedCollection products={featured} /> : null}
+      {homepageSettings?.newArrivalsEnabled !== false ? (
+        <HomeFilteredProductSection
+          className="bg-[#FFF5F8] py-8 sm:py-10 lg:py-12"
+          title={homepageSettings?.newArrivalsTitle || 'New Arrivals'}
+          subtitle={
+            homepageSettings?.newArrivalsDescription || 'Fresh drops you will love.'
+          }
+          to="/shop?collection=new-arrivals"
+          linkLabel="View All"
+          products={newArrivals ?? []}
+          loading={l1}
+          skeleton={<SectionSkeleton />}
+        />
+      ) : null}
+
+      {homepageSettings?.trendingEnabled !== false ? (
+        <HomeFilteredProductSection
+          className="bg-white py-8 sm:py-10 lg:py-12"
+          title={homepageSettings?.trendingTitle || 'Trending Now'}
+          subtitle={homepageSettings?.trendingDescription || 'Most loved this week'}
+          to="/shop?collection=trending"
+          linkLabel="View All"
+          products={trending ?? []}
+          loading={l2}
+          skeleton={<SectionSkeleton />}
+          autoScroll
+        />
+      ) : null}
+
+      {homepageSettings?.featuredEnabled !== false && featuredEdit.length > 0 ? (
+        <FeaturedItemsEdit
+          products={featuredEdit}
+          title={homepageSettings?.featuredTitle || "This week's edit"}
+          description={
+            homepageSettings?.featuredDescription ||
+            'Four handpicked pieces, refreshed every week.'
+          }
+        />
+      ) : null}
+
+      {homepageSettings?.promoBannerEnabled !== false ? (
+        <HomePromoBannerSlider banners={homepageSettings?.promoBanners ?? []} />
+      ) : null}
+
+      <HomeCustomSections sections={homepageSettings?.customSections ?? []} />
 
       <ShopByStyle />
-
-      <section className="bg-white py-10 lg:py-16">
-        <div className="sf-container max-w-[1440px]">
-          {l4 ? (
-            <SectionSkeleton />
-          ) : (
-            <ProductCarousel
-              products={recent ?? []}
-              title="Recently Added"
-              subtitle="Fresh from our shelves"
-            />
-          )}
-        </div>
-      </section>
-
-      <InstagramGallery />
+      <HomeBeautyGuide />
       <NewsletterSection />
+      <BenefitStrip />
     </div>
   )
 }

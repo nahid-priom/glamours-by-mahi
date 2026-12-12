@@ -125,7 +125,7 @@ export function SettingsPage() {
           </p>
         </div>
         <Button asChild className="rounded-full">
-          <Link to="/settings/website">Open Website Settings</Link>
+          <Link to="/settings/website/navbar">Open Website Settings</Link>
         </Button>
       </div>
       <div className="grid gap-4 lg:grid-cols-2">

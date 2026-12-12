@@ -166,6 +166,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@mahi-assets': path.resolve(__dirname, './Assets'),
+    },
+  },
+  server: {
+    fs: {
+      allow: [path.resolve(__dirname), path.resolve(__dirname, './Assets')],
     },
   },
   build: {

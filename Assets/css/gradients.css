@@ -1,0 +1,9 @@
+ :root {
+ --mahi-gradient-header: linear-gradient(135deg, var(--mahi-dark) 0%, var(--mahi-burgundy) 50%, var(--mahi-wine) 100%);
+ --mahi-gradient-velvet: linear-gradient(135deg, var(--mahi-dark), var(--mahi-wine), var(--mahi-rose));
+ --mahi-gradient-gold: linear-gradient(135deg, var(--mahi-champagne), var(--mahi-gold-light), var(--mahi-gold));
+ --mahi-gradient-blush: linear-gradient(135deg, var(--mahi-white), var(--mahi-blush), var(--mahi-rose-mist));
+ --mahi-gradient-cta: linear-gradient(135deg, var(--mahi-rose), var(--mahi-cta));
+ --mahi-gradient-chat: linear-gradient(135deg, var(--mahi-cta), var(--mahi-pink));
+ --mahi-gradient-champagne: linear-gradient(135deg, var(--mahi-white), var(--mahi-champagne), var(--mahi-gold-light));
+}

@@ -5,6 +5,7 @@ import {
   DataResetSettingsPage,
   HeroSlideEditorPage,
   HeroSlidePreviewPage,
+  HeroSideBannersPage,
   SettingsPage,
   StoresPage,
   WebsiteContactTabPage,
@@ -12,6 +13,8 @@ import {
   WebsiteSeoTabPage,
   WebsiteSettingsPage,
   WebsiteSocialTabPage,
+  FooterSettingsPage,
+  NavbarSettingsPage,
   withSuspense,
 } from './lazy'
 
@@ -37,11 +40,14 @@ export const settingsRoutes: RouteObject[] = [
     ),
     children: [
       { path: '/settings/website', element: withSuspense(WebsiteSettingsPage) },
+      { path: '/settings/website/navbar', element: withSuspense(NavbarSettingsPage) },
       { path: '/settings/website/homepage', element: withSuspense(WebsiteHomepageTabPage) },
+      { path: '/settings/website/footer', element: withSuspense(FooterSettingsPage) },
       { path: '/settings/website/seo', element: withSuspense(WebsiteSeoTabPage) },
       { path: '/settings/website/social', element: withSuspense(WebsiteSocialTabPage) },
       { path: '/settings/website/contact', element: withSuspense(WebsiteContactTabPage) },
       { path: '/settings/website/hero/new', element: withSuspense(HeroSlideEditorPage) },
+      { path: '/settings/website/hero/side-banners', element: withSuspense(HeroSideBannersPage) },
       { path: '/settings/website/hero/:id/preview', element: withSuspense(HeroSlidePreviewPage) },
       { path: '/settings/website/hero/:id', element: withSuspense(HeroSlideEditorPage) },
     ],
