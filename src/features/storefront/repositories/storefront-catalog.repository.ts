@@ -343,20 +343,30 @@ export async function fetchPublishedCatalog(): Promise<CatalogProductRow[]> {
 }
 
 export async function fetchPublishedProductById(id: string): Promise<CatalogProductRow | null> {
+  const rows = await fetchPublishedProductsByIds([id])
+  return rows[0] ?? null
+}
+
+export async function fetchPublishedProductsByIds(ids: string[]): Promise<CatalogProductRow[]> {
+  const uniqueIds = [...new Set(ids.map((id) => id.trim()).filter(Boolean))]
+  if (uniqueIds.length === 0) return []
+
   const orgId = await resolveStorefrontOrgId()
   const fulfillment = await resolveStorefrontFulfillmentContext(orgId)
   const { data, error } = await supabase
     .from('products')
     .select(PRODUCT_SELECT)
     .eq('organization_id', orgId)
-    .eq('id', id)
+    .in('id', uniqueIds)
     .is('deleted_at', null)
     .eq('is_active', true)
-    .maybeSingle()
 
   if (error) throw error
-  if (!data) return null
-  return mapRawProduct(data as unknown as RawProduct, fulfillment)
+  const mapped = await Promise.all(
+    ((data ?? []) as unknown as RawProduct[]).map((row) => mapRawProduct(row, fulfillment)),
+  )
+  const byId = new Map(mapped.map((row) => [row.id, row]))
+  return uniqueIds.map((id) => byId.get(id)).filter((row): row is CatalogProductRow => Boolean(row))
 }
 
 export async function resolveCatalogImageUrls(paths: string[]): Promise<string[]> {

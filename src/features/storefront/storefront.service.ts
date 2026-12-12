@@ -2,6 +2,7 @@ import type { StyleTag } from '@/lib/fashion-catalog'
 import {
   fetchPublishedCatalog,
   fetchPublishedProductById,
+  fetchPublishedProductsByIds,
   invalidateStorefrontOrgCache,
 } from './repositories/storefront-catalog.repository'
 import { trackOnlineSale } from './repositories/storefront-orders.repository'
@@ -127,11 +128,76 @@ export function invalidateStorefrontCache() {
 export const storefrontService = {
   async getShopProducts(filters?: StorefrontFilters): Promise<StorefrontListResult> {
     await delay()
-    const all = (await loadCatalog()).filter(isShopVisible)
-    const filtered = applyStorefrontFilters(all, filters)
     const page = filters?.page ?? 1
     const pageSize = filters?.pageSize ?? 24
     const start = (page - 1) * pageSize
+
+    // Shop by Style — products picked for a style card in POS.
+    if (filters?.styleId?.trim()) {
+      try {
+        const { homepageService } = await import(
+          '@/features/website-settings/services/homepage.service'
+        )
+        const settings = await homepageService.fetchPublic()
+        const style = (settings.shopByStyles ?? []).find(
+          (s) => s.id === filters.styleId?.trim(),
+        )
+        const products = style?.productIds?.length
+          ? await this.getProductsByIds(style.productIds, 100)
+          : []
+        const filtered = applyStorefrontFilters(products, {
+          ...filters,
+          styleId: null,
+          collection: null,
+          category: 'all',
+          categorySlugs: undefined,
+          style: 'all',
+        })
+        return {
+          products: filtered.slice(start, start + pageSize),
+          total: filtered.length,
+          page,
+          pageSize,
+          hasMore: start + pageSize < filtered.length,
+        }
+      } catch {
+        return {
+          products: [],
+          total: 0,
+          page,
+          pageSize,
+          hasMore: false,
+        }
+      }
+    }
+
+    // Curated homepage collections — same products as Best / New / Trending sections.
+    if (filters?.collection) {
+      let products: StorefrontProduct[] = []
+      if (filters.collection === 'best-selling') {
+        products = await this.getBestSellers(100)
+      } else if (filters.collection === 'new-arrivals') {
+        products = await this.getNewArrivals(100)
+      } else if (filters.collection === 'trending') {
+        products = await this.getTrending(100)
+      }
+      const filtered = applyStorefrontFilters(products, {
+        ...filters,
+        collection: null,
+        category: 'all',
+        categorySlugs: undefined,
+      })
+      return {
+        products: filtered.slice(start, start + pageSize),
+        total: filtered.length,
+        page,
+        pageSize,
+        hasMore: start + pageSize < filtered.length,
+      }
+    }
+
+    const all = (await loadCatalog()).filter(isShopVisible)
+    const filtered = applyStorefrontFilters(all, filters)
     return {
       products: filtered.slice(start, start + pageSize),
       total: filtered.length,
@@ -160,19 +226,163 @@ export const storefrontService = {
     return mapCatalogToStorefront(row)
   },
 
-  async getNewArrivals(limit = 12): Promise<StorefrontProduct[]> {
+  async getNewArrivals(
+    limit = 12,
+    selectedIds?: string[],
+  ): Promise<StorefrontProduct[]> {
+    let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
+    let enabled = true
+
+    if (productIds.length === 0) {
+      try {
+        const { homepageService } = await import(
+          '@/features/website-settings/services/homepage.service'
+        )
+        const settings = await homepageService.fetchPublic()
+        enabled = settings.newArrivalsEnabled
+        productIds = settings.newArrivalsProductIds.map((id) => id.trim()).filter(Boolean)
+      } catch {
+        /* fall through to auto when settings unavailable */
+      }
+    }
+
+    if (!enabled) return []
+
+    if (productIds.length > 0) {
+      const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
+      const products = await Promise.all(rows.map(mapCatalogToStorefront))
+      return products.filter(isShopVisible)
+    }
+
+    // Auto New Arrivals = newest catalog products (not random).
+    const all = (await loadCatalog()).filter(isShopVisible)
+    return [...all]
+      .sort(
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      )
+      .slice(0, limit)
+  },
+
+  async getTrending(
+    limit = 12,
+    selectedIds?: string[],
+  ): Promise<StorefrontProduct[]> {
+    let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
+    let enabled = true
+
+    if (productIds.length === 0) {
+      try {
+        const { homepageService } = await import(
+          '@/features/website-settings/services/homepage.service'
+        )
+        const settings = await homepageService.fetchPublic()
+        enabled = settings.trendingEnabled
+        productIds = settings.trendingProductIds.map((id) => id.trim()).filter(Boolean)
+
+        // Auto: products already marked HOT in badge assignments.
+        if (productIds.length === 0) {
+          const hotIds = Object.entries(settings.productBadgeAssignments)
+            .filter(([, badges]) => badges.includes('hot'))
+            .map(([id]) => id)
+          productIds = hotIds
+        }
+      } catch {
+        /* fall through to auto when settings unavailable */
+      }
+    }
+
+    if (!enabled) return []
+
+    if (productIds.length > 0) {
+      const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
+      const products = await Promise.all(rows.map(mapCatalogToStorefront))
+      return products.filter(isShopVisible)
+    }
+
     return pickRandomVisible(await loadCatalog(), limit)
   },
 
-  async getTrending(limit = 12): Promise<StorefrontProduct[]> {
+  async getFeatured(
+    limit = 4,
+    selectedIds?: string[],
+  ): Promise<StorefrontProduct[]> {
+    let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
+    let enabled = true
+
+    if (productIds.length === 0) {
+      try {
+        const { homepageService } = await import(
+          '@/features/website-settings/services/homepage.service'
+        )
+        const settings = await homepageService.fetchPublic()
+        enabled = settings.featuredEnabled
+        productIds = settings.featuredProductIds.map((id) => id.trim()).filter(Boolean)
+      } catch {
+        /* fall through to auto when settings unavailable */
+      }
+    }
+
+    if (!enabled) return []
+
+    if (productIds.length > 0) {
+      const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
+      const products = await Promise.all(rows.map(mapCatalogToStorefront))
+      return products.filter(isShopVisible)
+    }
+
     return pickRandomVisible(await loadCatalog(), limit)
   },
 
-  async getFeatured(limit = 8): Promise<StorefrontProduct[]> {
-    return pickRandomVisible(await loadCatalog(), limit)
+  async getProductsByIds(
+    selectedIds: string[],
+    limit = 16,
+  ): Promise<StorefrontProduct[]> {
+    const productIds = selectedIds.map((id) => id.trim()).filter(Boolean)
+    if (productIds.length === 0) return []
+    const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
+    const byId = new Map(
+      (
+        await Promise.all(rows.map(async (row) => mapCatalogToStorefront(row)))
+      )
+        .filter(isShopVisible)
+        .map((p) => [p.id, p] as const),
+    )
+    return productIds
+      .map((id) => byId.get(id))
+      .filter((p): p is StorefrontProduct => Boolean(p))
+      .slice(0, limit)
   },
 
-  async getBestSellers(limit = 16): Promise<StorefrontProduct[]> {
+  async getBestSellers(
+    limit = 16,
+    selectedIds?: string[],
+  ): Promise<StorefrontProduct[]> {
+    let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
+    let enabled = true
+
+    if (productIds.length === 0) {
+      try {
+        const { homepageService } = await import(
+          '@/features/website-settings/services/homepage.service'
+        )
+        const settings = await homepageService.fetchPublic()
+        enabled = settings.bestSellingEnabled
+        productIds = settings.bestSellingProductIds.map((id) => id.trim()).filter(Boolean)
+      } catch {
+        /* fall through to auto when settings unavailable */
+      }
+    }
+
+    if (!enabled) return []
+
+    // POS-selected products: fetch by ID in saved order. Never shuffle these.
+    if (productIds.length > 0) {
+      const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
+      const products = await Promise.all(rows.map(mapCatalogToStorefront))
+      return products.filter(isShopVisible)
+    }
+
     const all = await loadCatalog()
     const eligible = all.filter(
       (p) => isShopVisible(p) && !BEST_SELLER_EXCLUDED_NAMES.has(p.name.trim().toLowerCase()),

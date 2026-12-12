@@ -1,10 +1,15 @@
 import type { StyleTag } from '@/lib/fashion-catalog'
 import type { StorefrontCategorySlug } from '@/lib/constants'
-import type { StorefrontFilters } from '@/features/storefront/storefront.types'
+import type {
+  StorefrontCollection,
+  StorefrontFilters,
+} from '@/features/storefront/storefront.types'
 
 /** Shared URL query contract for /shop filter redirects (hero CTAs, campaigns, toolbar). */
 export const SHOP_FILTER_PARAMS = {
   category: 'category',
+  collection: 'collection',
+  styleId: 'styleId',
   brand: 'brand',
   sort: 'sort',
   onSale: 'onSale',
@@ -18,6 +23,25 @@ export type ShopSort = NonNullable<StorefrontFilters['sort']>
 
 const SORT_VALUES: ShopSort[] = ['newest', 'price-asc', 'price-desc', 'popular']
 
+const COLLECTION_VALUES: StorefrontCollection[] = [
+  'best-selling',
+  'new-arrivals',
+  'trending',
+]
+
+export function getCollectionLabel(collection: StorefrontCollection | null | undefined): string {
+  switch (collection) {
+    case 'best-selling':
+      return 'Best Selling'
+    case 'new-arrivals':
+      return 'New Arrivals'
+    case 'trending':
+      return 'Trending'
+    default:
+      return 'Shop All'
+  }
+}
+
 function parseNumber(value: string | null): number | undefined {
   if (value == null || value === '') return undefined
   const n = Number(value)
@@ -28,6 +52,8 @@ export function parseShopFiltersFromSearchParams(
   params: URLSearchParams,
 ): StorefrontFilters {
   const category = params.get(SHOP_FILTER_PARAMS.category)
+  const collectionRaw = params.get(SHOP_FILTER_PARAMS.collection)
+  const styleId = params.get(SHOP_FILTER_PARAMS.styleId)?.trim() || null
   const brand = params.get(SHOP_FILTER_PARAMS.brand)
   const sortRaw = params.get(SHOP_FILTER_PARAMS.sort)
   const onSale = params.get(SHOP_FILTER_PARAMS.onSale)
@@ -39,9 +65,14 @@ export function parseShopFiltersFromSearchParams(
   const sort = SORT_VALUES.includes(sortRaw as ShopSort)
     ? (sortRaw as ShopSort)
     : 'newest'
+  const collection = COLLECTION_VALUES.includes(collectionRaw as StorefrontCollection)
+    ? (collectionRaw as StorefrontCollection)
+    : null
 
   return {
     category: (category as StorefrontCategorySlug | 'all' | null) ?? 'all',
+    collection,
+    styleId,
     brand: brand?.trim() || undefined,
     sort,
     onSale: onSale === 'true' || onSale === '1',
@@ -56,6 +87,12 @@ export function parseShopFiltersFromSearchParams(
 export function buildShopSearchParams(filters: StorefrontFilters): URLSearchParams {
   const params = new URLSearchParams()
 
+  if (filters.collection) {
+    params.set(SHOP_FILTER_PARAMS.collection, filters.collection)
+  }
+  if (filters.styleId?.trim()) {
+    params.set(SHOP_FILTER_PARAMS.styleId, filters.styleId.trim())
+  }
   if (filters.category && filters.category !== 'all') {
     params.set(SHOP_FILTER_PARAMS.category, filters.category)
   }

@@ -1,6 +1,6 @@
 import { memo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Eye, Heart, ShoppingBag, Star } from 'lucide-react'
+import { Check, Eye, Heart, ShoppingCart, Star } from 'lucide-react'
 import { formatBDT } from '@/lib/format'
 import { ProductImage } from '@/components/common/ProductImage'
 import { cn } from '@/lib/utils'
@@ -12,6 +12,7 @@ import {
   getAutoSelectableVariant,
   requiresVariantSelection,
 } from '../utils/product-variants'
+import { useProductBadges } from '../hooks/useProductBadges'
 import {
   buildBadges,
   getCardCategory,
@@ -69,7 +70,8 @@ export const ProductCard = memo(function ProductCard({
   const stock = getDisplayStock(product)
   const outOfStock = stock <= 0
   const discount = getProductDiscount(product)
-  const badges = buildBadges(product, discount)
+  const assignedBadges = useProductBadges(product.id)
+  const badges = buildBadges(product, discount, assignedBadges)
   const needsOptions = requiresVariantSelection(product)
   const price = getCardPrice(product)
 
@@ -102,9 +104,9 @@ export const ProductCard = memo(function ProductCard({
   return (
     <article
       className={cn(
-        'group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E8E0E4] bg-white shadow-sm',
+        'group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E8E0E4] bg-white',
         'transition-all duration-300 ease-out',
-        'hover:-translate-y-1 hover:border-[#FFC6D8] hover:shadow-[0_16px_32px_-18px_rgba(74,14,26,0.3)]',
+        'hover:-translate-y-1 hover:border-[#FFC6D8]',
         className,
       )}
     >
@@ -131,9 +133,10 @@ export const ProductCard = memo(function ProductCard({
               <span
                 key={badge.label}
                 className={cn(
-                  'flex h-5 items-center rounded-md px-2 text-[9px] font-bold uppercase tracking-wide shadow-sm',
+                  'flex h-5 items-center rounded-full px-2.5 text-[9px] font-bold uppercase tracking-wide shadow-sm',
                   badge.className,
                 )}
+                style={badge.style}
               >
                 {badge.label}
               </span>
@@ -145,9 +148,9 @@ export const ProductCard = memo(function ProductCard({
           type="button"
           onClick={() => toggleWishlist(product.id, product.slug)}
           className={cn(
-            'absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[var(--sf-ink)] shadow-md backdrop-blur transition duration-300',
-            'hover:scale-110 hover:text-[var(--sf-cta)] sm:right-2 sm:top-2',
-            wishlisted && 'text-[var(--sf-cta)]',
+            'absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#FF477E] shadow-md backdrop-blur transition duration-300',
+            'hover:scale-110 hover:bg-[#FFF0F5] sm:right-2 sm:top-2',
+            wishlisted && 'bg-[#FFF0F5] text-[#A6094D]',
           )}
           aria-label="Wishlist"
         >
@@ -172,42 +175,44 @@ export const ProductCard = memo(function ProductCard({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col p-2.5 sm:p-3">
-        <p className="truncate text-[9px] uppercase tracking-[0.16em] text-[var(--sf-muted)]">
-          {getCardCategory(product)}
-        </p>
-
-        <Link to={`/product/${product.slug}`} className="mt-0.5 block">
-          <h3 className="line-clamp-2 text-xs font-semibold leading-4 text-[var(--sf-ink)] transition duration-200 hover:text-[var(--sf-rose)] sm:text-[13px]">
+        <Link to={`/product/${product.slug}`} className="block">
+          <h3 className="line-clamp-2 text-[13px] font-bold leading-snug text-[#2E2328] transition duration-200 hover:text-[#A6094D] sm:text-sm">
             {getCardProductName(product)}
           </h3>
         </Link>
 
-        <div className="mt-auto pt-1.5">
+        <p className="mt-0.5 truncate text-[11px] text-[#71616A]">
+          {getCardCategory(product)}
+        </p>
+
+        <div className="mt-1.5">
           {getCardReviewCount(product) > 0 && getCardRating(product) > 0 ? (
             <StarRating rating={getCardRating(product)} count={getCardReviewCount(product)} />
           ) : null}
         </div>
 
-        <div className="mt-1 flex min-h-5 flex-wrap items-baseline gap-x-1.5 overflow-hidden">
+        <div className="mt-auto flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 pt-2.5">
           {price > 0 ? (
             <>
-              <span className="text-sm font-bold text-[var(--sf-rose)] sm:text-base">
+              <span className="text-base font-bold text-[#A6094D] sm:text-lg">
                 {formatBDT(price)}
               </span>
               {discount > 0 && product.salePrice ? (
-                <span className="text-[11px] text-[var(--sf-muted)] line-through">
+                <span className="text-xs text-[#9A8A92] line-through">
                   {formatBDT(product.price)}
                 </span>
               ) : null}
               {discount > 0 ? (
-                <span className="text-[10px] font-semibold text-[var(--sf-cta)]">-{discount}%</span>
+                <span className="rounded-full bg-[#FFE4ED] px-2 py-0.5 text-[10px] font-bold text-[#A6094D]">
+                  -{discount}%
+                </span>
               ) : null}
-              {product.unit ? (
-                <span className="text-[10px] text-[var(--sf-muted)]">/ {product.unit}</span>
+              {product.unit && discount <= 0 ? (
+                <span className="text-[10px] text-[#9A8A92]">/ {product.unit}</span>
               ) : null}
             </>
           ) : (
-            <span className="text-xs font-medium text-[var(--sf-muted)]">Price unavailable</span>
+            <span className="text-xs font-medium text-[#9A8A92]">Price unavailable</span>
           )}
         </div>
 
@@ -216,15 +221,15 @@ export const ProductCard = memo(function ProductCard({
           onClick={handleCta}
           disabled={outOfStock || adding}
           className={cn(
-            'flex h-9 w-full items-center justify-center gap-1.5 rounded-xl text-[11px] font-semibold text-white transition duration-300 sm:h-10 sm:text-xs',
+            'mt-3.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg text-[11px] font-semibold text-white transition-all duration-300 sm:mt-4 sm:h-10 sm:rounded-xl sm:text-xs',
             outOfStock
-              ? 'cursor-not-allowed bg-[var(--sf-divider)] text-[var(--sf-muted)]'
+              ? 'cursor-not-allowed bg-[#E8E0E4] text-[#9A8A92]'
               : added
                 ? 'bg-success'
-                : 'bg-[var(--sf-primary)] shadow-sm hover:bg-[var(--sf-primary-hover)] hover:shadow-md active:scale-[0.98]',
+                : 'bg-[#4A0E1A] shadow-sm hover:-translate-y-0.5 hover:bg-[#A6094D] hover:shadow-[0_10px_22px_-10px_rgba(166,9,77,0.7)] active:translate-y-0 active:scale-[0.98]',
           )}
         >
-          {added ? <Check className="h-3.5 w-3.5" /> : <ShoppingBag className="h-3.5 w-3.5" />}
+          {added ? <Check className="h-3.5 w-3.5" /> : <ShoppingCart className="h-3.5 w-3.5" strokeWidth={1.75} />}
           {outOfStock
             ? 'Out of Stock'
             : added

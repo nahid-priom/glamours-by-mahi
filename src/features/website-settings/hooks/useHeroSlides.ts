@@ -28,18 +28,18 @@ export function useActiveHeroSlides() {
   return useQuery({
     queryKey: heroQueryKeys.publicActive,
     queryFn: () => heroService.fetchActive(),
-    // Keep slides warm across SPA navigation so returning home renders
-    // instantly from cache instead of flashing a blank carousel.
-    staleTime: 5 * 60 * 1000,
+    staleTime: 30 * 1000,
     gcTime: 30 * 60 * 1000,
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
+    // Must refetch when stale — otherwise POS color/text saves stay invisible on the storefront.
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   })
 }
 
 function invalidateHeroQueries(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: heroQueryKeys.adminList })
   void qc.invalidateQueries({ queryKey: heroQueryKeys.publicActive })
+  void qc.refetchQueries({ queryKey: heroQueryKeys.publicActive })
 }
 
 export function useHeroSlideMutations() {

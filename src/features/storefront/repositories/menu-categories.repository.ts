@@ -235,3 +235,89 @@ export async function fetchMenuCategories(): Promise<MenuCategory[]> {
   if (base.error) throw base.error
   return mapRows((base.data ?? []) as unknown as RawCategoryRow[])
 }
+
+export type HomeCategoryCircle = {
+  id: string
+  name: string
+  slug: string
+  imageUrl: string | null
+  productCount: number
+}
+
+/**
+ * Active categories with live product counts for the homepage circle strip.
+ * If POS Homepage Sections selected category IDs, those are shown in that order.
+ * Otherwise falls back to menu categories that have products.
+ */
+export async function fetchHomeCategoryCircles(): Promise<HomeCategoryCircle[]> {
+  const orgId = await resolveStorefrontOrgId()
+
+  let selectedIds: string[] = []
+  let categoriesEnabled = true
+  try {
+    const { homepageService } = await import(
+      '@/features/website-settings/services/homepage.service'
+    )
+    const settings = await homepageService.fetchPublic()
+    categoriesEnabled = settings.categoriesEnabled
+    selectedIds = settings.categoryIds ?? []
+  } catch {
+    /* table may not exist yet — keep auto mode */
+  }
+
+  if (!categoriesEnabled) return []
+
+  type Row = {
+    id: string
+    name: string
+    slug?: string | null
+    code?: string | null
+    image_url?: string | null
+    sort_order: number
+    products?: Array<{ count: number }> | null
+  }
+
+  const mapRows = (rows: Row[]) =>
+    rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug || toSlug(row.code || row.name),
+      imageUrl: row.image_url ?? null,
+      productCount: Number(row.products?.[0]?.count ?? 0),
+      sortOrder: row.sort_order,
+    }))
+
+  if (selectedIds.length > 0) {
+    const { data, error } = await supabase
+      .from('categories')
+      .select('id, name, slug, code, image_url, sort_order, products(count)')
+      .eq('organization_id', orgId)
+      .eq('is_active', true)
+      .is('deleted_at', null)
+      .in('id', selectedIds)
+
+    if (error) throw error
+
+    const byId = new Map(mapRows((data ?? []) as unknown as Row[]).map((row) => [row.id, row]))
+    return selectedIds
+      .map((id) => byId.get(id))
+      .filter((row): row is NonNullable<typeof row> => Boolean(row))
+      .map(({ sortOrder: _sortOrder, ...rest }) => rest)
+  }
+
+  const { data, error } = await supabase
+    .from('categories')
+    .select('id, name, slug, code, image_url, sort_order, products(count)')
+    .eq('organization_id', orgId)
+    .eq('is_active', true)
+    .eq('show_in_menu', true)
+    .is('deleted_at', null)
+    .order('sort_order', { ascending: true })
+
+  if (error) throw error
+
+  return mapRows((data ?? []) as unknown as Row[])
+    .filter((row) => row.productCount > 0)
+    .sort((a, b) => b.productCount - a.productCount || a.sortOrder - b.sortOrder)
+    .map(({ sortOrder: _sortOrder, ...rest }) => rest)
+}

@@ -611,6 +611,102 @@ export async function getProduct(id: string): Promise<ProductListItem | null> {
   return { ...row, coverUrl: await resolveStorageUrl(cover?.storage_path) }
 }
 
+/**
+ * Newest products for New Arrivals — prefer latest inventory batches,
+ * then fall back to recently created active products.
+ */
+export async function listNewestProductIds(limit = 10): Promise<string[]> {
+  const take = Math.max(1, Math.min(limit, 40))
+
+  const { data: batches, error: batchError } = await untypedFrom('inventory_batches')
+    .select('product_id, received_at')
+    .is('deleted_at', null)
+    .gt('quantity_available', 0)
+    .order('received_at', { ascending: false })
+    .limit(400)
+
+  if (!batchError && Array.isArray(batches) && batches.length > 0) {
+    const ordered: string[] = []
+    const seen = new Set<string>()
+    for (const row of batches as Array<{ product_id?: string | null }>) {
+      const id = row.product_id?.trim()
+      if (!id || seen.has(id)) continue
+      seen.add(id)
+      ordered.push(id)
+      if (ordered.length >= take) break
+    }
+
+    if (ordered.length > 0) {
+      const { data: active } = await supabase
+        .from('products')
+        .select('id')
+        .in('id', ordered)
+        .is('deleted_at', null)
+        .eq('is_active', true)
+      const activeSet = new Set((active ?? []).map((p) => p.id))
+      const filtered = ordered.filter((id) => activeSet.has(id))
+      if (filtered.length > 0) return filtered.slice(0, take)
+    }
+  }
+
+  const { data, error } = await supabase
+    .from('products')
+    .select('id')
+    .is('deleted_at', null)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+    .limit(take)
+
+  if (error) throw error
+  return (data ?? []).map((p) => p.id)
+}
+
+/** Fetch specific inventory products by id (preserves caller order). */
+export async function listProductsByIds(ids: string[]): Promise<ProductListItem[]> {
+  const unique = [...new Set(ids.filter(Boolean))]
+  if (unique.length === 0) return []
+
+  const { data, error } = await supabase
+    .from('products')
+    .select(
+      `
+      *,
+      categories(id, name),
+      brands(id, name),
+      subcategories(id, name),
+      product_images(storage_path, is_cover, deleted_at),
+      product_variants(id, sku, barcode, name, selling_price, deleted_at, inventory_balances(quantity, deleted_at))
+    `,
+    )
+    .in('id', unique)
+    .is('deleted_at', null)
+
+  if (error) throw error
+
+  const items = await Promise.all(
+    ((data ?? []) as unknown as ProductListItem[]).map(async (p) => {
+      const images = (p.product_images ?? []).filter((i) => !i.deleted_at)
+      const cover = images.find((i) => i.is_cover) ?? images[0]
+      const variants = (p.product_variants ?? []).filter((v) => !v.deleted_at)
+      const totalStock = variants.reduce((sum, v) => {
+        const qty = (v.inventory_balances ?? [])
+          .filter((b) => !b.deleted_at)
+          .reduce((s, b) => s + Number(b.quantity ?? 0), 0)
+        return sum + qty
+      }, 0)
+      return {
+        ...p,
+        coverUrl: await resolveStorageUrl(cover?.storage_path),
+        variantCount: variants.length,
+        totalStock,
+      }
+    }),
+  )
+
+  const byId = new Map(items.map((p) => [p.id, p]))
+  return unique.map((id) => byId.get(id)).filter((p): p is ProductListItem => Boolean(p))
+}
+
 export async function searchProducts(query: string): Promise<EntityOption[]> {
   const { items } = await listProducts({ search: query, pageSize: 20, activeOnly: true })
   return items.map((p) => ({
@@ -1574,6 +1670,8 @@ export const catalogRepository = {
   createCategory,
   updateCategory,
   softDeleteCategory,
+  listProductsByIds,
+  listNewestProductIds,
   listSubcategories,
   searchSubcategories,
   createSubcategory,

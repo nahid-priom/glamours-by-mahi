@@ -12,9 +12,24 @@ export function getDisplayName(product: StorefrontProduct): string {
 }
 
 export function getDisplayCategory(product: StorefrontProduct): string {
-  const label = getCategoryLabel(product.category)
-  if (!label || label.includes('undefined')) return 'Collection'
-  return label
+  // Prefer live DB category name whenever present.
+  const fromDb = product.catalogCategory?.trim()
+  if (
+    fromDb &&
+    !fromDb.includes('undefined') &&
+    fromDb.toLowerCase() !== 'new-arrival' &&
+    fromDb.toLowerCase() !== 'new arrival'
+  ) {
+    return fromDb
+  }
+
+  // Only use storefront slug label when it is a real mapped category.
+  if (product.category && product.category !== 'new-arrival') {
+    const label = getCategoryLabel(product.category)
+    if (label && !label.includes('undefined')) return label
+  }
+
+  return 'Collection'
 }
 
 export function getDisplayDescription(product: StorefrontProduct): string {

@@ -128,7 +128,8 @@ export async function mapCatalogToStorefront(row: CatalogProductRow): Promise<St
     deleted_at: null,
     slug,
     category,
-    catalogCategory: row.category?.name?.toLowerCase() ?? category,
+    // Keep real DB category name for cards (avoid fake “New Arrival” labels).
+    catalogCategory: row.category?.name?.trim() || category,
     // Include DB category/subcategory slugs so mega-menu links
     // (/shop?category=<slug>) match products via the tag filter.
     tags: [

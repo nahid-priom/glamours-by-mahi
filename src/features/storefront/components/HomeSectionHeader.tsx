@@ -30,12 +30,14 @@ export function HomeSectionHeader({
           <h2 className="font-serif text-2xl font-semibold text-[#4A0E1A] sm:text-3xl">{title}</h2>
         </div>
         {subtitle ? (
-          <p className="mt-1 text-sm text-[#71616A] sm:pl-[2.65rem]">{subtitle}</p>
+          <p className={`mt-1 text-sm text-[#71616A]${withCrown ? ' sm:pl-[2.65rem]' : ''}`}>
+            {subtitle}
+          </p>
         ) : null}
       </div>
       <Link
         to={to}
-        className="hidden items-center gap-1.5 text-sm font-semibold text-[#A6094D] transition hover:text-[#4A0E1A] sm:inline-flex"
+        className="hidden items-center gap-1.5 rounded-full border border-[#FF477E] bg-white px-4 py-2 text-sm font-semibold text-[#FF477E] shadow-sm transition hover:bg-[#FFF0F5] hover:text-[#A6094D] sm:inline-flex"
       >
         {linkLabel} <ArrowRight className="h-4 w-4" aria-hidden />
       </Link>

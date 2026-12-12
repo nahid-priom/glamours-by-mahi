@@ -97,6 +97,11 @@ export interface AccountSession {
   district?: string
 }
 
+export type StorefrontCollection =
+  | 'best-selling'
+  | 'new-arrivals'
+  | 'trending'
+
 export interface StorefrontFilters {
   search?: string
   category?: StorefrontCategorySlug | 'all'
@@ -106,6 +111,10 @@ export interface StorefrontFilters {
    * includes its children. Takes precedence over `category` when present.
    */
   categorySlugs?: string[]
+  /** Homepage curated sections — View All shows only those products. */
+  collection?: StorefrontCollection | null
+  /** Shop by Style card id — shows products selected for that style. */
+  styleId?: string | null
   brand?: string
   style?: StyleTag | 'all'
   sort?: 'newest' | 'price-asc' | 'price-desc' | 'popular'

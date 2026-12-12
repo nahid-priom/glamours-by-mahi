@@ -38,6 +38,16 @@ export const HomePage = lazy(() =>
 export const ShopPage = lazy(() =>
   import('@/features/storefront/ShopPage').then((m) => ({ default: m.ShopPage })),
 )
+export const BeautyGuidesIndexPage = lazy(() =>
+  import('@/features/storefront/BeautyGuideDetailPage').then((m) => ({
+    default: m.BeautyGuidesIndexPage,
+  })),
+)
+export const BeautyGuideDetailPage = lazy(() =>
+  import('@/features/storefront/BeautyGuideDetailPage').then((m) => ({
+    default: m.BeautyGuideDetailPage,
+  })),
+)
 export const CategoryPage = lazy(() =>
   import('@/features/storefront/CategoryPage').then((m) => ({ default: m.CategoryPage })),
 )
@@ -112,6 +122,16 @@ export const SettingsPage = lazy(() =>
 export const WebsiteSettingsPage = lazy(() =>
   import('@/features/website-settings/pages/WebsiteSettingsPage').then((m) => ({ default: m.WebsiteSettingsPage })),
 )
+export const NavbarSettingsPage = lazy(() =>
+  import('@/features/website-settings/pages/NavbarSettingsPage').then((m) => ({
+    default: m.NavbarSettingsPage,
+  })),
+)
+export const FooterSettingsPage = lazy(() =>
+  import('@/features/website-settings/pages/FooterSettingsPage').then((m) => ({
+    default: m.FooterSettingsPage,
+  })),
+)
 export const WebsiteHomepageTabPage = lazy(() =>
   import('@/features/website-settings/pages/WebsiteSettingsPage').then((m) => ({
     default: m.WebsiteHomepageTabPage,
@@ -137,6 +157,11 @@ export const HeroSlideEditorPage = lazy(() =>
 )
 export const HeroSlidePreviewPage = lazy(() =>
   import('@/features/website-settings/pages/HeroSlidePreviewPage').then((m) => ({ default: m.HeroSlidePreviewPage })),
+)
+export const HeroSideBannersPage = lazy(() =>
+  import('@/features/website-settings/pages/HeroSideBannersPage').then((m) => ({
+    default: m.HeroSideBannersPage,
+  })),
 )
 
 export const PosPage = lazy(() => import('@/features/pos/pages/PosPage').then((m) => ({ default: m.PosPage })))

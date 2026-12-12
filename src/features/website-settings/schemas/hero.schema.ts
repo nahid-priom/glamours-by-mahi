@@ -52,6 +52,14 @@ export const heroSlideFormSchema = z.object({
   image_object_position: z.enum(HERO_OBJECT_POSITIONS),
   overlay_opacity: z.coerce.number().min(0).max(1),
 
+  text_color: z.string().regex(/^#([0-9A-Fa-f]{6})$/, 'Use a hex color like #FFFFFF').optional(),
+  highlight_color: z.string().regex(/^#([0-9A-Fa-f]{6})$/, 'Use a hex color like #F3D77C'),
+  button_bg_color: z.string().regex(/^#([0-9A-Fa-f]{6})$/, 'Use a hex color like #D4AF37'),
+  button_text_color: z.string().regex(/^#([0-9A-Fa-f]{6})$/, 'Use a hex color like #2D070F'),
+  eyebrow_color: z.string().regex(/^#([0-9A-Fa-f]{6})$/, 'Use a hex color like #FFFFFF'),
+  heading_color: z.string().regex(/^#([0-9A-Fa-f]{6})$/, 'Use a hex color like #FFFFFF'),
+  description_color: z.string().regex(/^#([0-9A-Fa-f]{6})$/, 'Use a hex color like #FFFFFF'),
+
   layout_direction: z.enum(HERO_LAYOUTS),
   text_alignment: z.enum(['left', 'center', 'right']),
   theme_variant: z.enum(HERO_THEMES),

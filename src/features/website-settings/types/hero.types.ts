@@ -108,6 +108,13 @@ export interface HeroSlideRow {
   show_trending_products: boolean
   trust_points: string[]
   floating_badges: HeroFloatingBadge[]
+  text_color: string
+  highlight_color: string
+  button_bg_color: string
+  button_text_color: string
+  eyebrow_color: string
+  heading_color: string
+  description_color: string
   status: HeroSlideStatus
   sort_order: number
   starts_at: string | null
@@ -157,6 +164,13 @@ export interface PublicHeroSlide {
   show_trending_products: boolean
   trust_points: string[]
   floating_badges: HeroFloatingBadge[]
+  text_color: string
+  highlight_color: string
+  button_bg_color: string
+  button_text_color: string
+  eyebrow_color: string
+  heading_color: string
+  description_color: string
   sort_order: number
   created_at: string
   desktop_image_url?: string | null

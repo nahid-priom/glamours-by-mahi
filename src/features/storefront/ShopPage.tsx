@@ -9,6 +9,7 @@ import { RecommendedProducts } from './components/RecommendedProducts'
 import { DEFAULT_SHOP_FILTERS } from './lib/shop-utils'
 import {
   buildShopSearchParams,
+  getCollectionLabel,
   parseShopFiltersFromSearchParams,
 } from './lib/shop-filter-url'
 import type { StorefrontFilters, StorefrontProduct } from './storefront.types'
@@ -56,6 +57,8 @@ export function ShopPage() {
     setPage(1)
   }, [
     filters.category,
+    filters.collection,
+    filters.styleId,
     filters.sort,
     filters.style,
     filters.brand,
@@ -64,6 +67,18 @@ export function ShopPage() {
     filters.maxPrice,
     filters.search,
   ])
+
+  const { data: homepageSettings } = useQuery({
+    queryKey: ['storefront', 'public-homepage'],
+    queryFn: async () => {
+      const { homepageService } = await import(
+        '@/features/website-settings/services/homepage.service'
+      )
+      return homepageService.fetchPublic()
+    },
+    staleTime: 30 * 1000,
+    enabled: Boolean(filters.styleId),
+  })
 
   useEffect(() => {
     const el = sentinelRef.current
@@ -82,6 +97,10 @@ export function ShopPage() {
 
   const total = data?.total ?? 0
   const pageSize = filters.pageSize ?? 24
+  const styleName = filters.styleId
+    ? homepageSettings?.shopByStyles?.find((s) => s.id === filters.styleId)?.name?.trim()
+    : null
+  const heroTitle = styleName || getCollectionLabel(filters.collection)
 
   const handleFilterChange = (next: StorefrontFilters) => {
     setFilters(next)
@@ -92,6 +111,7 @@ export function ShopPage() {
   return (
     <div className="min-w-0 overflow-x-hidden">
       <CollectionHero
+        title={heroTitle}
         total={total}
         loaded={allProducts.length}
         page={page}

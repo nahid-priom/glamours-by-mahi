@@ -3,14 +3,16 @@ import { cn } from '@/lib/utils'
 import { HeroSlideList } from '../components/HeroSlideList'
 
 const TABS = [
+  { to: '/settings/website/navbar', label: 'Navbar', end: false },
   { to: '/settings/website', label: 'Hero Carousel', end: true },
   { to: '/settings/website/homepage', label: 'Homepage Sections', end: false },
+  { to: '/settings/website/footer', label: 'Footer', end: false },
   { to: '/settings/website/seo', label: 'SEO', end: false },
   { to: '/settings/website/social', label: 'Social Links', end: false },
   { to: '/settings/website/contact', label: 'Contact', end: false },
 ]
 
-function WebsiteTabs() {
+export function WebsiteTabs() {
   return (
     <nav className="flex flex-wrap gap-2 border-b border-[var(--sf-border)] pb-3">
       {TABS.map((tab) => (
@@ -70,9 +72,7 @@ export function WebsitePlaceholderTabPage({ title }: { title: string }) {
   )
 }
 
-export function WebsiteHomepageTabPage() {
-  return <WebsitePlaceholderTabPage title="Homepage Sections" />
-}
+export { HomepageSectionsPage as WebsiteHomepageTabPage } from './HomepageSectionsPage'
 
 export function WebsiteSeoTabPage() {
   return <WebsitePlaceholderTabPage title="SEO" />

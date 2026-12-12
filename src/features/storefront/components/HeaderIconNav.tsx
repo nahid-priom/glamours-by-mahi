@@ -1,8 +1,12 @@
 import type { RefObject } from 'react'
+import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, LayoutGrid } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { HEADER_NAV_LINKS } from '../lib/mahi-assets'
+import { navbarService } from '@/features/website-settings/services/navbar.service'
+import { getDefaultNavbarNavLinks } from '@/features/website-settings/lib/default-nav-links'
 
 type Props = {
   onOpenCategories?: () => void
@@ -10,6 +14,12 @@ type Props = {
   categoriesButtonRef?: RefObject<HTMLButtonElement | null>
   categoriesControlsId?: string
   showCategoriesButton?: boolean
+}
+
+const HOME_LINK = HEADER_NAV_LINKS.find((l) => l.to === '/') ?? {
+  label: 'Home',
+  to: '/',
+  icon: HEADER_NAV_LINKS[0]?.icon ?? '',
 }
 
 export function HeaderIconNav({
@@ -20,6 +30,28 @@ export function HeaderIconNav({
   showCategoriesButton = true,
 }: Props) {
   const location = useLocation()
+  const { data: navbar } = useQuery({
+    queryKey: ['storefront', 'public-navbar'],
+    queryFn: () => navbarService.fetchPublic(),
+    staleTime: 5 * 60 * 1000,
+  })
+
+  const links = useMemo(() => {
+    const custom =
+      navbar?.navLinks && navbar.navLinks.length > 0
+        ? navbar.navLinks
+        : getDefaultNavbarNavLinks()
+
+    return [
+      { label: HOME_LINK.label, to: HOME_LINK.to, icon: HOME_LINK.icon, fixed: true as const },
+      ...custom.map((l) => ({
+        label: l.label,
+        to: l.href,
+        icon: l.iconUrl,
+        fixed: false as const,
+      })),
+    ]
+  }, [navbar])
 
   return (
     <div className="hidden border-t border-[#F3E5EB] bg-white lg:block">
@@ -50,35 +82,36 @@ export function HeaderIconNav({
           className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-hide"
           aria-label="Primary"
         >
-          {HEADER_NAV_LINKS.map((item) => {
+          {links.map((item) => {
+            const isExternal = /^https?:\/\//i.test(item.to)
             const pathOnly = item.to.split('?')[0]
             const active =
               item.to === '/'
                 ? location.pathname === '/'
-                : location.pathname === pathOnly ||
-                  (pathOnly !== '/' && location.pathname.startsWith(`${pathOnly}/`))
+                : !isExternal &&
+                  (location.pathname === pathOnly ||
+                    (pathOnly !== '/' && location.pathname.startsWith(`${pathOnly}/`)))
 
-            return (
-              <Link
-                key={item.label}
-                to={item.to}
-                className={cn(
-                  'group relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition',
-                  active ? 'text-[#FF477E]' : 'text-[#2E2328] hover:text-[#A6094D]',
-                )}
-              >
-                <img
-                  src={item.icon}
-                  alt=""
-                  className={cn(
-                    'h-5 w-5 object-contain transition',
-                    active &&
-                      '[filter:brightness(0)_saturate(100%)_invert(27%)_sepia(86%)_saturate(2477%)_hue-rotate(314deg)_brightness(95%)_contrast(101%)]',
-                  )}
-                  aria-hidden
-                />
+            const className = cn(
+              'group relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition',
+              active ? 'text-[#FF477E]' : 'text-[#2E2328] hover:text-[#A6094D]',
+            )
+
+            const content = (
+              <>
+                {item.icon ? (
+                  <img
+                    src={item.icon}
+                    alt=""
+                    className={cn(
+                      'h-5 w-5 object-contain transition',
+                      active &&
+                        '[filter:brightness(0)_saturate(100%)_invert(27%)_sepia(86%)_saturate(2477%)_hue-rotate(314deg)_brightness(95%)_contrast(101%)]',
+                    )}
+                    aria-hidden
+                  />
+                ) : null}
                 <span>{item.label}</span>
-                {/* Straight active underline — full width under icon + label */}
                 <span
                   className={cn(
                     'pointer-events-none absolute inset-x-2 bottom-0 h-[3px] rounded-none',
@@ -86,6 +119,26 @@ export function HeaderIconNav({
                   )}
                   aria-hidden
                 />
+              </>
+            )
+
+            if (isExternal) {
+              return (
+                <a
+                  key={`${item.label}-${item.to}`}
+                  href={item.to}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={className}
+                >
+                  {content}
+                </a>
+              )
+            }
+
+            return (
+              <Link key={`${item.label}-${item.to}`} to={item.to} className={className}>
+                {content}
               </Link>
             )
           })}
