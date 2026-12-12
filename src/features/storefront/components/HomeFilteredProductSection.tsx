@@ -30,12 +30,16 @@ export function HomeSectionCategoryFilters({
   if (categories.length < 2) return null
 
   return (
-    <div className="mb-5 flex flex-wrap gap-2 sm:mb-6">
+    <div
+      className="mb-5 flex flex-nowrap gap-2 overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:mb-6 [&::-webkit-scrollbar]:hidden"
+      role="tablist"
+      aria-label="Filter by category"
+    >
       <button
         type="button"
         onClick={() => onChange(null)}
         className={cn(
-          'rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm',
+          'shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm',
           active == null
             ? 'bg-[#4A0E1A] text-white shadow-sm'
             : 'border border-[#4A0E1A]/25 bg-white text-[#4A0E1A] hover:border-[#4A0E1A] hover:bg-[#4A0E1A]/5',
@@ -51,7 +55,7 @@ export function HomeSectionCategoryFilters({
             type="button"
             onClick={() => onChange(selected ? null : category)}
             className={cn(
-              'rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm',
+              'shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm',
               selected
                 ? 'bg-[#4A0E1A] text-white shadow-sm'
                 : 'border border-[#4A0E1A]/25 bg-white text-[#4A0E1A] hover:border-[#4A0E1A] hover:bg-[#4A0E1A]/5',

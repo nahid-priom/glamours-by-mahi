@@ -5,7 +5,11 @@ import {
   getProductCoverImage,
   getProductGalleryImages,
 } from '@/lib/images/product-image-utils'
-import { getFallbackImage } from '@/lib/images/image-utils'
+import {
+  getFallbackImage,
+  isLocalDemoProductImage,
+  PRODUCT_PLACEHOLDER,
+} from '@/lib/images/image-utils'
 
 export function getDisplayName(product: StorefrontProduct): string {
   return safeProductName(product.name)
@@ -35,7 +39,7 @@ export function getDisplayCategory(product: StorefrontProduct): string {
 export function getDisplayDescription(product: StorefrontProduct): string {
   const desc = product.description?.trim()
   if (!desc || desc.includes('undefined')) {
-    return `${getDisplayName(product)} — thoughtfully designed with premium fabrics, refined fit, and nationwide COD delivery.`
+    return getDisplayName(product)
   }
   return desc
 }
@@ -66,11 +70,15 @@ export function getDisplayReviewCount(product: StorefrontProduct): number {
 }
 
 export function getDisplayGallery(product: StorefrontProduct): string[] {
-  return getProductGalleryImages(product).slice(0, 5)
+  return getProductGalleryImages(product)
+    .filter((url) => url && url !== PRODUCT_PLACEHOLDER && !isLocalDemoProductImage(url))
+    .slice(0, 8)
 }
 
 export function getDisplayImage(product: StorefrontProduct): string {
-  return getProductCoverImage(product) || getFallbackImage()
+  const cover = getProductCoverImage(product)
+  if (!cover || isLocalDemoProductImage(cover)) return getFallbackImage()
+  return cover
 }
 
 export function getDisplayAlt(product: StorefrontProduct): string {

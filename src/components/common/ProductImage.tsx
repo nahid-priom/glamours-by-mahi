@@ -1,6 +1,6 @@
 import { AppImage } from './AppImage'
+import { PRODUCT_PLACEHOLDER } from '@/lib/images/image-utils'
 import {
-  DEFAULT_PRODUCT_IMAGE,
   resolveProductImage,
   type ProductImageSource,
 } from '@/lib/images/product-image-utils'
@@ -33,7 +33,7 @@ export function ProductImage({
   return (
     <AppImage
       src={resolveProductImage(product)}
-      fallbackSrc={DEFAULT_PRODUCT_IMAGE}
+      fallbackSrc={PRODUCT_PLACEHOLDER}
       alt={alt?.trim() || product.name?.trim() || 'Product'}
       className={className}
       imgClassName={imgClassName}

@@ -17,7 +17,7 @@
 | Report RPC accuracy | Pending | RPCs present; P&L no fan-out | `REPORT_ACCURACY_VERIFICATION.md` | DONE |
 | Multi-user load test | Pending | Script ready | `MULTI_USER_LOAD_TEST_RESULTS.md` | NOT RUN |
 | Business UAT | Pending | Integrity OK; mutation UAT pending | `BUSINESS_UAT_RESULTS.md` | PARTIAL |
-| Production build | Prior PASS | Re-run this pass | quality commands | see below |
+| Production build | Prior PASS | typecheck/lint/test/build PASS | 2026-12-13 CI local | PASS |
 | Dead-code cleanup | Optional | Deferred | `DEAD_CODE_AUDIT.md` | DEFERRED |
 
 ## B. Integrity (unchanged by performance work)
@@ -44,6 +44,15 @@ All VU rows **NOT RUN** — no staging clone (see `MULTI_USER_LOAD_TEST_RESULTS.
 - `docs/performance/*` (verification suite)
 - `load/mahi-read-only.js`
 
-## E. Final status
+## E. Quality commands (2026-12-13)
+
+| Command | Result |
+| --- | --- |
+| `npm run typecheck` | PASS |
+| `npm run lint` | PASS (pre-existing warnings only) |
+| `npx vitest run src/features/reports/__tests__/reports-v3-authority.test.ts` | PASS (8/8) |
+| `npm run build` | PASS |
+
+## F. Final status
 
 **PERFORMANCE PARTIALLY VERIFIED** — optimizations implemented and structurally verified; concurrent load + full mutation UAT remain blockers for **PRODUCTION PERFORMANCE VERIFIED**.
