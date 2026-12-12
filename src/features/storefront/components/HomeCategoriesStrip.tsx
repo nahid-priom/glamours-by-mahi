@@ -37,7 +37,12 @@ export function HomeCategoriesStrip() {
   if (homepage && !homepage.categoriesEnabled) return null
   if (!isLoading && categories.length === 0) return null
 
-  const title = homepage?.categoriesTitle?.trim() || 'Categories'
+  // Prefer categories that already have covers; still show others with placeholder.
+  const visibleCategories = isLoading
+    ? categories
+    : [...categories].sort((a, b) => Number(Boolean(b.imageUrl)) - Number(Boolean(a.imageUrl)))
+
+  const title = homepage?.categoriesTitle?.trim() || 'Shop by Category'
 
   return (
     <section
@@ -58,7 +63,7 @@ export function HomeCategoriesStrip() {
         <div className="-mx-1 flex snap-x snap-mandatory gap-0 overflow-x-auto px-1 pb-1 scrollbar-hide">
           {(isLoading
             ? Array.from({ length: 6 }).map((_, i) => ({ id: `sk-${i}` }))
-            : categories
+            : visibleCategories
           ).map((item, index) => {
             if (isLoading || !('name' in item)) {
               return (

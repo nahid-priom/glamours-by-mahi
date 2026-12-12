@@ -1034,24 +1034,20 @@ async function listCustomerDues(limit = 100) {
 }
 
 async function listSupplierDues(limit = 100) {
-  try {
-    const { data, error } = await supabase
-      .from('suppliers')
-      .select('id, name, phone, current_due')
-      .is('deleted_at', null)
-      .gt('current_due', 0)
-      .order('current_due', { ascending: false })
-      .limit(limit)
-    if (error) throw error
-    return (data ?? []).map((s) => ({
-      id: s.id,
-      name: s.name,
-      phone: s.phone,
-      due: n(s.current_due),
-    }))
-  } catch {
-    return []
-  }
+  const { data, error } = await supabase
+    .from('suppliers')
+    .select('id, name, phone, current_due')
+    .is('deleted_at', null)
+    .gt('current_due', 0)
+    .order('current_due', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return (data ?? []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    phone: s.phone,
+    due: n(s.current_due),
+  }))
 }
 
 function newClientTxnKey() {

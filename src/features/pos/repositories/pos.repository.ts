@@ -28,6 +28,7 @@ type ListPosCatalogueArgs = {
   cursor?: string | null
   pageSize?: number
   search?: string | null
+  categoryId?: string | null
   signal?: AbortSignal
 }
 
@@ -213,6 +214,7 @@ export async function listPosCatalogue({
   cursor,
   pageSize = 24,
   search,
+  categoryId,
   signal,
 }: ListPosCatalogueArgs): Promise<ListPosCatalogueResult> {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
@@ -221,7 +223,7 @@ export async function listPosCatalogue({
   const { data, error } = await untypedRpc('get_pos_catalog_page', {
     p_branch_id: branchId,
     p_search: needle || null,
-    p_category_id: null,
+    p_category_id: categoryId?.trim() || null,
     p_cursor: cursor ?? null,
     p_limit: Math.min(Math.max(pageSize, 1), 48),
   })

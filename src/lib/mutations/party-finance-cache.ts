@@ -17,6 +17,8 @@ export async function invalidateCustomerCollectionCaches(
     qc.invalidateQueries({ queryKey: queryKeys.accountingTransactions() }),
     qc.invalidateQueries({ queryKey: ['customers'] }),
     qc.invalidateQueries({ queryKey: queryKeys.customersAdmin() }),
+    qc.invalidateQueries({ queryKey: ['customer-directory-summary'] }),
+    qc.invalidateQueries({ queryKey: ['customer-directory-cards'] }),
   ]
 
   if (opts.customerId) {
@@ -56,6 +58,8 @@ export async function invalidateSupplierPaymentCaches(
     qc.invalidateQueries({ queryKey: queryKeys.suppliers() }),
     qc.invalidateQueries({ queryKey: ['supplier-payments'] }),
     qc.invalidateQueries({ queryKey: ['purchase-fa'] }),
+    qc.invalidateQueries({ queryKey: ['supplier-directory-summary'] }),
+    qc.invalidateQueries({ queryKey: ['supplier-directory-cards'] }),
   ]
 
   if (opts.supplierId) {

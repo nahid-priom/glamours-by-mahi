@@ -9,7 +9,7 @@ const items = [
   { to: '/shop', label: 'Categories', icon: LayoutGrid, end: false },
   { to: '/search', label: 'Search', icon: Search, end: false, isSearch: true },
   { to: '/account/wishlist', label: 'Wishlist', icon: Heart, end: false },
-  { to: '/cart', label: 'Cart', icon: ShoppingBag, end: false, isCart: true },
+  { to: '/cart', label: 'Bag', icon: ShoppingBag, end: false, isCart: true },
 ]
 
 export function MobileBottomNav() {

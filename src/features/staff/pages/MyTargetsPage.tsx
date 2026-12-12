@@ -12,7 +12,11 @@ export function MyTargetsPage() {
   const { branchIds, activeBranchId } = useAuth()
   const [params] = useSearchParams()
   const branchFromUrl = params.get('branch_id')
-  const { data, isLoading, error } = useStaffDashboard(branchFromUrl ?? activeBranchId)
+  const urlAllowed =
+    branchFromUrl && (branchIds.length === 0 || branchIds.includes(branchFromUrl))
+      ? branchFromUrl
+      : null
+  const { data, isLoading, error } = useStaffDashboard(activeBranchId ?? urlAllowed)
   const history = useQuery({
     queryKey: ['my-staff-targets-history'],
     queryFn: () => listStaffTargets({ limit: 50 }),

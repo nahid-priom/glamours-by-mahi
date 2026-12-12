@@ -3,10 +3,16 @@ import {
   fetchPublishedCatalog,
   fetchPublishedProductById,
   fetchPublishedProductsByIds,
+  fetchStorefrontCatalogPage,
   invalidateStorefrontOrgCache,
+  resolveCatalogImageUrls,
+  type StorefrontCatalogPageItem,
 } from './repositories/storefront-catalog.repository'
 import { trackOnlineSale } from './repositories/storefront-orders.repository'
 import { mapCatalogToStorefront } from './utils/map-catalog-product'
+import { createProductSlug } from './utils/product-slug'
+import { PRODUCT_PLACEHOLDER } from '@/lib/images/image-utils'
+import { ECOMMERCE_STORE_ID, ECOMMERCE_STORE_NAME } from '@/lib/constants'
 import type {
   StorefrontFilters,
   StorefrontListResult,
@@ -89,8 +95,105 @@ function applyStorefrontFilters(products: StorefrontProduct[], filters?: Storefr
 }
 
 function isShopVisible(product: StorefrontProduct): boolean {
-  // Show every active catalog product on the public site (including zero stock).
-  return product.status !== 'inactive'
+  if (product.status === 'inactive') return false
+  if ((product.displayPrice ?? 0) <= 0) return false
+  if (product.catalogVariants?.length) {
+    return product.catalogVariants.some((variant) => variant.stock > 0)
+  }
+  return product.stock > 0
+}
+
+function mapSortToCatalogRpc(sort?: StorefrontFilters['sort']): string {
+  switch (sort) {
+    case 'price-asc':
+      return 'price_asc'
+    case 'price-desc':
+      return 'price_desc'
+    case 'popular':
+      return 'bestselling'
+    case 'newest':
+      return 'newest'
+    default:
+      return 'recommended'
+  }
+}
+
+function canUseStorefrontCatalogRpc(filters?: StorefrontFilters): boolean {
+  // RPC supports search / price / sort / pagination. Style, collection, slug-tag,
+  // and brand-name heuristics still need the legacy in-memory path until wired by ID.
+  if (filters?.styleId?.trim()) return false
+  if (filters?.collection) return false
+  if (filters?.categorySlugs?.length) return false
+  if (filters?.category && filters.category !== 'all') return false
+  if (filters?.onSale) return false
+  if (filters?.style && filters.style !== 'all') return false
+  if (filters?.brand?.trim()) return false
+  return true
+}
+
+async function mapCatalogPageItemToStorefront(
+  item: StorefrontCatalogPageItem,
+): Promise<StorefrontProduct> {
+  const sku = item.sku
+  const slug = item.slug?.trim() || createProductSlug(item.name, sku)
+  const stock = Number(item.availableStock ?? 0)
+  const displayPrice = Number(item.price ?? 0)
+  const compareAt = item.compareAtPrice != null ? Number(item.compareAtPrice) : null
+  const onSale = compareAt != null && compareAt > displayPrice
+
+  const [imageUrl] = item.thumbnailPath
+    ? await resolveCatalogImageUrls([item.thumbnailPath])
+    : []
+
+  const categoryLabel = item.categoryName?.trim() || ''
+  const filterSlug = categoryLabel
+    ? categoryLabel
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+    : null
+
+  return {
+    id: item.productId,
+    name: item.name,
+    sku,
+    price: compareAt && compareAt > displayPrice ? compareAt : displayPrice,
+    stock,
+    store_id: ECOMMERCE_STORE_ID,
+    store_name: ECOMMERCE_STORE_NAME,
+    status: stock > 0 ? 'active' : 'out_of_stock',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    deleted_at: null,
+    slug,
+    category: 'new-arrival',
+    catalogCategory: categoryLabel,
+    tags: [
+      ...new Set(
+        [filterSlug, item.brandName?.trim()].filter((tag): tag is string => Boolean(tag)),
+      ),
+    ],
+    style: 'casual',
+    description: '',
+    image: imageUrl ?? PRODUCT_PLACEHOLDER,
+    hoverImage: imageUrl ?? PRODUCT_PLACEHOLDER,
+    gallery: imageUrl ? [imageUrl] : [PRODUCT_PLACEHOLDER],
+    alt: item.name,
+    isNew: false,
+    isTrending: false,
+    isFeatured: false,
+    isBestSeller: false,
+    isLimited: false,
+    onSale,
+    salePrice: onSale ? displayPrice : undefined,
+    displayPrice,
+    rating: 0,
+    reviewCount: 0,
+    hasVariants: item.hasVariants,
+    catalogVariants: item.hasVariants
+      ? [{ id: item.productId, sku, label: 'Default', sellingPrice: displayPrice, stock, optionValues: [] }]
+      : undefined,
+  }
 }
 
 function pickRandomVisible(products: StorefrontProduct[], limit: number): StorefrontProduct[] {
@@ -193,6 +296,30 @@ export const storefrontService = {
         page,
         pageSize,
         hasMore: start + pageSize < filtered.length,
+      }
+    }
+
+    if (canUseStorefrontCatalogRpc(filters)) {
+      try {
+        const rpc = await fetchStorefrontCatalogPage({
+          search: filters?.search ?? null,
+          minPrice: filters?.minPrice ?? null,
+          maxPrice: filters?.maxPrice ?? null,
+          sort: mapSortToCatalogRpc(filters?.sort),
+          page,
+          pageSize,
+        })
+        const products = await Promise.all(rpc.items.map(mapCatalogPageItemToStorefront))
+        const total = rpc.total_count
+        return {
+          products,
+          total,
+          page: rpc.page,
+          pageSize: rpc.page_size,
+          hasMore: start + pageSize < total,
+        }
+      } catch {
+        /* fall through to legacy catalog loader */
       }
     }
 

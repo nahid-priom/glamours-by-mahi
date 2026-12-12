@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatBDT } from '@/lib/format'
+import { displayPartyName } from '@/lib/party-ledger'
 import type { SupplierDirectoryCard } from '../repositories/suppliers.repository'
 import { formatActivityDate, stockQuantityLabel, supplierInitials } from '../utils/supplier-display'
 
@@ -19,6 +20,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 export function SupplierCard({ supplier }: Props) {
+  const displayName = displayPartyName(supplier.name, 'supplier')
   const locationHint = [supplier.phone, supplier.address].filter(Boolean).join(' · ') || '—'
   const due = Number(supplier.current_due)
   const stockLabel = stockQuantityLabel(supplier.stock_on_hand)
@@ -32,10 +34,10 @@ export function SupplierCard({ supplier }: Props) {
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EFF6FF] text-sm font-semibold text-[#2563EB]"
           aria-hidden
         >
-          {supplierInitials(supplier.name)}
+          {supplierInitials(displayName)}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold text-foreground">{supplier.name}</h3>
+          <h3 className="truncate font-semibold text-foreground">{displayName}</h3>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{locationHint}</p>
         </div>
         <Badge variant={supplier.status === 'active' ? 'success' : 'default'}>{supplier.status}</Badge>

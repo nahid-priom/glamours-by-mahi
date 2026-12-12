@@ -21,8 +21,13 @@ export function StaffDashboardPage() {
   const { profile, activeBranchId, branchIds } = useAuth()
   const [params] = useSearchParams()
   const branchFromUrl = params.get('branch_id')
+  // Prefer header SSOT; URL branch only if it matches an authorized grant (no bypass).
+  const urlAllowed =
+    branchFromUrl && (branchIds.length === 0 || branchIds.includes(branchFromUrl))
+      ? branchFromUrl
+      : null
   const { data, isLoading, error, dataUpdatedAt, refetch } = useStaffDashboard(
-    branchFromUrl ?? activeBranchId,
+    activeBranchId ?? urlAllowed,
   )
   const commissionSummary = useQuery({
     queryKey: ['staff-commission-summary'],

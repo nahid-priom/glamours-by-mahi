@@ -238,7 +238,11 @@ export function SuppliersPage() {
           <Loader2 className="h-4 w-4 animate-spin" /> Loading suppliers…
         </div>
       ) : null}
-      {error ? <p className="text-sm text-[#E11D48]">Failed to load suppliers.</p> : null}
+      {error ? (
+        <p className="text-sm text-[#E11D48]">
+          {error instanceof Error ? error.message : 'Failed to load suppliers.'}
+        </p>
+      ) : null}
 
       {viewMode === 'cards' ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">

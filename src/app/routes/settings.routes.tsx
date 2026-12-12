@@ -15,6 +15,7 @@ import {
   WebsiteSocialTabPage,
   FooterSettingsPage,
   NavbarSettingsPage,
+  MediaCenterPage,
   withSuspense,
 } from './lazy'
 
@@ -42,6 +43,7 @@ export const settingsRoutes: RouteObject[] = [
       { path: '/settings/website', element: withSuspense(WebsiteSettingsPage) },
       { path: '/settings/website/navbar', element: withSuspense(NavbarSettingsPage) },
       { path: '/settings/website/homepage', element: withSuspense(WebsiteHomepageTabPage) },
+      { path: '/settings/website/media', element: withSuspense(MediaCenterPage) },
       { path: '/settings/website/footer', element: withSuspense(FooterSettingsPage) },
       { path: '/settings/website/seo', element: withSuspense(WebsiteSeoTabPage) },
       { path: '/settings/website/social', element: withSuspense(WebsiteSocialTabPage) },

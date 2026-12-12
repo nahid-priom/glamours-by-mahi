@@ -132,6 +132,11 @@ export const FooterSettingsPage = lazy(() =>
     default: m.FooterSettingsPage,
   })),
 )
+export const MediaCenterPage = lazy(() =>
+  import('@/features/website-settings/pages/MediaCenterPage').then((m) => ({
+    default: m.MediaCenterPage,
+  })),
+)
 export const WebsiteHomepageTabPage = lazy(() =>
   import('@/features/website-settings/pages/WebsiteSettingsPage').then((m) => ({
     default: m.WebsiteHomepageTabPage,
@@ -557,6 +562,11 @@ export const PrintSalesReportPage = lazy(() =>
 )
 export const PrintReportPage = lazy(() =>
   import('@/features/print/PrintPages').then((m) => ({ default: m.PrintReportPage })),
+)
+export const PrintPartyLedgerPage = lazy(() =>
+  import('@/features/print/PrintPartyLedgerPage').then((m) => ({
+    default: m.PrintPartyLedgerPage,
+  })),
 )
 export const PublicInvoicePage = lazy(() =>
   import('@/features/print/PublicInvoicePage').then((m) => ({ default: m.PublicInvoicePage })),

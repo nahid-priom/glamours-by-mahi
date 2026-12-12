@@ -17,6 +17,9 @@ export type DashboardOverview = {
     netCashFlow: number
     customerDue: number
     supplierDue: number
+    customerAdvance?: number
+    supplierAdvance?: number
+    dueScope?: 'organization' | 'branch'
     lowStockCount: number
     stockValuation: number | null
     stockCost: number | null
@@ -141,6 +144,9 @@ function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
       netCashFlow: num(kpis.netCashFlow),
       customerDue: num(kpis.customerDue),
       supplierDue: num(kpis.supplierDue),
+      customerAdvance: num(kpis.customerAdvance),
+      supplierAdvance: num(kpis.supplierAdvance),
+      dueScope: kpis.dueScope === 'branch' ? 'branch' : 'organization',
       lowStockCount: num(kpis.lowStockCount),
       stockValuation: kpis.stockValuation == null ? null : num(kpis.stockValuation),
       stockCost: kpis.stockCost == null ? null : num(kpis.stockCost),

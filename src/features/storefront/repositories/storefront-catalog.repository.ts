@@ -378,3 +378,112 @@ export function invalidateStorefrontOrgCache() {
   cachedOrgId = null
   cachedFulfillment = null
 }
+
+export type StorefrontCatalogPageItem = {
+  productId: string
+  name: string
+  slug?: string
+  sku: string
+  brandName?: string | null
+  categoryId?: string | null
+  categoryName?: string | null
+  price: number
+  compareAtPrice?: number | null
+  thumbnailPath?: string | null
+  availableStock: number
+  hasVariants: boolean
+}
+
+export type StorefrontCatalogPageResult = {
+  items: StorefrontCatalogPageItem[]
+  total_count: number
+  page: number
+  page_size: number
+  fulfillment_branch_id: string | null
+  asOf: string
+}
+
+export type StorefrontMediaHealth = {
+  total_products: number
+  active_products: number
+  with_images: number
+  missing_images: number
+  sellable_missing_images: number
+  categories_total: number
+  categories_missing_image: number
+  publicly_sellable: number
+  asOf: string
+}
+
+export type FetchStorefrontCatalogPageParams = {
+  orgSlug?: string
+  search?: string | null
+  categoryId?: string | null
+  brandId?: string | null
+  minPrice?: number | null
+  maxPrice?: number | null
+  sort?: string | null
+  page?: number
+  pageSize?: number
+}
+
+export async function fetchStorefrontCatalogPage(
+  params: FetchStorefrontCatalogPageParams = {},
+): Promise<StorefrontCatalogPageResult> {
+  const { data, error } = await (
+    supabase.rpc as (
+      fn: 'get_storefront_catalog_page',
+      args: Record<string, unknown>,
+    ) => ReturnType<typeof supabase.rpc>
+  )('get_storefront_catalog_page', {
+    p_org_slug: params.orgSlug ?? STOREFRONT_ORG_SLUG,
+    p_search: params.search ?? null,
+    p_category_id: params.categoryId ?? null,
+    p_brand_id: params.brandId ?? null,
+    p_min_price: params.minPrice ?? null,
+    p_max_price: params.maxPrice ?? null,
+    p_sort: params.sort ?? 'newest',
+    p_page: params.page ?? 1,
+    p_page_size: params.pageSize ?? 24,
+  })
+  if (error) throw error
+
+  const payload = (data ?? {}) as Partial<StorefrontCatalogPageResult> & {
+    items?: StorefrontCatalogPageItem[]
+  }
+  return {
+    items: payload.items ?? [],
+    total_count: Number(payload.total_count ?? 0),
+    page: Number(payload.page ?? params.page ?? 1),
+    page_size: Number(payload.page_size ?? params.pageSize ?? 24),
+    fulfillment_branch_id: payload.fulfillment_branch_id ?? null,
+    asOf: payload.asOf ?? new Date().toISOString(),
+  }
+}
+
+export async function fetchMediaHealth(
+  orgSlug: string = STOREFRONT_ORG_SLUG,
+): Promise<StorefrontMediaHealth> {
+  const { data, error } = await (
+    supabase.rpc as (
+      fn: 'get_storefront_media_health',
+      args: Record<string, unknown>,
+    ) => ReturnType<typeof supabase.rpc>
+  )('get_storefront_media_health', {
+    p_org_slug: orgSlug,
+  })
+  if (error) throw error
+
+  const payload = (data ?? {}) as Partial<StorefrontMediaHealth>
+  return {
+    total_products: Number(payload.total_products ?? 0),
+    active_products: Number(payload.active_products ?? 0),
+    with_images: Number(payload.with_images ?? 0),
+    missing_images: Number(payload.missing_images ?? 0),
+    sellable_missing_images: Number(payload.sellable_missing_images ?? 0),
+    categories_total: Number(payload.categories_total ?? 0),
+    categories_missing_image: Number(payload.categories_missing_image ?? 0),
+    publicly_sellable: Number(payload.publicly_sellable ?? 0),
+    asOf: payload.asOf ?? new Date().toISOString(),
+  }
+}

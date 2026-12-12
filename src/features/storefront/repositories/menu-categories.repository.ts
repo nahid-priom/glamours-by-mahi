@@ -1,5 +1,11 @@
 import { supabase } from '@/lib/supabase/client'
+import { resolveStorageUrl } from '@/features/products/repositories/catalog.repository'
 import { resolveStorefrontOrgId } from './storefront-catalog.repository'
+
+async function resolveCategoryImageUrl(path: string | null | undefined): Promise<string | null> {
+  if (!path?.trim()) return null
+  return resolveStorageUrl(path.trim())
+}
 
 export type MenuSubcategory = {
   id: string
@@ -66,28 +72,30 @@ const BASE_SELECT = `
   )
 `
 
-function mapRows(rows: RawCategoryRow[]): MenuCategory[] {
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    slug: row.slug || toSlug(row.code || row.name),
-    imageUrl: row.image_url ?? null,
-    icon: row.icon ?? null,
-    description: row.description ?? null,
-    children: (row.subcategories ?? [])
-      .filter(
-        (child) =>
-          child.is_active &&
-          child.show_in_menu !== false &&
-          !child.deleted_at,
-      )
-      .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
-      .map((child) => ({
-        id: child.id,
-        name: child.name,
-        slug: child.slug || toSlug(child.code || child.name),
-      })),
-  }))
+async function mapRows(rows: RawCategoryRow[]): Promise<MenuCategory[]> {
+  return Promise.all(
+    rows.map(async (row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug || toSlug(row.code || row.name),
+      imageUrl: await resolveCategoryImageUrl(row.image_url),
+      icon: row.icon ?? null,
+      description: row.description ?? null,
+      children: (row.subcategories ?? [])
+        .filter(
+          (child) =>
+            child.is_active &&
+            child.show_in_menu !== false &&
+            !child.deleted_at,
+        )
+        .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+        .map((child) => ({
+          id: child.id,
+          name: child.name,
+          slug: child.slug || toSlug(child.code || child.name),
+        })),
+    })),
+  )
 }
 
 export type ResolvedCategory = {
@@ -155,7 +163,7 @@ export async function resolveCategoryBySlug(slug: string): Promise<ResolvedCateg
       kind: 'category',
       parentName: null,
       description: row.description ?? null,
-      imageUrl: row.image_url ?? null,
+      imageUrl: await resolveCategoryImageUrl(row.image_url),
       filterSlugs: uniqueSlugs([
         row.slug,
         row.code,
@@ -277,15 +285,17 @@ export async function fetchHomeCategoryCircles(): Promise<HomeCategoryCircle[]> 
     products?: Array<{ count: number }> | null
   }
 
-  const mapRows = (rows: Row[]) =>
-    rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      slug: row.slug || toSlug(row.code || row.name),
-      imageUrl: row.image_url ?? null,
-      productCount: Number(row.products?.[0]?.count ?? 0),
-      sortOrder: row.sort_order,
-    }))
+  const mapCircleRows = async (rows: Row[]) =>
+    Promise.all(
+      rows.map(async (row) => ({
+        id: row.id,
+        name: row.name,
+        slug: row.slug || toSlug(row.code || row.name),
+        imageUrl: await resolveCategoryImageUrl(row.image_url),
+        productCount: Number(row.products?.[0]?.count ?? 0),
+        sortOrder: row.sort_order,
+      })),
+    )
 
   if (selectedIds.length > 0) {
     const { data, error } = await supabase
@@ -298,7 +308,8 @@ export async function fetchHomeCategoryCircles(): Promise<HomeCategoryCircle[]> 
 
     if (error) throw error
 
-    const byId = new Map(mapRows((data ?? []) as unknown as Row[]).map((row) => [row.id, row]))
+    const mapped = await mapCircleRows((data ?? []) as unknown as Row[])
+    const byId = new Map(mapped.map((row) => [row.id, row]))
     return selectedIds
       .map((id) => byId.get(id))
       .filter((row): row is NonNullable<typeof row> => Boolean(row))
@@ -316,7 +327,7 @@ export async function fetchHomeCategoryCircles(): Promise<HomeCategoryCircle[]> 
 
   if (error) throw error
 
-  return mapRows((data ?? []) as unknown as Row[])
+  return (await mapCircleRows((data ?? []) as unknown as Row[]))
     .filter((row) => row.productCount > 0)
     .sort((a, b) => b.productCount - a.productCount || a.sortOrder - b.sortOrder)
     .map(({ sortOrder: _sortOrder, ...rest }) => rest)

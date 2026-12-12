@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { enterpriseReadable } from '@/components/enterprise-readable'
 import { cn } from '@/lib/utils'
 import { downloadCsv, formatBDT } from '@/lib/format'
-import { partyLedgerEntryLabel } from '@/lib/party-ledger'
+import { partyLedgerEntryLabel, sanitizePartyLedgerNote } from '@/lib/party-ledger'
 import { queryKeys } from '@/lib/query/keys'
 import {
   CUSTOMER_COLLECTION_ENTRY_TYPES,
@@ -23,6 +23,8 @@ type DatePreset = '7d' | '30d' | 'month' | 'all' | 'custom'
 
 type Props = {
   customerId: string
+  /** Master `customers.current_due` — shown alongside any period closing. */
+  currentDue?: number | null
 }
 
 function presetRange(preset: DatePreset): { from: string | null; to: string | null } {
@@ -49,8 +51,8 @@ function Kpi({ label, value, accent }: { label: string; value: string; accent?: 
   )
 }
 
-export function CustomerLedgerTab({ customerId }: Props) {
-  const [preset, setPreset] = useState<DatePreset>('30d')
+export function CustomerLedgerTab({ customerId, currentDue }: Props) {
+  const [preset, setPreset] = useState<DatePreset>('all')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [entryFilter, setEntryFilter] = useState<'all' | 'sales' | 'collections'>('all')
@@ -115,18 +117,19 @@ export function CustomerLedgerTab({ customerId }: Props) {
         row.due_increase,
         row.due_decrease,
         row.running_balance,
-        row.notes ?? '',
+        sanitizePartyLedgerNote(row.notes) ?? '',
       ]),
     )
   }
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <Kpi label="Profile due" value={formatBDT(currentDue ?? 0)} accent />
         <Kpi label="Opening" value={formatBDT(statement?.opening_balance ?? 0)} />
         <Kpi label="Total sales" value={formatBDT(statement?.total_sales ?? 0)} />
         <Kpi label="Total collections" value={formatBDT(statement?.total_collections ?? 0)} />
-        <Kpi label="Closing due" value={formatBDT(statement?.closing_due ?? 0)} accent />
+        <Kpi label="Period closing" value={formatBDT(statement?.closing_due ?? 0)} />
       </div>
 
       {(statement?.total_returns ?? 0) > 0 || (statement?.total_adjustments ?? 0) !== 0 ? (
@@ -193,10 +196,26 @@ export function CustomerLedgerTab({ customerId }: Props) {
             }}
           />
         </div>
-        <Button type="button" size="sm" variant="outline" onClick={exportCsv} disabled={!statement}>
-          <Download className="mr-1.5 h-4 w-4" />
-          Export CSV
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" onClick={exportCsv} disabled={!statement}>
+            <Download className="mr-1.5 h-4 w-4" />
+            Export CSV
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const qs = new URLSearchParams()
+              if (range.from) qs.set('from', range.from)
+              if (range.to) qs.set('to', range.to)
+              const suffix = qs.toString() ? `?${qs}` : ''
+              window.open(`/print/parties/customer/${customerId}/ledger${suffix}`, '_blank', 'noopener')
+            }}
+          >
+            Download PDF
+          </Button>
+        </div>
       </div>
 
       {error ? (
@@ -308,7 +327,7 @@ export function CustomerLedgerTab({ customerId }: Props) {
                           <div className="space-y-1 px-2 py-1">
                             <p>
                               <span className="font-medium text-foreground">Notes:</span>{' '}
-                              {row.notes || '—'}
+                              {sanitizePartyLedgerNote(row.notes) || '—'}
                             </p>
                             <p>
                               Reference: {row.reference_type ?? '—'}{' '}
