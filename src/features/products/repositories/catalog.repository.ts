@@ -683,7 +683,7 @@ export async function listProductsByIds(ids: string[]): Promise<ProductListItem[
 
   if (error) throw error
 
-  const items = await Promise.all(
+  const items: ProductListItem[] = await Promise.all(
     ((data ?? []) as unknown as ProductListItem[]).map(async (p) => {
       const images = (p.product_images ?? []).filter((i) => !i.deleted_at)
       const cover = images.find((i) => i.is_cover) ?? images[0]
@@ -704,7 +704,10 @@ export async function listProductsByIds(ids: string[]): Promise<ProductListItem[
   )
 
   const byId = new Map(items.map((p) => [p.id, p]))
-  return unique.map((id) => byId.get(id)).filter((p): p is ProductListItem => Boolean(p))
+  return unique.flatMap((id) => {
+    const product = byId.get(id)
+    return product ? [product] : []
+  })
 }
 
 export async function searchProducts(query: string): Promise<EntityOption[]> {

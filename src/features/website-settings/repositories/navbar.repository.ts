@@ -12,6 +12,10 @@ import type {
 
 const BUCKET = 'website-media'
 
+// Table not yet in generated Database types
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabase as any
+
 type RawRow = {
   id: string
   organization_id: string
@@ -123,7 +127,7 @@ async function requireOrgId(): Promise<string> {
 
 export async function getNavbarSettings(): Promise<NavbarSettings> {
   const orgId = await requireOrgId()
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('website_navbar_settings')
     .select('*')
     .eq('organization_id', orgId)
@@ -166,7 +170,7 @@ export async function saveNavbarSettings(input: NavbarSettingsInput): Promise<Na
     created_by: userId,
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('website_navbar_settings')
     .upsert(payload, { onConflict: 'organization_id' })
     .select('*')
@@ -235,7 +239,7 @@ export async function uploadNavbarLinkIcon(linkId: string, file: File): Promise<
 export async function fetchPublicNavbarSettings(): Promise<PublicNavbarSettings> {
   try {
     const orgId = await resolveStorefrontOrgId()
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from('website_navbar_settings')
       .select(
         'location_text, phone, facebook_url, instagram_url, youtube_url, tiktok_url, menu_category_ids, nav_links',
