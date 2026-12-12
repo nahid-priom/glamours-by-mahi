@@ -9,5 +9,7 @@ export type {
   CustomerInput,
   CustomerFilters,
   CustomerLedgerStatement,
+  CustomerDirectorySummary,
+  CustomerDirectoryCard,
 } from './repositories/customers.repository'
-export type { CustomerProfileTab } from './types/customer-profile.types'
+export type { CustomerProfileTab, CustomerDirectoryViewMode } from './types/customer-profile.types'

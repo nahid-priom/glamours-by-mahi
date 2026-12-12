@@ -206,7 +206,7 @@ function pickCoverPath(row: Record<string, unknown>): string | null {
   return (row.image_path as string | null) || cover?.storage_path || null
 }
 
-/** Paginated catalogue browse — no name/SKU search. */
+/** Paginated catalogue browse — in-stock saleable variants only (no name/SKU search). */
 export async function listPosCatalogue({
   branchId,
   cursor,
@@ -220,10 +220,20 @@ export async function listPosCatalogue({
     loadBranchPriceIndex(branchId),
   ])
 
-  let builder = supabase
-    .from('product_variants')
-    .select(
-      `
+  const items: PosVariant[] = []
+  let pageCursor = cursor ?? null
+  let nextCursor: string | null = null
+  // Skip OOS rows while keeping SKU cursor pagination dense for the UI page size.
+  const maxFetches = 8
+  const fetchSize = Math.max(pageSize, 48)
+
+  for (let fetchNo = 0; fetchNo < maxFetches && items.length < pageSize; fetchNo += 1) {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+
+    let builder = supabase
+      .from('product_variants')
+      .select(
+        `
       id,
       sku,
       barcode,
@@ -256,34 +266,51 @@ export async function listPosCatalogue({
         deleted_at
       )
     `,
-    )
-    .eq('is_active', true)
-    .is('deleted_at', null)
-    .eq('products.status', 'active')
-    .order('sku', { ascending: true })
-    .limit(pageSize)
+      )
+      .eq('is_active', true)
+      .is('deleted_at', null)
+      .eq('products.status', 'active')
+      .order('sku', { ascending: true })
+      .limit(fetchSize)
 
-  if (cursor) {
-    builder = builder.gt('sku', cursor)
+    if (pageCursor) {
+      builder = builder.gt('sku', pageCursor)
+    }
+
+    const { data, error } = await builder
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    if (error) throw error
+
+    const rows = (data ?? []) as unknown as Record<string, unknown>[]
+    if (rows.length === 0) {
+      nextCursor = null
+      break
+    }
+
+    const mapped = await Promise.all(
+      rows.map(async (row) => {
+        const thumb = await resolveThumbnail(pickCoverPath(row), null)
+        return mapVariantRow(row, locationIds, thumb, priceIndex)
+      }),
+    )
+
+    for (const variant of mapped) {
+      if (!variant || variant.availableStock <= 0) continue
+      items.push(variant)
+      if (items.length >= pageSize) break
+    }
+
+    const lastSku = (rows[rows.length - 1] as { sku: string }).sku ?? null
+    pageCursor = lastSku
+    nextCursor = rows.length >= fetchSize ? lastSku : null
+
+    if (rows.length < fetchSize) {
+      nextCursor = null
+      break
+    }
   }
 
-  const { data, error } = await builder
-  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
-  if (error) throw error
-
-  const rows = (data ?? []) as unknown as Record<string, unknown>[]
-  const mapped = await Promise.all(
-    rows.map(async (row) => {
-      const thumb = await resolveThumbnail(pickCoverPath(row), null)
-      return mapVariantRow(row, locationIds, thumb, priceIndex)
-    }),
-  )
-
-  const items = mapped.filter((v): v is PosVariant => v !== null)
-  const nextCursor =
-    rows.length >= pageSize ? ((rows[rows.length - 1] as { sku: string }).sku ?? null) : null
-
-  return { items, nextCursor }
+  return { items: items.slice(0, pageSize), nextCursor }
 }
 
 /** @deprecated Prefer listPosCatalogue — kept for HeldSales / transitional callers. */

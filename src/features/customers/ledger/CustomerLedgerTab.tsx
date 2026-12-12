@@ -237,6 +237,10 @@ export function CustomerLedgerTab({ customerId }: Props) {
                   row.reference_type === 'sale' || row.reference_type === 'sale_invoice'
                     ? row.reference_id
                     : null
+                const returnRef =
+                  row.reference_type === 'sale_return' || row.entry_type === 'return_credit'
+                    ? row.reference_id
+                    : null
                 return (
                   <Fragment key={row.id}>
                     <TableRow>
@@ -268,6 +272,13 @@ export function CustomerLedgerTab({ customerId }: Props) {
                             className="text-[#2563EB] hover:underline"
                           >
                             View sale
+                          </Link>
+                        ) : returnRef ? (
+                          <Link
+                            to="/sales/returns"
+                            className="text-[#2563EB] hover:underline"
+                          >
+                            View returns
                           </Link>
                         ) : (
                           <span className="text-muted-foreground">

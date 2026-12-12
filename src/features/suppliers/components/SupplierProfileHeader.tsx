@@ -1,5 +1,9 @@
 import { Link } from 'react-router-dom'
 import { ArrowLeft, MoreHorizontal, Pencil, Plus, Wallet } from 'lucide-react'
+import {
+  MissingAmarDataBanner,
+  hasMissingAmarData,
+} from '@/components/shared/MissingAmarDataBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -27,6 +31,7 @@ type Props = {
 
 export function SupplierProfileHeader({ supplier, rating, onEdit, onStatusChange }: Props) {
   const contactLine = [supplier.phone, supplier.email].filter(Boolean).join(' · ')
+  const showMissingAmar = hasMissingAmarData(supplier.notes, supplier.name)
 
   return (
     <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
@@ -36,6 +41,17 @@ export function SupplierProfileHeader({ supplier, rating, onEdit, onStatusChange
           Supplier directory
         </Link>
       </Button>
+
+      {showMissingAmar ? (
+        <MissingAmarDataBanner
+          className="mb-3"
+          detail={
+            supplier.notes?.includes('PENDING_LEDGER_SUMMARY_ONLY')
+              ? 'Supplier summary only — full ledger was not recovered from Amar.'
+              : undefined
+          }
+        />
+      ) : null}
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex gap-3">
@@ -51,6 +67,7 @@ export function SupplierProfileHeader({ supplier, rating, onEdit, onStatusChange
               <Badge variant={supplier.status === 'active' ? 'success' : 'default'}>
                 {supplier.status}
               </Badge>
+              {showMissingAmar ? <Badge variant="warning">Amar incomplete</Badge> : null}
             </div>
             {rating ? (
               <div className="mt-1">

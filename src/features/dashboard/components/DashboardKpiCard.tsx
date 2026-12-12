@@ -1,4 +1,3 @@
-import type { LucideIcon } from 'lucide-react'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatBDT } from '@/lib/format'
@@ -7,7 +6,6 @@ import { cn } from '@/lib/utils'
 interface DashboardKpiCardProps {
   title: string
   value: number
-  icon: LucideIcon
   tone?: 'rose' | 'green' | 'amber' | 'blue' | 'slate' | 'violet'
   /** Null/undefined when prior-period baseline is unavailable — never fabricate +0%. */
   trend?: number | null
@@ -16,15 +14,6 @@ interface DashboardKpiCardProps {
   sparkline?: number[]
   size?: 'primary' | 'secondary'
   valueAsCount?: boolean
-}
-
-const iconTones = {
-  rose: 'bg-[#E11D48]/12 text-[#E11D48]',
-  green: 'bg-emerald-500/12 text-emerald-600',
-  amber: 'bg-amber-500/12 text-amber-600',
-  blue: 'bg-sky-500/12 text-sky-600',
-  slate: 'bg-slate-100 text-slate-700',
-  violet: 'bg-violet-500/12 text-violet-600',
 }
 
 const cardTints = {
@@ -50,7 +39,13 @@ function MiniSparkline({ values, color }: { values: number[]; color: string }) {
     .join(' ')
 
   return (
-    <svg width="48" height="18" viewBox="0 0 64 24" className="shrink-0 opacity-80" aria-hidden>
+    <svg
+      width="48"
+      height="18"
+      viewBox="0 0 64 24"
+      className="hidden shrink-0 opacity-80 sm:block"
+      aria-hidden
+    >
       <polyline fill="none" stroke={color} strokeWidth="1.5" points={points} />
     </svg>
   )
@@ -64,7 +59,6 @@ function formatValue(value: number, asCount: boolean) {
 export function DashboardKpiCard({
   title,
   value,
-  icon: Icon,
   tone = 'slate',
   trend = null,
   trendLabel,
@@ -91,27 +85,19 @@ export function DashboardKpiCard({
   const content = (
     <div
       className={cn(
-        'flex h-full items-center gap-3 rounded-2xl border shadow-sm transition hover:shadow-md',
+        'flex h-full min-w-0 items-start gap-2 overflow-hidden rounded-2xl border shadow-sm transition hover:shadow-md',
         cardTints[tone],
         size === 'primary' ? 'min-h-[88px] px-3.5 py-3' : 'min-h-[72px] px-3 py-2.5',
       )}
     >
-      <div
-        className={cn(
-          'inline-flex shrink-0 items-center justify-center rounded-xl',
-          iconTones[tone],
-          size === 'primary' ? 'h-11 w-11' : 'h-9 w-9',
-        )}
-      >
-        <Icon className={cn(size === 'primary' ? 'h-5 w-5' : 'h-4 w-4')} />
-      </div>
-
       <div className="min-w-0 flex-1">
         <p className="truncate text-[11px] font-medium text-slate-500">{title}</p>
         <p
           className={cn(
-            'mt-0.5 font-bold tabular-nums leading-tight tracking-tight text-slate-900',
-            size === 'primary' ? 'text-[1.35rem] sm:text-[1.5rem]' : 'text-base sm:text-lg',
+            'mt-0.5 max-w-full font-bold tabular-nums leading-snug tracking-tight text-slate-900 break-words [overflow-wrap:anywhere]',
+            size === 'primary'
+              ? 'text-base sm:text-[1.35rem] lg:text-[1.5rem]'
+              : 'text-sm sm:text-base lg:text-lg',
           )}
         >
           {formatValue(value, valueAsCount)}
@@ -119,7 +105,7 @@ export function DashboardKpiCard({
         {hasTrend ? (
           <div
             className={cn(
-              'mt-1 flex items-center gap-1 truncate text-[11px] font-semibold',
+              'mt-1 flex min-w-0 items-center gap-1 text-[11px] font-semibold',
               positive ? 'text-emerald-600' : 'text-[#E11D48]',
             )}
           >
@@ -128,7 +114,7 @@ export function DashboardKpiCard({
             ) : (
               <TrendingDown className="h-3 w-3 shrink-0" />
             )}
-            <span className="truncate">
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">
               {positive ? '+' : ''}
               {trend}%
               {trendLabel ? ` ${trendLabel}` : ''}
@@ -149,7 +135,7 @@ export function DashboardKpiCard({
     return (
       <Link
         to={to}
-        className="block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:ring-offset-2"
+        className="block h-full min-w-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48] focus-visible:ring-offset-2"
       >
         {content}
       </Link>

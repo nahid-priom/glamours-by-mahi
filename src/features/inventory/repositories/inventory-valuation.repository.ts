@@ -1,3 +1,4 @@
+import { filterAmarBranches } from '@/config/amar-branches'
 import { supabase } from '@/lib/supabase/client'
 
 type UntypedRpc = (
@@ -237,7 +238,7 @@ export async function listAccessibleBranches(): Promise<AccessibleBranch[]> {
     .order('is_central', { ascending: false })
     .order('name')
   if (error) throw error
-  return (data ?? []).map((b) => ({
+  return filterAmarBranches(data ?? []).map((b) => ({
     id: b.id,
     name: b.name,
     code: b.code,

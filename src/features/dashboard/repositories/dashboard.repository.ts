@@ -1,3 +1,4 @@
+import { filterAmarBranches } from '@/config/amar-branches'
 import { supabase } from '@/lib/supabase/client'
 import { lowStock } from '@/features/inventory/repositories/inventory.repository'
 import { getInventoryValuationSummary } from '@/features/inventory/repositories/inventory-valuation.repository'
@@ -495,7 +496,7 @@ export async function listDashboardBranches(): Promise<DashboardBranch[]> {
     .is('deleted_at', null)
     .order('name')
   if (error) throw error
-  return (data ?? []).filter((b) => !b.code.includes('WH'))
+  return filterAmarBranches((data ?? []).filter((b) => !b.code.includes('WH')))
 }
 
 export async function getDashboardOverview(params: DashboardQueryParams = {}): Promise<DashboardOverview> {

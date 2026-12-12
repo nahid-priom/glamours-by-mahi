@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router-dom'
 import { Download, Loader2, Printer } from 'lucide-react'
+import {
+  MissingAmarDataBanner,
+  hasMissingAmarData,
+} from '@/components/shared/MissingAmarDataBanner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { enterpriseReadable } from '@/components/enterprise-readable'
@@ -67,9 +71,21 @@ export function PurchaseDetailPage() {
   const payments = ((purchase.purchase_payments ?? []) as PurchasePaymentRow[]).filter(
     (payment) => !payment.deleted_at,
   )
+  const showMissingAmar =
+    hasMissingAmarData(purchase.note, supplier?.name) ||
+    (items.length === 0 && String(purchase.client_txn_key || '').startsWith('AMAR-P-'))
 
   return (
     <div className="mx-auto w-full max-w-5xl min-w-0 space-y-4">
+      {showMissingAmar ? (
+        <MissingAmarDataBanner
+          detail={
+            items.length === 0
+              ? 'Line items were not available from Amar; header amounts below are still kept.'
+              : undefined
+          }
+        />
+      ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs text-text-muted">
@@ -83,6 +99,7 @@ export function PurchaseDetailPage() {
           <div className="mt-1 flex flex-wrap gap-2">
             <Badge variant="info">{purchase.status}</Badge>
             <Badge>{purchase.payment_status}</Badge>
+            {showMissingAmar ? <Badge variant="warning">Amar incomplete</Badge> : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

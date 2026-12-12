@@ -1,0 +1,51 @@
+{
+  "organization_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+  "source_system": "amar_solution",
+  "canonical_file": "migration/amar-solution/BRANCH_MAPPING.json",
+  "mapping": {
+    "942": {
+      "source_business_id": 942,
+      "source_branch_name": "Head Office Glamorous Gallery By Mahi",
+      "target_branch_code": "HQ",
+      "target_branch_name": "Head Office / Central Warehouse",
+      "target_branch_uuid": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1",
+      "verification_evidence": "Live branches table + Amar business id export files"
+    },
+    "969": {
+      "source_business_id": 969,
+      "source_branch_name": "Branch 01 Glamorous Gallery By Mahi",
+      "target_branch_code": "BNG",
+      "target_branch_name": "Bashundhara City",
+      "target_branch_uuid": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2",
+      "verification_evidence": "Live branch sales counts match sales-969.jsonl.gz (6005)"
+    },
+    "1150": {
+      "source_business_id": 1150,
+      "source_branch_name": "Branch 02 Glamorous Gallery By Mahi",
+      "target_branch_code": "JAM",
+      "target_branch_name": "Jamuna Future Park",
+      "target_branch_uuid": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb3",
+      "verification_evidence": "Live branch sales counts match sales-1150.jsonl.gz (6387)"
+    },
+    "1530": {
+      "source_business_id": 1530,
+      "source_branch_name": "Branch 03 Glamorous Gallery By Mahi",
+      "target_branch_code": "GP",
+      "target_branch_name": "Gulshan Pink City",
+      "target_branch_uuid": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb4",
+      "verification_evidence": "Live branch sales counts match sales-1530.jsonl.gz (2113)"
+    },
+    "1893": {
+      "source_business_id": 1893,
+      "source_branch_name": "Glamorous Gallery By Mahi (Branch 04)",
+      "target_branch_code": "MTJ",
+      "target_branch_name": "Mirpur Taj Tower",
+      "target_branch_uuid": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb5",
+      "verification_evidence": "Live branch sales counts match sales-1893.jsonl.gz (903)"
+    }
+  },
+  "notes": [
+    "B01/B02/B03/B04 are historical Amar aliases only — do not create duplicate branches.",
+    "Live DB also has GGM and ZT which are not Amar source businesses."
+  ]
+}

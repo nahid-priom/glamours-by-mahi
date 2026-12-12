@@ -58,6 +58,13 @@ export function HomePage() {
     queryKey: ['storefront', 'featured'],
     queryFn: () => storefrontService.getFeatured(8),
   })
+  const { data: recent, isLoading: l4 } = useQuery({
+    queryKey: ['storefront', 'recent'],
+    queryFn: () => storefrontService.getRecentlyAdded(12),
+  })
+
+  const beautyEssentials = (featured ?? trending ?? []).slice(0, 8)
+  const fashionPicks = (newArrivals ?? []).slice(0, 8)
 
   return (
     <div className="overflow-x-hidden bg-white">
@@ -86,7 +93,6 @@ export function HomePage() {
 
       <BenefitStrip />
 
-      {/* === Continuing storefront sections === */}
       <section className="bg-[#FFF5F8] py-8 sm:py-10 lg:py-12">
         <div className="sf-container max-w-[1440px]">
           <HomeSectionHeader title="New Arrivals" to="/category/new-arrival" linkLabel="View All" />
@@ -134,9 +140,42 @@ export function HomePage() {
         </div>
       </Link>
 
+      {beautyEssentials.length > 0 ? (
+        <section className="bg-[#FFF5F8] py-8 sm:py-10 lg:py-12">
+          <div className="sf-container max-w-[1440px]">
+            <HomeSectionHeader title="Beauty Essentials" to="/shop" linkLabel="View All" />
+            <ProductGrid products={beautyEssentials} />
+          </div>
+        </section>
+      ) : null}
+
+      {fashionPicks.length > 0 ? (
+        <section className="bg-white py-8 sm:py-10 lg:py-12">
+          <div className="sf-container max-w-[1440px]">
+            <HomeSectionHeader title="Fashion Picks" to="/category/dress" linkLabel="View All" />
+            <ProductGrid products={fashionPicks} />
+          </div>
+        </section>
+      ) : null}
+
       {featured && featured.length > 0 ? <FeaturedCollection products={featured} /> : null}
 
       <ShopByStyle />
+
+      <section className="bg-[#FFF5F8] py-8 sm:py-10 lg:py-12">
+        <div className="sf-container max-w-[1440px]">
+          {l4 ? (
+            <SectionSkeleton />
+          ) : (
+            <ProductCarousel
+              products={recent ?? []}
+              title="Recently Added"
+              subtitle="Fresh from our shelves"
+            />
+          )}
+        </div>
+      </section>
+
       <InstagramGallery />
       <NewsletterSection />
     </div>

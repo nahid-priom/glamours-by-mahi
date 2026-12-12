@@ -69,7 +69,7 @@ function sortKeyToRpc(sort: SupplierSortKey): string {
 }
 
 export function SuppliersPage() {
-  const { profile } = useAuth()
+  const { profile, activeBranchId } = useAuth()
   const { toast } = useToast()
   const qc = useQueryClient()
   const location = useLocation()
@@ -77,7 +77,7 @@ export function SuppliersPage() {
   const dueOnly = searchParams.get('due') === '1'
 
   const [search, setSearch] = useState('')
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState('active')
   const [sortBy, setSortBy] = useState<SupplierSortKey>('name')
   const [viewMode, setViewMode] = useState<SupplierDirectoryViewMode>('cards')
   const [page, setPage] = useState(1)
@@ -102,13 +102,14 @@ export function SuppliersPage() {
       pageSize,
       sortBy: sortKeyToRpc(sortBy),
       sortDir: sortBy === 'name' ? ('asc' as const) : ('desc' as const),
+      branchId: activeBranchId ?? null,
     }),
-    [search, status, dueOnly, page, sortBy],
+    [search, status, dueOnly, page, sortBy, activeBranchId],
   )
 
   const { data: summary, isLoading: summaryLoading } = useQuery({
-    queryKey: queryKeys.supplierDirectorySummary({}),
-    queryFn: () => getSupplierDirectorySummary(),
+    queryKey: queryKeys.supplierDirectorySummary({ branchId: activeBranchId ?? null }),
+    queryFn: () => getSupplierDirectorySummary({ branchId: activeBranchId ?? null }),
   })
 
   const { data, isLoading, error } = useQuery({

@@ -31,8 +31,8 @@ export function usePosBarcodeLookup(branchId: string | null | undefined) {
       try {
         const variant = await findVariantByBarcodeExact(code, branchId)
         if (controller.signal.aborted) return { status: 'empty' }
-        if (!variant) return { status: 'not_found', code }
-        if (variant.availableStock <= 0) return { status: 'out_of_stock', variant }
+        // POS never surfaces out-of-stock products — treat as not sellable.
+        if (!variant || variant.availableStock <= 0) return { status: 'not_found', code }
         return { status: 'found', variant }
       } finally {
         if (inFlightRef.current === code) inFlightRef.current = null

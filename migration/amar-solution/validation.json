@@ -1,0 +1,16 @@
+{
+  "products": 4074,
+  "product_variants": 4074,
+  "customers": 38957,
+  "suppliers": 177,
+  "sales": 22907,
+  "sales_amar": 22907,
+  "sale_items": 42738,
+  "sale_returns": 7286,
+  "sale_returns_amar": 7286,
+  "purchases": 2394,
+  "purchases_amar": 2394,
+  "financial_transactions": 0,
+  "product_images": 1540,
+  "sale_return_items": 11428
+}

@@ -5,15 +5,22 @@ import { Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useAuth } from '@/features/auth/auth-session'
 import { formatBDT } from '@/lib/format'
 import { queryKeys } from '@/lib/query/keys'
 import { listSaleReturns } from '../repositories/sales.repository'
 
 export function SalesReturnsPage() {
+  const { activeBranchId } = useAuth()
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState('')
 
-  const filters = { page, pageSize: 30, status: status || undefined }
+  const filters = {
+    page,
+    pageSize: 30,
+    status: status || undefined,
+    branchId: activeBranchId ?? null,
+  }
   const { data, isLoading, error } = useQuery({
     queryKey: queryKeys.saleReturns(filters),
     queryFn: () => listSaleReturns(filters),
@@ -25,7 +32,11 @@ export function SalesReturnsPage() {
     <div className="mx-auto w-full max-w-5xl min-w-0 space-y-4">
       <div>
         <h1 className="text-xl font-bold text-[#111827]">Sales returns</h1>
-        <p className="text-sm text-[#6B7280]">Return documents from Supabase sale_returns.</p>
+        <p className="text-sm text-[#6B7280]">
+          {activeBranchId
+            ? 'Return documents for the selected branch.'
+            : 'Return documents across all branches.'}
+        </p>
       </div>
 
       <select

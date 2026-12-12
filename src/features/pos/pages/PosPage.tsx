@@ -120,6 +120,7 @@ export function PosPage() {
   const visibleVariants = useMemo(() => {
     const q = catalogSearch.trim().toLowerCase()
     return variants.filter((v) => {
+      if (v.availableStock <= 0) return false
       if (categoryFilter !== 'all' && v.categoryId !== categoryFilter) return false
       if (!q) return true
       return (

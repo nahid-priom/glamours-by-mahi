@@ -1,17 +1,24 @@
-import { useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
 import { useToast } from '@/components/ui/toast'
 import { formatBDT } from '@/lib/format'
+import { partyLedgerEntryLabel } from '@/lib/party-ledger'
+import { queryKeys } from '@/lib/query/keys'
 import { toastRpcError } from '@/lib/errors/rpc-error'
 import { formatActivityDate } from '../utils/customer-display'
 import {
+  getCustomerLedgerStatement,
+  listCustomerLedger,
+  listCustomerSales,
   updateCustomer,
   type Customer,
   type CustomerInput,
@@ -67,6 +74,46 @@ export function CustomerDetailsTab({ customer, editOpen, onEditOpenChange }: Pro
     if (editOpen) setForm(toForm(customer))
   }, [editOpen, customer])
 
+  const { data: sales = [] } = useQuery({
+    queryKey: queryKeys.customerSales(customer.id),
+    queryFn: () => listCustomerSales(customer.id, 8),
+  })
+
+  const { data: recentLedger = [] } = useQuery({
+    queryKey: queryKeys.customersLedger(customer.id),
+    queryFn: () => listCustomerLedger(customer.id, 8),
+  })
+
+  const { data: statementPreview } = useQuery({
+    queryKey: queryKeys.customerLedgerStatement({
+      customerId: customer.id,
+      page: 1,
+      pageSize: 1,
+    }),
+    queryFn: () =>
+      getCustomerLedgerStatement({ customerId: customer.id, page: 1, pageSize: 1 }),
+  })
+
+  const activityItems = useMemo(() => {
+    const items: { id: string; at: string; label: string; href?: string }[] = []
+    for (const row of recentLedger) {
+      items.push({
+        id: `ledger-${row.id}`,
+        at: row.occurred_at,
+        label: `${partyLedgerEntryLabel(row.entry_type)} · ledger`,
+      })
+    }
+    for (const s of sales) {
+      items.push({
+        id: `sale-${s.id}`,
+        at: s.completed_at ?? s.created_at,
+        label: `Sale ${s.invoice_no} · ${formatBDT(s.grand_total)}`,
+        href: `/sales/${s.id}`,
+      })
+    }
+    return items.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 12)
+  }, [recentLedger, sales])
+
   const saveMutation = useMutation({
     mutationFn: () => {
       const payload: Partial<CustomerInput> = {
@@ -98,7 +145,7 @@ export function CustomerDetailsTab({ customer, editOpen, onEditOpenChange }: Pro
   )
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-foreground">Customer profile</h2>
         <PermissionGate permission="customers.manage">
@@ -108,11 +155,11 @@ export function CustomerDetailsTab({ customer, editOpen, onEditOpenChange }: Pro
         </PermissionGate>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="space-y-3 rounded-xl border border-border bg-white p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Business information
-          </h3>
+      <section className="rounded-xl border border-border bg-white p-4">
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Business information
+        </h3>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Field label="Name" value={customer.name} />
           <Field label="Status" value={customer.status} />
           <Field label="Barcode" value={customer.barcode ?? ''} />
@@ -120,51 +167,126 @@ export function CustomerDetailsTab({ customer, editOpen, onEditOpenChange }: Pro
           <Field label="Created" value={formatActivityDate(customer.created_at)} />
           <Field label="Updated" value={formatActivityDate(customer.updated_at)} />
         </div>
+      </section>
 
-        <div className="space-y-3 rounded-xl border border-border bg-white p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Contact &amp; address
-          </h3>
+      <section className="rounded-xl border border-border bg-white p-4">
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Contact &amp; address
+        </h3>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Phone" value={customer.phone} />
           <Field label="Email" value={customer.email ?? ''} />
           <Field label="District" value={customer.district ?? ''} />
           <Field label="Address" value={customer.address ?? ''} />
         </div>
+      </section>
 
-        <div className="space-y-3 rounded-xl border border-border bg-white p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Balances
-          </h3>
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Current due</span>
-            <span className="text-sm font-semibold text-[#E11D48]">
+      <section className="rounded-xl border border-border bg-white p-4">
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Credit &amp; balances
+        </h3>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex items-center justify-between sm:block">
+            <p className="text-xs text-muted-foreground">Current due</p>
+            <p className="text-sm font-semibold text-[#E11D48]">
               {formatBDT(Number(customer.current_due))}
-            </span>
+            </p>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Advance</span>
-            <span className="text-sm font-semibold">{formatBDT(advance)}</span>
+          <div className="flex items-center justify-between sm:block">
+            <p className="text-xs text-muted-foreground">Advance</p>
+            <p className="text-sm font-semibold">{formatBDT(advance)}</p>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Total spent</span>
-            <span className="text-sm font-semibold">{formatBDT(Number(customer.total_spent))}</span>
+          <div className="flex items-center justify-between sm:block">
+            <p className="text-xs text-muted-foreground">Total spent</p>
+            <p className="text-sm font-semibold">{formatBDT(Number(customer.total_spent))}</p>
           </div>
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">Total paid</span>
-            <span className="text-sm font-semibold">{formatBDT(Number(customer.total_paid))}</span>
+          <div className="flex items-center justify-between sm:block">
+            <p className="text-xs text-muted-foreground">Total paid</p>
+            <p className="text-sm font-semibold">{formatBDT(Number(customer.total_paid))}</p>
           </div>
         </div>
+        {statementPreview ? (
+          <p className="mt-3 text-xs text-muted-foreground">
+            Ledger lifetime sales {formatBDT(statementPreview.total_sales)} · collections{' '}
+            {formatBDT(statementPreview.total_collections)}
+            {(statementPreview.total_returns ?? 0) > 0
+              ? ` · returns ${formatBDT(statementPreview.total_returns)}`
+              : ''}{' '}
+            (from statement RPC). Closing due {formatBDT(statementPreview.closing_due)}.
+          </p>
+        ) : null}
+      </section>
 
-        <div className="space-y-3 rounded-xl border border-border bg-white p-4">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Notes
-          </h3>
-          <p className="text-sm text-foreground whitespace-pre-wrap">{customer.notes || '—'}</p>
-          <Badge variant={customer.status === 'active' ? 'success' : 'default'}>
-            {customer.status}
-          </Badge>
-        </div>
-      </div>
+      <section className="rounded-xl border border-border bg-white p-4">
+        <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Notes
+        </h3>
+        <p className="text-sm text-foreground whitespace-pre-wrap">{customer.notes || '—'}</p>
+        <Badge className="mt-2" variant={customer.status === 'active' ? 'success' : 'default'}>
+          {customer.status}
+        </Badge>
+      </section>
+
+      <section className="rounded-xl border border-border bg-white p-4">
+        <h3 className="mb-3 text-sm font-semibold text-foreground">Recent orders</h3>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Invoice</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">Due</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sales.map((s) => (
+              <TableRow key={s.id}>
+                <TableCell className="whitespace-nowrap text-sm">
+                  {new Date(s.completed_at ?? s.created_at).toLocaleDateString()}
+                </TableCell>
+                <TableCell>
+                  <Link to={`/sales/${s.id}`} className="text-[#2563EB] hover:underline">
+                    {s.invoice_no}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  <Badge variant="default">{s.status}</Badge>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{formatBDT(s.grand_total)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatBDT(s.due_total)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        {sales.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">No orders recorded.</p>
+        ) : null}
+      </section>
+
+      <section className="rounded-xl border border-border bg-white p-4">
+        <h3 className="mb-1 text-sm font-semibold text-foreground">Activity</h3>
+        <p className="mb-3 text-xs text-muted-foreground">
+          Derived from recent ledger entries and sales (not a full audit log).
+        </p>
+        <ul className="space-y-2">
+          {activityItems.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+              {item.href ? (
+                <Link to={item.href} className="font-medium text-[#2563EB] hover:underline">
+                  {item.label}
+                </Link>
+              ) : (
+                <span>{item.label}</span>
+              )}
+              <span className="text-xs text-muted-foreground">{formatActivityDate(item.at)}</span>
+            </li>
+          ))}
+        </ul>
+        {activityItems.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No recent activity.</p>
+        ) : null}
+      </section>
 
       <Dialog open={editOpen} onOpenChange={onEditOpenChange}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">

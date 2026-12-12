@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
+import { filterAmarBranches } from '@/config/amar-branches'
 import { useAuth } from '@/features/auth/auth-session'
 import { listDashboardBranches } from '@/features/dashboard/repositories/dashboard.repository'
 import { queryKeys } from '@/lib/query/keys'
@@ -20,14 +21,29 @@ function invalidateBranchScopedQueries(qc: ReturnType<typeof useQueryClient>) {
   void qc.invalidateQueries({ queryKey: ['inventory'] })
   void qc.invalidateQueries({ queryKey: ['inventory-stock-breakdown'] })
   void qc.invalidateQueries({ queryKey: ['inventory-valuation-summary'] })
+  void qc.invalidateQueries({ queryKey: ['inventory-branch-summary'] })
   void qc.invalidateQueries({ queryKey: ['inventory-low-stock'] })
+  void qc.invalidateQueries({ queryKey: ['inventory-supplier-kpis'] })
+  void qc.invalidateQueries({ queryKey: ['inventory-supplier-summary'] })
   void qc.invalidateQueries({ queryKey: ['low-stock'] })
   void qc.invalidateQueries({ queryKey: ['stock-ledger'] })
   void qc.invalidateQueries({ queryKey: ['product-catalog-kpis'] })
   void qc.invalidateQueries({ queryKey: queryKeys.accounts })
   void qc.invalidateQueries({ queryKey: ['sales'] })
+  void qc.invalidateQueries({ queryKey: ['sales-kpis'] })
+  void qc.invalidateQueries({ queryKey: ['sale-returns'] })
   void qc.invalidateQueries({ queryKey: ['sales-commissions'] })
   void qc.invalidateQueries({ queryKey: ['held-sales'] })
+  void qc.invalidateQueries({ queryKey: ['purchases'] })
+  void qc.invalidateQueries({ queryKey: ['purchase-returns'] })
+  void qc.invalidateQueries({ queryKey: ['customers'] })
+  void qc.invalidateQueries({ queryKey: ['customers-admin'] })
+  void qc.invalidateQueries({ queryKey: ['customer-directory-summary'] })
+  void qc.invalidateQueries({ queryKey: ['customer-directory-cards'] })
+  void qc.invalidateQueries({ queryKey: ['suppliers'] })
+  void qc.invalidateQueries({ queryKey: ['supplier-directory-summary'] })
+  void qc.invalidateQueries({ queryKey: ['supplier-directory-cards'] })
+  void qc.invalidateQueries({ queryKey: ['dashboard'] })
   void qc.invalidateQueries({ queryKey: queryKeys.dashboardBranches })
 }
 
@@ -46,42 +62,45 @@ export function BranchSwitcher({ className, allowAll = true, size = 'sm' }: Bran
 
   // Explicit grants are the UI SSOT; settings.manage may list all org branches.
   // Empty grants for non-settings users must NOT fall back to every branch.
+  // Always restrict to AmarSolution cutover branches (never legacy GGM/ZT).
+  const amarBranches = filterAmarBranches(branches)
   const allowed = canSeeAllBranches
-    ? branches
+    ? amarBranches
     : branchIds.length
-      ? branches.filter((b) => branchIds.includes(b.id))
+      ? amarBranches.filter((b) => branchIds.includes(b.id))
       : []
 
   const grantKey = branchIds.slice().sort().join(',')
+  const allowedKey = allowed
+    .map((b) => b.id)
+    .slice()
+    .sort()
+    .join(',')
+  const allowedIds = new Set(allowed.map((b) => b.id))
 
-  // Active branch is UI context only — never keep a revoked/unauthorized selection.
+  // Active branch is UI context only — never keep a revoked/unauthorized/legacy selection.
   useEffect(() => {
     if (!activeBranchId) return
-    if (canSeeAllBranches) return
-    if (branchIds.includes(activeBranchId)) return
+    if (allowedIds.has(activeBranchId)) return
 
     const fallback =
-      (profile?.default_branch_id && branchIds.includes(profile.default_branch_id)
+      (profile?.default_branch_id && allowedIds.has(profile.default_branch_id)
         ? profile.default_branch_id
         : null) ??
-      (branchIds[0] ?? null)
+      (allowed[0]?.id ?? null)
 
     setActiveBranchId(fallback)
     invalidateBranchScopedQueries(qc)
   }, [
     activeBranchId,
-    branchIds,
-    canSeeAllBranches,
+    allowedKey,
     grantKey,
     profile?.default_branch_id,
     qc,
     setActiveBranchId,
   ])
 
-  const value =
-    activeBranchId && (canSeeAllBranches || branchIds.includes(activeBranchId))
-      ? activeBranchId
-      : ''
+  const value = activeBranchId && allowedIds.has(activeBranchId) ? activeBranchId : ''
 
   return (
     <label

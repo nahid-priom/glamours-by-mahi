@@ -126,7 +126,9 @@ export function AdminProductsPage() {
       brandId: listParams.brandId,
       branchId: activeBranchId ?? null,
       stockStatus:
-        listParams.stockStatus === 'low_stock' || listParams.stockStatus === 'out_of_stock'
+        listParams.stockStatus === 'in_stock' ||
+        listParams.stockStatus === 'low_stock' ||
+        listParams.stockStatus === 'out_of_stock'
           ? listParams.stockStatus
           : null,
       page: listParams.page ?? 1,

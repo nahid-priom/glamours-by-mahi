@@ -144,7 +144,7 @@ function ModalBody({
           ) : selectedVariant ? (
             <span className="inline-flex items-center gap-1 text-success">
               <Check className="h-3.5 w-3.5" />
-              {formatVariantLabel(selectedVariant.optionValues) || 'Ready to add'} — {stock} in stock
+              {formatVariantLabel(selectedVariant.optionValues) || 'Ready to add'} — In stock
               {alreadyInCart > 0 && mode === 'add' ? ` · ${alreadyInCart} already in cart` : ''}
             </span>
           ) : null}

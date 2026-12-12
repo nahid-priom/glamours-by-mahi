@@ -1,0 +1,10 @@
+MAHI ERP | Branch access diagnostic | 2026-12-11
+
+Read-only checks performed within the existing authorized Head Office account.
+1. Settings > Business Branches: five active locations, Head Office marked Current. No branch-switch control was displayed; only Edit and Disable for other locations (not used).
+2. Supplier Report, Branch 01: Miss & Mrs. visible as summary row, but the supplier selector returned No match for the verified phone.
+3. Supplier Due Report and Purchases Report, Branch 01, All Dates: No Data.
+4. Dashboard Select Branch set to Branch 01, then Supplier List opened: still Head Office with 151 rows.
+5. Earlier supplier-ledger selector search for the verified Branch 01 supplier returned No results found.
+
+Conclusion: 45 summary records are available, but the existing session does not expose corresponding individual ledger identities or transaction details through the tested controls. No security bypass or data changes attempted. An authorized branch-scoped session or native exports are required. Do not treat summary files as ledger documents.

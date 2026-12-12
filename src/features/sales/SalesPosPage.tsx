@@ -59,7 +59,7 @@ export function SalesPosPage() {
 
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState('')
-  const [inStockOnly, setInStockOnly] = useState(false)
+  const [inStockOnly] = useState(true)
   const [customerId, setCustomerId] = useState<string | null>(db.customers[0]?.id ?? null)
   const [branchId, setBranchId] = useState(session.branchId ?? db.branches[0]?.id ?? '')
   const [salespersonId, setSalespersonId] = useState(db.employees[0]?.id ?? '')
@@ -274,23 +274,13 @@ export function SalesPosPage() {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </select>
-        <label className="flex items-center gap-2 rounded-full border border-[#E5E7EB] px-3 py-2 text-xs font-medium">
-          <input
-            type="checkbox"
-            checked={inStockOnly}
-            onChange={(e) => setInStockOnly(e.target.checked)}
-            className="rounded"
-          />
-          In stock
-        </label>
-        {(search || categoryId || inStockOnly) && (
+        {(search || categoryId) && (
           <button
             type="button"
             className="inline-flex h-10 items-center gap-1 rounded-full border border-[#E5E7EB] px-3 text-xs font-medium"
             onClick={() => {
               setSearch('')
               setCategoryId('')
-              setInStockOnly(false)
             }}
           >
             <X className="h-3.5 w-3.5" /> Clear

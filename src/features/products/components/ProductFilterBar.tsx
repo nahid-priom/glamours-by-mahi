@@ -89,7 +89,7 @@ function AdvancedFilters({
         </SelectContent>
       </Select>
       <Select
-        value={value.sort ?? 'name_asc'}
+        value={value.sort ?? 'in_stock_first'}
         onValueChange={(v) => set({ sort: v as ProductCatalogFilters['sort'], page: 1 })}
       >
         <SelectTrigger className={cn('h-11', fieldClass)}>

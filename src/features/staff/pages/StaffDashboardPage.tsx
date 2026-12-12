@@ -1,12 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
-import {
-  Banknote,
-  ClipboardList,
-  Phone,
-  Target,
-  TrendingUp,
-  Wallet,
-} from 'lucide-react'
+import { Phone } from 'lucide-react'
 import { formatBDT } from '@/lib/format'
 import { useAuth } from '@/features/auth/auth-session'
 import { DashboardKpiCard } from '@/features/dashboard/components/DashboardKpiCard'
@@ -107,11 +100,10 @@ export function StaffDashboardPage() {
 
       {data ? (
         <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 [&>*]:min-w-0">
             <DashboardKpiCard
               title="আজকের Sale"
               value={Number(data.kpis.today_sales)}
-              icon={Banknote}
               tone="rose"
               trend={pctChange(Number(data.kpis.today_sales), Number(data.kpis.yesterday_sales))}
               trendLabel="গতকালের তুলনায়"
@@ -120,7 +112,6 @@ export function StaffDashboardPage() {
             <DashboardKpiCard
               title="আজকের Order"
               value={Number(data.kpis.today_orders)}
-              icon={ClipboardList}
               tone="blue"
               trend={0}
               trendLabel={`${data.kpis.today_orders} orders`}
@@ -129,7 +120,6 @@ export function StaffDashboardPage() {
             <DashboardKpiCard
               title="Commission today"
               value={Number(data.kpis.commission_today)}
-              icon={Wallet}
               tone="green"
               trend={0}
               trendLabel="accrued today"
@@ -138,7 +128,6 @@ export function StaffDashboardPage() {
             <DashboardKpiCard
               title="Target"
               value={data.target ? Number(data.target.achieved_sales) : 0}
-              icon={Target}
               tone="amber"
               trend={data.target ? Number(data.target.pct) : 0}
               trendLabel={data.target ? `${data.target.pct}% complete` : 'Not set'}
@@ -147,7 +136,6 @@ export function StaffDashboardPage() {
             <DashboardKpiCard
               title="Follow-up"
               value={Number(data.kpis.follow_ups_due)}
-              icon={Phone}
               tone="slate"
               trend={0}
               trendLabel={
@@ -160,7 +148,6 @@ export function StaffDashboardPage() {
             <DashboardKpiCard
               title="Pending Order"
               value={Number(data.kpis.pending_orders)}
-              icon={TrendingUp}
               tone="slate"
               trend={0}
               trendLabel="action needed"

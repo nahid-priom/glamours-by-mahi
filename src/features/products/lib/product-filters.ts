@@ -11,6 +11,7 @@ export type ProductStockChip =
   | 'all'
   | 'drafts'
   | 'pending'
+  | 'in_stock'
   | 'low_stock'
   | 'out_of_stock'
   | 'expiring_soon'
@@ -19,6 +20,7 @@ export type ProductStockChip =
 export type ProductCatalogSort =
   | 'recently_added'
   | 'name_asc'
+  | 'in_stock_first'
   | 'stock_desc'
   | 'stock_asc'
   | 'value_desc'
@@ -38,6 +40,7 @@ export type ProductCatalogFilters = {
 export const SORT_OPTIONS: Array<{ value: ProductCatalogSort; label: string }> = [
   { value: 'recently_added', label: 'Recently added' },
   { value: 'name_asc', label: 'Name A–Z' },
+  { value: 'in_stock_first', label: 'In stock first' },
   { value: 'stock_desc', label: 'Highest stock' },
   { value: 'stock_asc', label: 'Lowest stock' },
   { value: 'value_desc', label: 'Highest value' },
@@ -48,6 +51,7 @@ export const STOCK_CHIP_OPTIONS: Array<{ value: ProductStockChip; label: string 
   { value: 'all', label: 'All' },
   { value: 'drafts', label: 'Drafts' },
   { value: 'pending', label: 'Pending' },
+  { value: 'in_stock', label: 'In Stock' },
   { value: 'low_stock', label: 'Low Stock' },
   { value: 'out_of_stock', label: 'Out of Stock' },
   { value: 'expiring_soon', label: 'Expiring Soon' },
@@ -72,7 +76,7 @@ export function filtersToSearchParams(filters: ProductCatalogFilters): URLSearch
   if (filters.brand) params.set('brand', filters.brand)
   if (filters.status && filters.status !== 'all') params.set('status', filters.status)
   if (filters.stock && filters.stock !== 'all') params.set('stock', filters.stock)
-  if (filters.sort && filters.sort !== 'name_asc') params.set('sort', filters.sort)
+  if (filters.sort && filters.sort !== 'in_stock_first') params.set('sort', filters.sort)
   if (filters.page && filters.page > 1) params.set('page', String(filters.page))
   return params
 }
@@ -93,7 +97,7 @@ export function searchParamsToFilters(params: URLSearchParams): ProductCatalogFi
     brand: params.get('brand'),
     status,
     stock: stock && stock !== 'all' ? stock : 'all',
-    sort: validSort ? sortParam! : 'name_asc',
+    sort: validSort ? sortParam! : 'in_stock_first',
     page: Math.max(1, Number(params.get('page') ?? 1) || 1),
   }
 }
@@ -119,7 +123,7 @@ export function catalogFiltersToListParams(filters: ProductCatalogFilters) {
     brandId: filters.brand,
     status,
     stockStatus,
-    sort: filters.sort ?? 'name_asc',
+    sort: filters.sort ?? 'in_stock_first',
     page: filters.page ?? 1,
   }
 }
@@ -131,7 +135,7 @@ export function clearProductCatalogFilters(): ProductCatalogFilters {
     brand: null,
     status: 'all',
     stock: 'all',
-    sort: 'name_asc',
+    sort: 'in_stock_first',
     page: 1,
   }
 }

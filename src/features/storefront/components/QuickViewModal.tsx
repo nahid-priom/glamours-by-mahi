@@ -73,7 +73,7 @@ function QuickViewBody({
           {hasAttributes && !resolved
             ? 'Please select the available options.'
             : stock > 0
-              ? `${stock} in stock`
+              ? 'In stock'
               : 'Out of stock'}
         </p>
 

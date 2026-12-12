@@ -102,4 +102,18 @@ describe('product-list-model', () => {
     expect(items[0]?.id).toBe('high')
     expect(items[1]?.id).toBe('low')
   })
+
+  it('sorts in-stock products before out-of-stock', () => {
+    const { items } = buildProductInventoryViewModels(
+      [
+        makeProduct({ id: 'oos', name: 'A Out', totalStock: 0 }),
+        makeProduct({ id: 'in', name: 'Z In', totalStock: 12 }),
+        makeProduct({ id: 'also-oos', name: 'B Out', totalStock: 0 }),
+      ],
+      new Map(),
+      'in_stock_first',
+    )
+
+    expect(items.map((i) => i.id)).toEqual(['in', 'oos', 'also-oos'])
+  })
 })
