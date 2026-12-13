@@ -1,5 +1,6 @@
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ShowHideButton } from './ShowHideButton'
 import type { HomepageSettingsInput } from '../types/homepage.types'
 
 function toDatetimeLocalValue(iso: string | null): string {
@@ -39,15 +40,17 @@ export function FlashSaleFields({
         </p>
       </div>
 
-      <label className="flex items-center gap-2 text-sm font-medium text-[var(--sf-ink)]">
-        <input
-          type="checkbox"
-          checked={form.flashEnabled}
-          onChange={(e) => setForm({ ...form, flashEnabled: e.target.checked })}
-          className="h-4 w-4 rounded border-[var(--sf-border)]"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium text-[var(--sf-ink)]">
+          Flash Sale (hero-এর নিচে দেখাবে)
+        </p>
+        <ShowHideButton
+          showing={form.flashEnabled}
+          onToggle={() => setForm({ ...form, flashEnabled: !form.flashEnabled })}
+          showLabel="Show on site"
+          hideLabel="Hide on site"
         />
-        Flash Sale চালু করুন (hero-এর নিচে দেখাবে)
-      </label>
+      </div>
 
       <div
         className={`rounded-xl border px-3 py-2 text-xs font-medium ${

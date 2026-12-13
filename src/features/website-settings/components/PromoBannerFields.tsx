@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { homepageService } from '../services/homepage.service'
+import { ShowHideButton } from './ShowHideButton'
 import {
   MAX_PROMO_BANNERS,
   createEmptyPromoBanner,
@@ -216,15 +217,17 @@ export function PromoBannerFields({
 
   return (
     <div className="space-y-5">
-      <label className="flex items-center gap-2 text-sm text-[var(--sf-ink)]">
-        <input
-          type="checkbox"
-          checked={form.promoBannerEnabled}
-          onChange={(e) => setForm({ ...form, promoBannerEnabled: e.target.checked })}
-          className="h-4 w-4 rounded border-[var(--sf-border)]"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-[var(--sf-ink)]">Promo banner on homepage</p>
+        <ShowHideButton
+          showing={form.promoBannerEnabled}
+          onToggle={() =>
+            setForm({ ...form, promoBannerEnabled: !form.promoBannerEnabled })
+          }
+          showLabel="Show on site"
+          hideLabel="Hide on site"
         />
-        Show promo banner on homepage
-      </label>
+      </div>
 
       <p className="text-sm text-[var(--sf-muted)]">
         সর্বোচ্চ {MAX_PROMO_BANNERS}টা ব্যানার অ্যাড করতে পারবেন। একের বেশি হলে homepage-এ

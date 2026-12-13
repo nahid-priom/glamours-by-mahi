@@ -12,6 +12,10 @@ import type {
   PublicFooterSettings,
 } from '../types/footer.types'
 
+// Table not yet in generated Database types
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const db = supabase as any
+
 type RawRow = {
   id: string
   organization_id: string
@@ -113,7 +117,7 @@ async function requireOrgId(): Promise<string> {
 
 export async function getFooterSettings(): Promise<FooterSettings> {
   const orgId = await requireOrgId()
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('website_footer_settings')
     .select('*')
     .eq('organization_id', orgId)
@@ -148,7 +152,7 @@ export async function saveFooterSettings(input: FooterSettingsInput): Promise<Fo
     created_by: userId,
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await db
     .from('website_footer_settings')
     .upsert(payload, { onConflict: 'organization_id' })
     .select('*')
@@ -161,7 +165,7 @@ export async function saveFooterSettings(input: FooterSettingsInput): Promise<Fo
 export async function fetchPublicFooterSettings(): Promise<PublicFooterSettings> {
   try {
     const orgId = await resolveStorefrontOrgId()
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from('website_footer_settings')
       .select('about_text, address, phone, email, columns')
       .eq('organization_id', orgId)

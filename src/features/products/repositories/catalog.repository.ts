@@ -667,7 +667,7 @@ export async function listProductsByIds(ids: string[]): Promise<ProductListItem[
 
   if (error) throw error
 
-  const items = await Promise.all(
+  const items: ProductListItem[] = await Promise.all(
     ((data ?? []) as unknown as ProductListItem[]).map(async (p) => {
       const images = (p.product_images ?? []).filter((i) => !i.deleted_at)
       const cover = images.find((i) => i.is_cover) ?? images[0]

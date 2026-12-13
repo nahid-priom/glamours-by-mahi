@@ -55,13 +55,16 @@ export function Footer() {
               {col.links.map((link) => (
                 <li key={link.id}>
                   {isExternalHref(link.href) ? (
-                    <a href={link.href} className="transition hover:text-[var(--sf-primary)]">
+                    <a
+                      href={link.href}
+                      className="transition-colors hover:text-[var(--sf-cta)]"
+                    >
                       {link.label}
                     </a>
                   ) : (
                     <Link
                       to={link.href}
-                      className="transition hover:text-[var(--sf-primary)]"
+                      className="transition-colors hover:text-[var(--sf-cta)]"
                     >
                       {link.label}
                     </Link>

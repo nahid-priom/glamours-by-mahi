@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  ChevronDown,
   Plus,
   Trash2,
 } from 'lucide-react'
@@ -12,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { ShowHideButton } from './ShowHideButton'
 import {
   listProducts,
   listProductsByIds,
@@ -144,14 +144,7 @@ export function CustomSectionsFields({
               key={section.id}
               className="overflow-hidden rounded-2xl border border-[var(--sf-border)] bg-white"
             >
-              <button
-                type="button"
-                className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-[var(--sf-primary-soft)]/25"
-                onClick={() => {
-                  setOpenId(open ? null : section.id)
-                  setSearch('')
-                }}
-              >
+              <div className="flex w-full items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-[var(--sf-ink)]">
                     {section.title || `Custom section ${index + 1}`}
@@ -164,67 +157,48 @@ export function CustomSectionsFields({
                         : 'Category select করুন'}
                   </p>
                 </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    className="rounded-lg border border-[var(--sf-border)] p-1.5 disabled:opacity-40"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      moveSection(index, -1)
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        moveSection(index, -1)
-                      }
-                    }}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="rounded-lg border border-[var(--sf-border)] p-1.5"
+                    onClick={() => moveSection(index, -1)}
                     aria-label="Move up"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
-                  </span>
-                  <span
-                    role="button"
-                    tabIndex={0}
+                  </button>
+                  <button
+                    type="button"
                     className="rounded-lg border border-[var(--sf-border)] p-1.5"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      moveSection(index, 1)
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        moveSection(index, 1)
-                      }
-                    }}
+                    onClick={() => moveSection(index, 1)}
                     aria-label="Move down"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
-                  </span>
-                  <ChevronDown
-                    className={cn(
-                      'h-4 w-4 text-[var(--sf-muted)] transition',
-                      open && 'rotate-180',
-                    )}
+                  </button>
+                  <ShowHideButton
+                    showing={open}
+                    onToggle={() => {
+                      setOpenId(open ? null : section.id)
+                      setSearch('')
+                    }}
+                    showLabel="Open"
+                    hideLabel="Close"
+                    size="sm"
+                    withIcon={false}
                   />
                 </div>
-              </button>
+              </div>
 
               {open ? (
                 <div className="space-y-4 border-t border-[var(--sf-border)] px-4 py-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <label className="flex items-center gap-2 text-sm font-medium text-[var(--sf-ink)]">
-                      <input
-                        type="checkbox"
-                        checked={section.enabled}
-                        onChange={(e) =>
-                          updateSection(section.id, { enabled: e.target.checked })
-                        }
-                      />
-                      Show on homepage
-                    </label>
+                    <ShowHideButton
+                      showing={section.enabled}
+                      onToggle={() =>
+                        updateSection(section.id, { enabled: !section.enabled })
+                      }
+                      showLabel="Show on site"
+                      hideLabel="Hide on site"
+                    />
                     <button
                       type="button"
                       className="inline-flex items-center gap-1 text-xs font-medium text-red-600 hover:underline"

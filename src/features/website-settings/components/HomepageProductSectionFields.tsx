@@ -6,6 +6,7 @@ import {
   ProductRowBadgeToggles,
   SectionBadgeLibrary,
 } from './SectionProductBadges'
+import { ShowHideButton } from './ShowHideButton'
 import type { HomepageSettingsInput } from '../types/homepage.types'
 
 type ProductRow = {
@@ -142,14 +143,12 @@ export function HomepageProductSectionFields({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-[var(--sf-muted)]">{hint}</p>
-        <label className="flex items-center gap-2 text-sm font-medium text-[var(--sf-ink)]">
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => onEnabledChange(e.target.checked)}
-          />
-          Show on homepage
-        </label>
+        <ShowHideButton
+          showing={enabled}
+          onToggle={() => onEnabledChange(!enabled)}
+          showLabel="Show on site"
+          hideLabel="Hide on site"
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
