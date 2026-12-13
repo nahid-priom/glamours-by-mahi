@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Check, ChevronDown, Loader2, Save } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, Loader2, Save } from 'lucide-react'
+import { ShowHideButton } from '../components/ShowHideButton'
 import {
   listCategories,
   listNewestProductIds,
@@ -46,12 +47,7 @@ function HomepageSectionAccordion({
 }) {
   return (
     <section className="overflow-hidden rounded-2xl border border-[var(--sf-border)] bg-white">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-[var(--sf-primary-soft)]/30 sm:px-6"
-      >
+      <div className="flex w-full items-center gap-3 px-5 py-4 sm:px-6">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-wide text-[var(--sf-muted)]">
             {sectionLabel}
@@ -61,14 +57,15 @@ function HomepageSectionAccordion({
             <p className="mt-0.5 truncate text-sm text-[var(--sf-muted)]">{summary}</p>
           ) : null}
         </div>
-        <ChevronDown
-          className={cn(
-            'h-5 w-5 shrink-0 text-[var(--sf-muted)] transition-transform duration-200',
-            open && 'rotate-180',
-          )}
-          aria-hidden
+        <ShowHideButton
+          showing={open}
+          onToggle={onToggle}
+          showLabel="Open"
+          hideLabel="Close"
+          size="sm"
+          withIcon={false}
         />
-      </button>
+      </div>
       {open ? (
         <div className="space-y-5 border-t border-[var(--sf-border)] px-5 py-5 sm:px-6 sm:py-6">
           {children}
@@ -514,16 +511,14 @@ export function HomepageSectionsPage() {
               <p className="text-sm text-[var(--sf-muted)]">
                 Circular category row under the hero.
               </p>
-              <label className="flex items-center gap-2 text-sm font-medium text-[var(--sf-ink)]">
-                <input
-                  type="checkbox"
-                  checked={form.categoriesEnabled}
-                  onChange={(e) =>
-                    setForm({ ...form, categoriesEnabled: e.target.checked })
-                  }
-                />
-                Show on homepage
-              </label>
+              <ShowHideButton
+                showing={form.categoriesEnabled}
+                onToggle={() =>
+                  setForm({ ...form, categoriesEnabled: !form.categoriesEnabled })
+                }
+                showLabel="Show on site"
+                hideLabel="Hide on site"
+              />
             </div>
 
             <div className="max-w-md">
