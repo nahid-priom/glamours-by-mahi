@@ -61,12 +61,22 @@ function QuickViewBody({
   }
 
   return (
-    <div className="grid sm:grid-cols-2">
-      <div className="aspect-square sm:aspect-auto">
-        <ProductImage product={p} alt={p.alt} aspectRatio="square" className="h-full min-h-[280px]" loading="eager" />
+    <div className="grid grid-cols-1 sm:grid-cols-2">
+      <div className="relative min-h-[240px] min-w-0 overflow-hidden bg-[#F3F0EB] sm:min-h-[360px]">
+        <ProductImage
+          product={p}
+          alt={p.alt}
+          aspectRatio="auto"
+          className="absolute inset-0 h-full w-full"
+          objectFit="cover"
+          loading="eager"
+          sizes="(min-width: 640px) 384px, 100vw"
+        />
       </div>
-      <div className="p-6 sm:p-8">
-        <p className="text-[11px] uppercase tracking-widest text-[#6B7280]">{p.category.replace('-', ' ')}</p>
+      <div className="relative z-[1] min-w-0 bg-white p-6 sm:p-8">
+        <p className="text-[11px] uppercase tracking-widest text-[#6B7280]">
+          {p.category.replace('-', ' ')}
+        </p>
         <h2 className="mt-2 font-serif text-2xl text-[#22171C]">{p.name}</h2>
         <p className="mt-3 text-xl font-semibold">{formatBDT(price)}</p>
         <p className={`mt-2 text-xs font-medium ${stock > 0 ? 'text-success' : 'text-danger'}`}>
@@ -135,13 +145,28 @@ export function QuickViewModal() {
   if (!quickViewProduct) return null
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-6">
-      <button type="button" className="absolute inset-0 bg-black/45 backdrop-blur-sm" onClick={closeQuickView} aria-label="Close" />
-      <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
-        <button type="button" onClick={closeQuickView} className="absolute right-4 top-4 z-10 rounded-full bg-white p-2 shadow-md">
+    <div className="fixed inset-0 z-[70] flex items-end justify-center px-3 pb-3 pt-10 sm:items-center sm:p-6">
+      <button
+        type="button"
+        className="absolute inset-0 bg-black/45 backdrop-blur-sm"
+        onClick={closeQuickView}
+        aria-label="Close"
+      />
+      <div className="relative z-[1] max-h-[min(90vh,calc(100dvh-2.5rem))] w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <button
+          type="button"
+          onClick={closeQuickView}
+          className="absolute right-3 top-3 z-20 rounded-full bg-white/95 p-2 shadow-md sm:right-4 sm:top-4"
+        >
           <X className="h-5 w-5" />
         </button>
-        <QuickViewBody key={quickViewProduct.id} product={quickViewProduct} onClose={closeQuickView} />
+        <div className="max-h-[min(90vh,calc(100dvh-2.5rem))] overflow-y-auto">
+          <QuickViewBody
+            key={quickViewProduct.id}
+            product={quickViewProduct}
+            onClose={closeQuickView}
+          />
+        </div>
       </div>
     </div>
   )
