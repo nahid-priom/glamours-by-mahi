@@ -110,7 +110,7 @@ export const ProductCard = memo(function ProductCard({
         className,
       )}
     >
-      <div className="relative aspect-square shrink-0 overflow-hidden bg-[var(--sf-primary-soft)]">
+      <div className="relative aspect-[4/5] shrink-0 overflow-hidden bg-[var(--sf-primary-soft)]">
         <button
           type="button"
           className="block h-full w-full text-left"
@@ -238,7 +238,7 @@ export const ProductCard = memo(function ProductCard({
                 ? 'Adding…'
                 : needsOptions
                   ? 'Select Options'
-                  : 'Add to Cart'}
+                  : 'Add to Bag'}
         </button>
       </div>
     </article>

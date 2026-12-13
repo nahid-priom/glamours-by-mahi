@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/toast'
 import { MissingBranchAccountsNotice } from '@/components/payments/ResolvedPaymentAccountField'
 import { useAuth } from '@/features/auth/auth-session'
 import { formatBDT } from '@/lib/format'
+import { useDebouncedValue } from '@/lib/hooks/use-debounced-value'
 import { invalidateSaleCompletionCaches } from '@/lib/mutations/party-finance-cache'
 import { queryKeys } from '@/lib/query/keys'
 import { cn } from '@/lib/utils'
@@ -33,6 +34,7 @@ import { PosProductPreviewDialog } from '../components/PosProductPreviewDialog'
 import { usePosBarcodeLookup } from '../hooks/use-pos-barcode-lookup'
 import {
   usePosCatalogue,
+  usePosCategories,
   usePosFinancialAccounts,
 } from '../hooks/use-pos-catalogue'
 import {
@@ -80,6 +82,7 @@ export function PosPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const resumeId = searchParams.get('resume')
 
+  // POS requires an explicit branch — never org-wide "All Branches" and never a silent default.
   const branchId = activeBranchId
   const canDiscount = can('pos.discount')
   const canReadCustomers = can('customers.read')
@@ -96,9 +99,12 @@ export function PosPage() {
   const [productPreview, setProductPreview] = useState<PosVariant | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
   const [catalogSearch, setCatalogSearch] = useState('')
+  const debouncedCatalogSearch = useDebouncedValue(catalogSearch, 300)
   const previewTriggerRef = useRef<HTMLElement | null>(null)
 
-  const catalogue = usePosCatalogue(branchId)
+  const categoryIdParam = categoryFilter === 'all' ? null : categoryFilter
+  const catalogue = usePosCatalogue(branchId, debouncedCatalogSearch, categoryIdParam)
+  const categoriesQuery = usePosCategories(Boolean(branchId))
   const { lookup, loading: scanLoading } = usePosBarcodeLookup(branchId)
   const accountsQuery = usePosFinancialAccounts(branchId)
 
@@ -108,6 +114,9 @@ export function PosPage() {
   )
 
   const categories = useMemo(() => {
+    const fromRpc = categoriesQuery.data ?? []
+    if (fromRpc.length > 0) return [...fromRpc].sort((a, b) => a.name.localeCompare(b.name))
+    // Fallback: categories seen on loaded pages
     const map = new Map<string, string>()
     for (const v of variants) {
       if (v.categoryId && v.categoryName) map.set(v.categoryId, v.categoryName)
@@ -115,22 +124,13 @@ export function PosPage() {
     return Array.from(map.entries())
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name))
-  }, [variants])
+  }, [categoriesQuery.data, variants])
 
-  const visibleVariants = useMemo(() => {
-    const q = catalogSearch.trim().toLowerCase()
-    return variants.filter((v) => {
-      if (v.availableStock <= 0) return false
-      if (categoryFilter !== 'all' && v.categoryId !== categoryFilter) return false
-      if (!q) return true
-      return (
-        v.productName.toLowerCase().includes(q) ||
-        v.sku.toLowerCase().includes(q) ||
-        (v.barcode ?? '').toLowerCase().includes(q) ||
-        v.variantLabel.toLowerCase().includes(q)
-      )
-    })
-  }, [variants, categoryFilter, catalogSearch])
+  // RPC already filters saleable available > 0; keep a defensive client guard only.
+  const visibleVariants = useMemo(
+    () => variants.filter((v) => v.availableStock > 0),
+    [variants],
+  )
 
   const posAccounts = useMemo((): FinancialAccountRow[] => {
     return (accountsQuery.data ?? []).map((a) => ({
@@ -640,8 +640,9 @@ export function PosPage() {
 
   if (!branchId) {
     return (
-      <div className="flex h-full items-center justify-center p-8 text-sm text-text-muted">
-        Select an active branch to use POS.
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-sm text-text-muted">
+        <p className="font-medium text-foreground">Select a branch to use POS</p>
+        <p>All Branches is for reporting only. Choose HQ, BNG, JAM, GP, or MTJ in the header.</p>
       </div>
     )
   }
@@ -725,11 +726,31 @@ export function PosPage() {
                 ))}
           </div>
 
-          {!catalogue.isLoading && variants.length === 0 ? (
-            <p className="py-12 text-center text-sm text-text-muted">No products in catalogue</p>
+          {catalogue.isError ? (
+            <div className="space-y-3 py-12 text-center text-sm">
+              <p className="font-medium text-[#E11D48]">Could not load catalogue</p>
+              <p className="text-text-muted">
+                {(catalogue.error as Error)?.message || 'Network or permission error'}
+              </p>
+              <Button type="button" variant="outline" onClick={() => void catalogue.refetch()}>
+                Retry
+              </Button>
+            </div>
           ) : null}
-          {!catalogue.isLoading && variants.length > 0 && visibleVariants.length === 0 ? (
-            <p className="py-12 text-center text-sm text-text-muted">No products match this filter</p>
+
+          {!catalogue.isLoading && !catalogue.isError && variants.length === 0 ? (
+            <div className="space-y-1 py-12 text-center text-sm text-text-muted">
+              <p className="font-medium text-foreground">
+                {debouncedCatalogSearch || categoryIdParam
+                  ? 'No matching products'
+                  : 'No available stock for this branch'}
+              </p>
+              <p>
+                {debouncedCatalogSearch || categoryIdParam
+                  ? 'Try clearing search or category filters.'
+                  : 'Saleable locations have no positive available quantity for this branch.'}
+              </p>
+            </div>
           ) : null}
 
           {catalogue.hasNextPage ? (

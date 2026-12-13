@@ -134,7 +134,8 @@ export function InventoryReportPage() {
   const canSeeCost = can(['inventory.valuation', 'products.manage_prices', 'accounts.read'])
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [branchId, setBranchId] = useState<string | null>(activeBranchId)
+  // Header BranchSwitcher is SSOT — no local UUID field.
+  const branchId = activeBranchId
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['reports', 'inventory', branchId, search, page],
@@ -194,15 +195,9 @@ export function InventoryReportPage() {
           placeholder="Search SKU or product…"
           className="max-w-xs"
         />
-        <Input
-          value={branchId ?? ''}
-          onChange={(e) => {
-            setBranchId(e.target.value || null)
-            setPage(1)
-          }}
-          placeholder="Branch ID (optional)"
-          className="max-w-[14rem]"
-        />
+        <p className="flex items-center text-xs text-muted-foreground">
+          Branch: {branchId ? 'header selection' : 'All Branches'}
+        </p>
       </div>
       <ReportKPIGrid
         loading={isLoading}
@@ -316,7 +311,7 @@ export function CustomerDueReportPage() {
           ['Name', 'Phone', 'Due', 'Spent', 'Paid'],
           data.map((r) => [
             r.name,
-            r.phone,
+            r.phone ?? '',
             Number(r.current_due),
             Number(r.total_spent),
             Number(r.total_paid),

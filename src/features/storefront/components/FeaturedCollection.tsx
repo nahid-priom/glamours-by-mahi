@@ -1,15 +1,18 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
-import { CATEGORY_IMAGE_POOLS } from '@/lib/product-images'
+import { PRODUCT_PLACEHOLDER } from '@/lib/images/image-utils'
 import type { StorefrontProduct } from '../storefront.types'
 import { ProductCard } from './ProductCard'
 import { LazyImage } from './LazyImage'
+import { getDisplayImage } from '../utils/product-display'
 
 interface FeaturedCollectionProps {
   products: StorefrontProduct[]
 }
 
 export function FeaturedCollection({ products }: FeaturedCollectionProps) {
+  const bannerSrc = products[0] ? getDisplayImage(products[0]) : PRODUCT_PLACEHOLDER
+
   return (
     <section className="px-4 py-4 sm:px-6 lg:py-16">
       <div className="mx-auto grid max-w-[1400px] gap-8 lg:grid-cols-2 lg:gap-10">
@@ -18,8 +21,8 @@ export function FeaturedCollection({ products }: FeaturedCollectionProps) {
           className="group relative min-h-[400px] overflow-hidden rounded-2xl lg:min-h-[560px]"
         >
           <LazyImage
-            src={CATEGORY_IMAGE_POOLS.dress[3]}
-            alt="Featured collection banner"
+            src={bannerSrc}
+            alt={products[0]?.name ?? 'Featured collection banner'}
             aspectRatio="portrait"
             className="h-full min-h-[400px] transition duration-700 group-hover:scale-105 lg:min-h-[560px]"
           />

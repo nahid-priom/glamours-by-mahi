@@ -1,10 +1,10 @@
 # Route coverage gap
 
-Generated: 2026-11-16T03:09:24.793Z
+Generated: 2026-12-12T21:33:44.620Z
 
-- Primary routes: **149**
-- With E2E path reference: **54**
-- Untested primary: **95**
+- Primary routes: **162**
+- With E2E path reference: **55**
+- Untested primary: **107**
 - Redirects: **30**
 
 ## Untested primary paths
@@ -16,22 +16,23 @@ Generated: 2026-11-16T03:09:24.793Z
 - `/account/profile` (src/app/routes/storefront.routes.tsx)
 - `/account/wishlist` (src/app/routes/storefront.routes.tsx)
 - `/accounts` (src/app/routes/accounts.routes.tsx)
-- `/accounts/cash-bank` (src/app/routes/accounts.routes.tsx)
 - `/accounts/chart` (src/app/routes/accounts.routes.tsx)
 - `/accounts/collections` (src/app/routes/accounts.routes.tsx)
 - `/accounts/customer-due` (src/app/routes/accounts.routes.tsx)
 - `/accounts/daily-closing` (src/app/routes/accounts.routes.tsx)
+- `/accounts/dues` (src/app/routes/accounts.routes.tsx)
 - `/accounts/expenses` (src/app/routes/accounts.routes.tsx)
 - `/accounts/income` (src/app/routes/accounts.routes.tsx)
 - `/accounts/profit-loss` (src/app/routes/accounts.routes.tsx)
 - `/accounts/settings` (src/app/routes/accounts.routes.tsx)
-- `/accounts/supplier-due` (src/app/routes/accounts.routes.tsx)
 - `/accounts/supplier-payments` (src/app/routes/accounts.routes.tsx)
 - `/accounts/transactions` (src/app/routes/accounts.routes.tsx)
 - `/administration` (src/app/routes/administration.routes.tsx)
 - `/administration/users` (src/app/routes/administration.routes.tsx)
 - `/administration/users/:id` (src/app/routes/administration.routes.tsx)
 - `/administration/users/new` (src/app/routes/administration.routes.tsx)
+- `/beauty-guides` (src/app/routes/storefront.routes.tsx)
+- `/beauty-guides/:guideId` (src/app/routes/storefront.routes.tsx)
 - `/category/:slug` (src/app/routes/storefront.routes.tsx)
 - `/couriers/parcels` (src/app/routes/courier.routes.tsx)
 - `/couriers/returns` (src/app/routes/courier.routes.tsx)
@@ -51,7 +52,6 @@ Generated: 2026-11-16T03:09:24.793Z
 - `/hr/payroll/salary-structures` (src/app/routes/hr.routes.tsx)
 - `/hr/payslips/:payrollItemId` (src/app/routes/hr.routes.tsx)
 - `/inventory/low-stock` (src/app/routes/inventory.routes.tsx)
-- `/inventory/transfers/new` (src/app/routes/inventory.routes.tsx)
 - `/moderator` (src/app/routes/moderator.routes.tsx)
 - `/moderator/orders/new` (src/app/routes/moderator.routes.tsx)
 - `/order-success/:orderId` (src/app/routes/storefront.routes.tsx)
@@ -67,27 +67,39 @@ Generated: 2026-11-16T03:09:24.793Z
 - `/product/:slug` (src/app/routes/storefront.routes.tsx)
 - `/products/:id/edit` (src/app/routes/products.routes.tsx)
 - `/products/subcategories` (src/app/routes/products.routes.tsx)
+- `/reports/accounts` (src/app/routes/reports.routes.tsx)
 - `/reports/branch` (src/app/routes/reports.routes.tsx)
+- `/reports/cash-book` (src/app/routes/reports.routes.tsx)
+- `/reports/channels` (src/app/routes/reports.routes.tsx)
+- `/reports/courier` (src/app/routes/reports.routes.tsx)
 - `/reports/courier-returns` (src/app/routes/reports.routes.tsx)
 - `/reports/customer-due` (src/app/routes/reports.routes.tsx)
+- `/reports/dues` (src/app/routes/reports.routes.tsx)
+- `/reports/hr` (src/app/routes/reports.routes.tsx)
 - `/reports/inventory` (src/app/routes/reports.routes.tsx)
+- `/reports/inventory-valuation` (src/app/routes/reports.routes.tsx)
 - `/reports/product-performance` (src/app/routes/reports.routes.tsx)
 - `/reports/products` (src/app/routes/reports.routes.tsx)
 - `/reports/profit` (src/app/routes/reports.routes.tsx)
 - `/reports/purchases` (src/app/routes/reports.routes.tsx)
+- `/reports/returns` (src/app/routes/reports.routes.tsx)
 - `/reports/sales` (src/app/routes/reports.routes.tsx)
 - `/reports/salesperson` (src/app/routes/reports.routes.tsx)
 - `/reports/supplier-due` (src/app/routes/reports.routes.tsx)
 - `/reports/top-customers` (src/app/routes/reports.routes.tsx)
+- `/reports/variant-performance` (src/app/routes/reports.routes.tsx)
 - `/sales/:id/collections` (src/app/routes/sales.routes.tsx)
 - `/sales/:id/edit` (src/app/routes/sales.routes.tsx)
 - `/sales/new` (src/app/routes/sales.routes.tsx)
 - `/sales/online-orders/:id/approve` (src/app/routes/sales.routes.tsx)
 - `/settings/website/contact` (src/app/routes/settings.routes.tsx)
+- `/settings/website/footer` (src/app/routes/settings.routes.tsx)
 - `/settings/website/hero/:id` (src/app/routes/settings.routes.tsx)
 - `/settings/website/hero/:id/preview` (src/app/routes/settings.routes.tsx)
 - `/settings/website/hero/new` (src/app/routes/settings.routes.tsx)
+- `/settings/website/hero/side-banners` (src/app/routes/settings.routes.tsx)
 - `/settings/website/homepage` (src/app/routes/settings.routes.tsx)
+- `/settings/website/navbar` (src/app/routes/settings.routes.tsx)
 - `/settings/website/seo` (src/app/routes/settings.routes.tsx)
 - `/settings/website/social` (src/app/routes/settings.routes.tsx)
 - `/staff/dashboard` (src/app/routes/staff.routes.tsx)

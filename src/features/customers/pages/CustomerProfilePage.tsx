@@ -141,7 +141,9 @@ export function CustomerProfilePage() {
         aria-labelledby={`${panelBaseId}-${tab}`}
         className="min-h-[12rem]"
       >
-        {tab === 'ledger' ? <CustomerLedgerTab customerId={customer.id} /> : null}
+        {tab === 'ledger' ? (
+          <CustomerLedgerTab customerId={customer.id} currentDue={customer.current_due} />
+        ) : null}
         {tab === 'orders' ? <CustomerOrdersTab customerId={customer.id} /> : null}
         {tab === 'details' ? (
           <CustomerDetailsTab

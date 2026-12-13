@@ -1,25 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  /* Glamorous Gallery by Mahi — burgundy luxury storefront */
-  --color-primary: #4a0e1a;
+  /* GGBM ERP V3.0 — Burgundy / Light Pink design tokens */
+  --color-primary: #4b1022;
   --color-primary-hover: #701b30;
   --color-primary-dark: #2d070f;
   --color-primary-light: #ffe4ed;
   --color-primary-soft: #ffeef4;
-  --color-rose: #a6094d;
+  --color-rose: #be123c;
+  --color-accent: #be123c;
   --color-sidebar: #2d070f;
   --color-success: #15803d;
-  --color-warning: #b45309;
-  --color-danger: #dc2626;
-  --color-text-primary: #2e2328;
-  --color-text-muted: #71616a;
-  --color-border: #ffc6d8;
-  --color-background: #fffafc;
+  --color-warning: #a16207;
+  --color-danger: #be123c;
+  --color-outstanding: #be123c;
+  --color-text-primary: #30202a;
+  --color-text-muted: #735c66;
+  --color-border: #eedce2;
+  --color-background: #fff8fa;
   --color-surface: #ffffff;
-  --color-surface-soft: #ffeef4;
+  --color-surface-soft: #fff8fa;
   --color-card: #ffffff;
-  --font-sans: "Manrope", "Hind Siliguri", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "Noto Sans Bengali", "Manrope", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Playfair Display", Georgia, serif;
 }
 
@@ -34,25 +36,26 @@
 :root {
   --pwa-install-bar-height: 0px;
   --app-header-height: 4rem;
-  --sf-primary: #4a0e1a;
+  /* GGBM Luxury Commerce V4.0 — storefront tokens */
+  --sf-primary: #490e1b;
   --sf-primary-hover: #701b30;
   --sf-primary-light: #ffe4ed;
-  --sf-primary-soft: #ffeef4;
-  --sf-cta: #ff477e;
-  --sf-cta-hover: #c91d51;
-  --sf-rose: #a6094d;
-  --sf-gold: #d4af37;
+  --sf-primary-soft: #fff5f8;
+  --sf-cta: #be123c;
+  --sf-cta-hover: #9f1239;
+  --sf-rose: #be123c;
+  --sf-gold: #c9a45f;
   --sf-gold-light: #f3d77c;
   --sf-champagne: #fff6d6;
-  --sf-ink: #2e2328;
-  --sf-muted: #71616a;
-  --sf-bg: #fffafc;
+  --sf-ink: #30202a;
+  --sf-muted: #735c66;
+  --sf-bg: #fff5f8;
   --sf-surface: #ffffff;
-  --sf-border: #ffc6d8;
+  --sf-border: #eedce2;
   --sf-divider: #f3e5eb;
   --sf-container: 1440px;
-  --sf-shadow-card: 0 4px 16px rgba(74, 14, 26, 0.06);
-  --sf-shadow-hover: 0 18px 40px -18px rgba(74, 14, 26, 0.28);
+  --sf-shadow-card: 0 4px 16px rgba(73, 14, 27, 0.06);
+  --sf-shadow-hover: 0 18px 40px -18px rgba(73, 14, 27, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {

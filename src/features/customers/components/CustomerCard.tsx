@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatBDT, formatNumber } from '@/lib/format'
+import { displayPartyName } from '@/lib/party-ledger'
 import { CustomerRatingStars } from '@/features/customer-rating'
 import type { CustomerDirectoryCard } from '../repositories/customers.repository'
 import { customerInitials, formatActivityDate } from '../utils/customer-display'
@@ -20,6 +21,7 @@ function Metric({ label, value }: { label: string; value: string }) {
 }
 
 export function CustomerCard({ customer }: Props) {
+  const displayName = displayPartyName(customer.name, 'customer')
   const locationHint =
     [customer.phone, customer.district || customer.address].filter(Boolean).join(' · ') || '—'
   const due = Number(customer.current_due)
@@ -35,10 +37,10 @@ export function CustomerCard({ customer }: Props) {
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#FFF1F2] text-sm font-semibold text-[#E11D48]"
           aria-hidden
         >
-          {customerInitials(customer.name)}
+          {customerInitials(displayName)}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate font-semibold text-foreground">{customer.name}</h3>
+          <h3 className="truncate font-semibold text-foreground">{displayName}</h3>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">{locationHint}</p>
         </div>
         <Badge

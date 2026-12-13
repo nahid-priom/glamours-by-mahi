@@ -52,3 +52,6 @@ amarsolution_migration_data/
 amarsolution_migration_data.zip
 MAHI_ERP_151_LEDGERS_45_SUMMARIES_HOLD*/
 MAHI_ERP_151_LEDGERS_45_SUMMARIES_HOLD*.zip
+
+# Commerce V4 audit exports (may contain catalogue metadata)
+reports/

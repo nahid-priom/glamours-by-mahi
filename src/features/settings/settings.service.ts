@@ -162,7 +162,7 @@ async function patchOrgSettings(
 
   const { error: upErr } = await supabase
     .from('organizations')
-    .update({ settings: merged as Json })
+    .update({ settings: merged as unknown as NonNullable<Json> })
     .eq('id', organizationId)
   if (upErr) throw upErr
 

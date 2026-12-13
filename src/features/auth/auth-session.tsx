@@ -1,4 +1,5 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase/client'
 import { hasPermission, type Permission } from '@/lib/permissions'
@@ -21,7 +22,16 @@ interface AuthContextValue {
   profile: AuthProfile | null
   permissions: string[]
   branchIds: string[]
+  /**
+   * Selected branch scope for filters/reports.
+   * `null` = explicit All Branches (org-wide). Never silently coerced to default.
+   */
   activeBranchId: string | null
+  /**
+   * Branch required for posting (POS, transfers, etc.).
+   * Falls back to profile.default_branch_id when All Branches is selected.
+   */
+  operationalBranchId: string | null
   setActiveBranchId: (id: string | null) => void
   loading: boolean
   can: (permission: Permission | Permission[]) => boolean
@@ -33,6 +43,19 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 const BRANCH_KEY = 'glamourous_active_branch'
+/** Persisted when user selects All Branches so reload does not re-apply default. */
+const BRANCH_ALL_SENTINEL = '__ALL__'
+
+function readStoredBranchSelection(): string | null | undefined {
+  try {
+    const raw = localStorage.getItem(BRANCH_KEY)
+    if (raw === null) return undefined // unset → apply default on login
+    if (raw === BRANCH_ALL_SENTINEL) return null // explicit all
+    return raw
+  } catch {
+    return undefined
+  }
+}
 
 async function loadProfileBundle(userId: string) {
   const { data: profile, error } = await supabase
@@ -107,12 +130,12 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<string[]>([])
   const [branchIds, setBranchIds] = useState<string[]>([])
   const [activeBranchId, setActiveBranchIdState] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(BRANCH_KEY)
-    } catch {
-      return null
-    }
+    const stored = readStoredBranchSelection()
+    return stored === undefined ? null : stored
   })
+  const [branchSelectionReady, setBranchSelectionReady] = useState(
+    () => readStoredBranchSelection() !== undefined,
+  )
   const [loading, setLoading] = useState(true)
 
   const applyUser = useCallback(async (user: User | null) => {
@@ -126,8 +149,17 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     setProfile(bundle.profile)
     setPermissions(bundle.permissions)
     setBranchIds(bundle.branchIds)
-    if (bundle.profile?.default_branch_id && !localStorage.getItem(BRANCH_KEY)) {
+    const stored = readStoredBranchSelection()
+    if (stored === undefined && bundle.profile?.default_branch_id) {
       setActiveBranchIdState(bundle.profile.default_branch_id)
+      try {
+        localStorage.setItem(BRANCH_KEY, bundle.profile.default_branch_id)
+      } catch {
+        /* ignore */
+      }
+      setBranchSelectionReady(true)
+    } else {
+      setBranchSelectionReady(true)
     }
   }, [])
 
@@ -162,9 +194,10 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
 
   const setActiveBranchId = useCallback((id: string | null) => {
     setActiveBranchIdState(id)
+    setBranchSelectionReady(true)
     try {
       if (id) localStorage.setItem(BRANCH_KEY, id)
-      else localStorage.removeItem(BRANCH_KEY)
+      else localStorage.setItem(BRANCH_KEY, BRANCH_ALL_SENTINEL)
     } catch {
       /* ignore */
     }
@@ -197,34 +230,45 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error('Invalid username/email or password')
   }, [])
 
+  const queryClient = useQueryClient()
   const signOut = useCallback(async () => {
     await supabase.auth.signOut()
     setProfile(null)
     setPermissions([])
     setBranchIds([])
-  }, [])
+    queryClient.clear()
+  }, [queryClient])
 
   const value = useMemo<AuthContextValue>(
-    () => ({
-      session,
-      user: session?.user ?? null,
-      profile,
-      permissions,
-      branchIds,
-      activeBranchId: activeBranchId ?? profile?.default_branch_id ?? null,
-      setActiveBranchId,
-      loading,
-      can,
-      signIn,
-      signOut,
-      refreshProfile,
-    }),
+    () => {
+      // Until first hydrate, avoid flashing org-wide; prefer stored or default for ops only.
+      const selected =
+        branchSelectionReady || activeBranchId
+          ? activeBranchId
+          : (profile?.default_branch_id ?? null)
+      return {
+        session,
+        user: session?.user ?? null,
+        profile,
+        permissions,
+        branchIds,
+        activeBranchId: selected,
+        operationalBranchId: selected ?? profile?.default_branch_id ?? null,
+        setActiveBranchId,
+        loading,
+        can,
+        signIn,
+        signOut,
+        refreshProfile,
+      }
+    },
     [
       session,
       profile,
       permissions,
       branchIds,
       activeBranchId,
+      branchSelectionReady,
       setActiveBranchId,
       loading,
       can,
@@ -259,6 +303,7 @@ export function AuthTestProvider({
       permissions: [],
       branchIds: [],
       activeBranchId: null,
+      operationalBranchId: null,
       setActiveBranchId: () => undefined,
       loading: false,
       signIn: async () => undefined,

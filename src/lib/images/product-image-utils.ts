@@ -1,22 +1,19 @@
 import {
   deduplicateImageUrls,
+  isLocalDemoProductImage,
   isValidImageSource,
   normalizeImageUrl,
+  PRODUCT_PLACEHOLDER,
 } from './image-utils'
 
-/** Verified files under `public/products/`; browser URLs intentionally omit `/public`. */
-export const DEMO_PRODUCT_IMAGES = [
-  '/products/1.png',
-  '/products/2.png',
-  '/products/3.png',
-  '/products/4.png',
-  '/products/6 (1).png',
-  '/products/7.png',
-  '/products/8.png',
-  '/products/89.png',
-] as const
+/**
+ * Single brand placeholder for missing product media.
+ * Do not substitute local demo PNGs — catalog images come from DB storage only.
+ */
+export const DEFAULT_PRODUCT_IMAGE = PRODUCT_PLACEHOLDER
 
-export const DEFAULT_PRODUCT_IMAGE = DEMO_PRODUCT_IMAGES[0]
+/** @deprecated Kept for import compatibility; always the brand placeholder. */
+export const DEMO_PRODUCT_IMAGES = [PRODUCT_PLACEHOLDER] as const
 
 export interface ProductImage {
   id: string
@@ -51,7 +48,17 @@ function asUrl(value: unknown): string | null {
   return isValidImageSource(value) ? normalizeImageUrl(value) : null
 }
 
-/** Stable cross-device hash used only when a persisted image is unavailable. */
+function isPlaceholderUrl(url: string | null | undefined): boolean {
+  if (!url) return true
+  const value = url.trim()
+  return (
+    value === PRODUCT_PLACEHOLDER ||
+    value === '/images/product-fallback.svg' ||
+    isLocalDemoProductImage(value)
+  )
+}
+
+/** Stable hash retained for non-image deterministic UI needs. */
 export function stableHash(value: string): number {
   let hash = 2166136261
   for (let index = 0; index < value.length; index += 1) {
@@ -66,29 +73,21 @@ export function getStableProductImageIndex(productId: string, total: number): nu
   return stableHash(productId) % total
 }
 
-export function getStableDemoProductImage(productId?: string | null): string {
-  if (!productId) return DEFAULT_PRODUCT_IMAGE
-  return DEMO_PRODUCT_IMAGES[getStableProductImageIndex(productId, DEMO_PRODUCT_IMAGES.length)]
+/** Missing product image → brand placeholder (never random local demo assets). */
+export function getStableDemoProductImage(_productId?: string | null): string {
+  return PRODUCT_PLACEHOLDER
 }
 
 /**
- * Stable per-product picks from the demo pool used to pad thin galleries.
- * Seeded by product id (not Math.random) so the same product always shows the
- * same "additional" images across refreshes and devices.
+ * @deprecated Do not pad galleries with demo assets. Returns empty so callers
+ * only show real DB images (or a single placeholder via the cover resolver).
  */
 export function getStableAdditionalImages(
-  productId: string | null | undefined,
-  count: number,
-  exclude: string[] = [],
+  _productId: string | null | undefined,
+  _count: number,
+  _exclude: string[] = [],
 ): string[] {
-  if (count <= 0) return []
-  const pool = DEMO_PRODUCT_IMAGES.filter((url) => !exclude.includes(url))
-  if (pool.length === 0) return []
-  const start = productId ? getStableProductImageIndex(productId, pool.length) : 0
-  return Array.from(
-    { length: Math.min(count, pool.length) },
-    (_, i) => pool[(start + i) % pool.length],
-  )
+  return []
 }
 
 export function normalizeProductImages(product: ProductImageSource): ProductImage[] {
@@ -96,7 +95,7 @@ export function normalizeProductImages(product: ProductImageSource): ProductImag
   let order = 0
 
   const push = (url: string | null, isCover = false, alt?: string) => {
-    if (!url) return
+    if (!url || isPlaceholderUrl(url)) return
     images.push({
       id: `${product.id ?? 'p'}-img-${order}`,
       url,
@@ -127,7 +126,7 @@ export function normalizeProductImages(product: ProductImageSource): ProductImag
         push(asUrl(entry), false)
       } else {
         const url = asUrl(entry.url)
-        if (!url) continue
+        if (!url || isPlaceholderUrl(url)) continue
         images.push({
           id: entry.id || `${product.id ?? 'p'}-img-${order}`,
           url,
@@ -144,7 +143,8 @@ export function normalizeProductImages(product: ProductImageSource): ProductImag
     for (const g of product.gallery) push(asUrl(g), false)
   }
 
-  push(asUrl(product.hoverImage), false)
+  const hover = asUrl(product.hoverImage)
+  if (hover && !isPlaceholderUrl(hover)) push(hover, false)
 
   const uniqueUrls = deduplicateImageUrls(images.map((i) => i.url))
   const byUrl = new Map(images.map((i) => [i.url, i]))
@@ -153,21 +153,20 @@ export function normalizeProductImages(product: ProductImageSource): ProductImag
     return {
       ...existing,
       sortOrder: index,
-      isCover: index === 0 ? true : existing.isCover && index === 0,
+      isCover: index === 0,
     }
   })
 }
 
 /**
- * Strict cover image priority:
- * 1. coverImageUrl
- * 2. isCover === true
- * 3. lowest sortOrder
- * 4. first valid image
- * 5. placeholder
+ * Cover image priority:
+ * 1. authoritative cover fields
+ * 2. isCover / sortOrder from images/gallery
+ * 3. legacy image fields
+ * 4. brand placeholder
  */
 export function getProductCoverImage(product: ProductImageSource | null | undefined): string {
-  if (!product) return DEFAULT_PRODUCT_IMAGE
+  if (!product) return PRODUCT_PLACEHOLDER
 
   const direct =
     asUrl(product.primary_image_url) ??
@@ -176,14 +175,10 @@ export function getProductCoverImage(product: ProductImageSource | null | undefi
     asUrl(product.coverImageUrl) ??
     asUrl(product.coverImage) ??
     asUrl(product.cover)
-  if (direct) return direct
+  if (direct && !isPlaceholderUrl(direct)) return direct
 
   const images = normalizeProductImages(product)
-  const cover = images.find((i) => i.isCover)
-  if (cover) return cover.url
-
-  const sorted = [...images].sort((a, b) => a.sortOrder - b.sortOrder)
-  if (sorted[0]) return sorted[0].url
+  if (images[0]) return images[0].url
 
   const legacy =
     asUrl(product.image) ??
@@ -192,7 +187,8 @@ export function getProductCoverImage(product: ProductImageSource | null | undefi
     asUrl(product.thumbnailUrl) ??
     asUrl(product.hoverImage)
 
-  return legacy ?? getStableDemoProductImage(product.id ?? product.productId)
+  if (legacy && !isPlaceholderUrl(legacy)) return legacy
+  return PRODUCT_PLACEHOLDER
 }
 
 /** Authoritative shared resolver used by storefront, cart, checkout and POS. */
@@ -201,8 +197,8 @@ export function resolveProductImage(product: ProductImageSource | null | undefin
 }
 
 export function getProductGalleryImages(product: ProductImageSource | null | undefined): string[] {
-  if (!product) return [DEFAULT_PRODUCT_IMAGE]
+  if (!product) return [PRODUCT_PLACEHOLDER]
   const images = normalizeProductImages(product)
   const urls = images.map((i) => i.url)
-  return urls.length > 0 ? urls : [getStableDemoProductImage(product.id ?? product.productId)]
+  return urls.length > 0 ? urls : [PRODUCT_PLACEHOLDER]
 }

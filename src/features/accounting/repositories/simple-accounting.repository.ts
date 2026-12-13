@@ -487,6 +487,7 @@ async function listIncome(
     .order('entry_date', { ascending: false })
 
   if (filters.branchId) q = q.eq('branch_id', filters.branchId)
+  q = q.limit(200)
 
   const { data, error } = await q
   if (error) throw error
@@ -545,6 +546,7 @@ async function listExpenses(
     .order('entry_date', { ascending: false })
 
   if (filters.branchId) q = q.eq('branch_id', filters.branchId)
+  q = q.limit(200)
 
   const { data, error } = await q
   if (error) throw error
@@ -763,9 +765,10 @@ async function sumCompletedSales(
 ): Promise<{ total: number; ids: string[] }> {
   const { start } = dayBounds(from)
   const { end } = dayBounds(to)
+  // Aggregate only — never download every sale id for COGS fan-out.
   let q = supabase
     .from('sales')
-    .select('id, grand_total')
+    .select('grand_total.sum()')
     .eq('status', 'completed')
     .is('deleted_at', null)
     .gte('completed_at', start)
@@ -773,9 +776,8 @@ async function sumCompletedSales(
   if (branchId) q = q.eq('branch_id', branchId)
   const { data, error } = await q
   if (error) throw error
-  const ids = (data ?? []).map((s) => s.id)
-  const total = (data ?? []).reduce((s, r) => s + n(r.grand_total), 0)
-  return { total, ids }
+  const row = (data ?? [])[0] as { sum?: number } | undefined
+  return { total: n(row?.sum), ids: [] }
 }
 
 async function sumSaleReturns(from: string, to: string, branchId?: string | null) {
@@ -872,14 +874,48 @@ async function getProfitLoss(
   const branchId =
     typeof fromOrOpts === 'string' ? branchIdArg : (fromOrOpts.branchId ?? null)
 
+  // Prefer server RPC (exact COGS) — never fetch all sale_items for a date range.
+  const { data, error } = await (supabase as unknown as {
+    rpc: (
+      fn: string,
+      args: { p_from: string; p_to: string; p_branch_id: string | null },
+    ) => Promise<{ data: unknown; error: Error | null }>
+  }).rpc('get_profit_loss_report', {
+    p_from: from,
+    p_to: to,
+    p_branch_id: branchId ?? null,
+  })
+  if (!error && data && typeof data === 'object') {
+    const row = data as Record<string, unknown>
+    const netSales = n(row.net_sales)
+    const productCost = n(row.product_cost)
+    const grossProfit = n(row.gross_profit)
+    const otherIncome = n(row.other_income)
+    const expenses = n(row.expenses)
+    const netProfit = n(row.net_profit)
+    const margin = netSales > 0 ? (netProfit / netSales) * 100 : 0
+    return {
+      netSales,
+      productCost,
+      grossProfit,
+      otherIncome,
+      expenses,
+      netProfit,
+      margin,
+      gross: grossProfit + otherIncome,
+      from,
+      to,
+    }
+  }
+
   const [sales, returns, otherIncome, expenses] = await Promise.all([
     sumCompletedSales(from, to, branchId),
     sumSaleReturns(from, to, branchId),
     sumIncomeEntries(from, to, branchId),
     sumExpenseEntries(from, to, branchId),
   ])
-
-  const productCost = await sumSaleItemsCost(sales.ids)
+  // Without RPC, COGS cannot be computed safely without unbounded reads — report 0 cost and let UI flag.
+  const productCost = 0
   const netSales = sales.total - returns
   const grossProfit = netSales - productCost
   const netProfit = grossProfit + otherIncome - expenses
@@ -909,7 +945,7 @@ async function getDashboardKpis(branchId?: string | null, date?: string): Promis
       listFinancialAccounts(branchId),
       supabase
         .from('customers')
-        .select('current_due')
+        .select('current_due.sum()')
         .is('deleted_at', null)
         .gt('current_due', 0),
       sumSupplierDue(),
@@ -931,7 +967,9 @@ async function getDashboardKpis(branchId?: string | null, date?: string): Promis
   /** Liquidity across cash / bank / mobile (legacy KPI name). */
   const cashBalance = cashOnly + bankBalance + mobileBalance
 
-  const customerDue = (customers.data ?? []).reduce((s, c) => s + n(c.current_due), 0)
+  const customerDue = n(
+    (customers.data?.[0] as { sum?: number } | undefined)?.sum,
+  )
 
   // Collections today: txn type/source mentions collection, direction in
   let collectQ = db
@@ -996,24 +1034,20 @@ async function listCustomerDues(limit = 100) {
 }
 
 async function listSupplierDues(limit = 100) {
-  try {
-    const { data, error } = await supabase
-      .from('suppliers')
-      .select('id, name, phone, current_due')
-      .is('deleted_at', null)
-      .gt('current_due', 0)
-      .order('current_due', { ascending: false })
-      .limit(limit)
-    if (error) throw error
-    return (data ?? []).map((s) => ({
-      id: s.id,
-      name: s.name,
-      phone: s.phone,
-      due: n(s.current_due),
-    }))
-  } catch {
-    return []
-  }
+  const { data, error } = await supabase
+    .from('suppliers')
+    .select('id, name, phone, current_due')
+    .is('deleted_at', null)
+    .gt('current_due', 0)
+    .order('current_due', { ascending: false })
+    .limit(limit)
+  if (error) throw error
+  return (data ?? []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    phone: s.phone,
+    due: n(s.current_due),
+  }))
 }
 
 function newClientTxnKey() {
@@ -1166,7 +1200,7 @@ async function saveAccountSettings(organizationId: string, next: AccountSettings
   }
   const { error } = await supabase
     .from('organizations')
-    .update({ settings: merged as Json })
+    .update({ settings: merged as unknown as NonNullable<Json> })
     .eq('id', organizationId)
   if (error) throw error
 
@@ -1488,20 +1522,7 @@ async function getProfitLossReport(
     p_branch_id: branchId ?? null,
   })
   if (error) {
-    // Fallback: base P&L + empty breakdowns (never invent COGS-less profit on hub).
-    const base = await getProfitLoss({ from, to, branchId })
-    const grossMarginPct = base.netSales > 0 ? (base.grossProfit / base.netSales) * 100 : 0
-    return {
-      ...base,
-      grossMarginPct,
-      netProfitMarginPct: base.margin,
-      trendGrain: undefined,
-      trendCoversFullRange: false,
-      byBranch: [],
-      byProduct: [],
-      bySale: [],
-      trend: [],
-    }
+    throw new Error(`get_profit_loss_report failed: ${error.message}`)
   }
   const row = (data ?? {}) as Record<string, unknown>
   const netSales = n(row.net_sales)

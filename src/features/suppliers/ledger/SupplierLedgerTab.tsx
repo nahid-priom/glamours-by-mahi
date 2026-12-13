@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { enterpriseReadable } from '@/components/enterprise-readable'
 import { cn } from '@/lib/utils'
 import { downloadCsv, formatBDT } from '@/lib/format'
-import { partyLedgerEntryLabel } from '@/lib/party-ledger'
+import { partyLedgerEntryLabel, sanitizePartyLedgerNote } from '@/lib/party-ledger'
 import { queryKeys } from '@/lib/query/keys'
 import {
   SUPPLIER_PAYMENT_ENTRY_TYPES,
@@ -22,6 +22,8 @@ type DatePreset = '7d' | '30d' | 'month' | 'all' | 'custom'
 
 type Props = {
   supplierId: string
+  /** Master `suppliers.current_due` — shown alongside any period closing. */
+  currentDue?: number | null
 }
 
 function presetRange(preset: DatePreset): { from: string | null; to: string | null } {
@@ -50,8 +52,8 @@ function Kpi({ label, value, accent }: { label: string; value: string; accent?: 
 
 const paymentTypes = new Set<string>(SUPPLIER_PAYMENT_ENTRY_TYPES)
 
-export function SupplierLedgerTab({ supplierId }: Props) {
-  const [preset, setPreset] = useState<DatePreset>('30d')
+export function SupplierLedgerTab({ supplierId, currentDue }: Props) {
+  const [preset, setPreset] = useState<DatePreset>('all')
   const [customFrom, setCustomFrom] = useState('')
   const [customTo, setCustomTo] = useState('')
   const [entryFilter, setEntryFilter] = useState<'all' | 'purchases' | 'payments'>('all')
@@ -124,11 +126,12 @@ export function SupplierLedgerTab({ supplierId }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <Kpi label="Profile due" value={formatBDT(currentDue ?? 0)} accent />
         <Kpi label="Opening" value={formatBDT(statement?.opening_balance ?? 0)} />
         <Kpi label="Total purchases" value={formatBDT(statement?.total_purchases ?? 0)} />
         <Kpi label="Total payments" value={formatBDT(statement?.total_payments ?? 0)} />
-        <Kpi label="Closing due" value={formatBDT(statement?.closing_due ?? 0)} accent />
+        <Kpi label="Period closing" value={formatBDT(statement?.closing_due ?? 0)} />
       </div>
 
       <div className="flex flex-col gap-2 rounded-xl border border-border bg-white p-3 sm:flex-row sm:flex-wrap sm:items-end">
@@ -176,17 +179,32 @@ export function SupplierLedgerTab({ supplierId }: Props) {
             <option value="payments">Payments</option>
           </select>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="sm:ml-auto"
-          disabled={!statement?.lines.length}
-          onClick={exportCsv}
-        >
-          <Download className="mr-1.5 h-4 w-4" />
-          Export CSV (filtered)
-        </Button>
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!statement?.lines.length}
+            onClick={exportCsv}
+          >
+            <Download className="mr-1.5 h-4 w-4" />
+            Export CSV
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              const qs = new URLSearchParams()
+              if (range.from) qs.set('from', range.from)
+              if (range.to) qs.set('to', range.to)
+              const suffix = qs.toString() ? `?${qs}` : ''
+              window.open(`/print/parties/supplier/${supplierId}/ledger${suffix}`, '_blank', 'noopener')
+            }}
+          >
+            Download PDF
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -270,8 +288,10 @@ export function SupplierLedgerTab({ supplierId }: Props) {
                             View purchase {row.reference_id.slice(0, 8)}
                           </Link>
                         ) : null}
-                        {isPayment && row.notes ? (
-                          <p className="text-muted-foreground">Notes: {row.notes}</p>
+                        {isPayment && sanitizePartyLedgerNote(row.notes) ? (
+                          <p className="text-muted-foreground">
+                            Notes: {sanitizePartyLedgerNote(row.notes)}
+                          </p>
                         ) : null}
                       </TableCell>
                     </TableRow>

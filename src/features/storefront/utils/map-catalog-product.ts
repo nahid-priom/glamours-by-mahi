@@ -1,6 +1,6 @@
 import type { StorefrontCategorySlug } from '@/lib/constants'
 import { ECOMMERCE_STORE_ID, ECOMMERCE_STORE_NAME } from '@/lib/constants'
-import { getStableDemoProductImage } from '@/lib/images/product-image-utils'
+import { PRODUCT_PLACEHOLDER } from '@/lib/images/image-utils'
 import type { CatalogProductRow } from '../repositories/storefront-catalog.repository'
 import { resolveCatalogImageUrls } from '../repositories/storefront-catalog.repository'
 import type { StorefrontProduct } from '../storefront.types'
@@ -102,13 +102,14 @@ export async function mapCatalogToStorefront(row: CatalogProductRow): Promise<St
     if (url) imageUrlByPath.set(path, url)
   }
 
-  let imageUrls = productPaths
+  const imageUrls = productPaths
     .map((path) => imageUrlByPath.get(path))
     .filter((url): url is string => Boolean(url))
 
-  if (imageUrls.length === 0) {
-    imageUrls = [getStableDemoProductImage(row.id)]
-  }
+  // DB images only. Missing media uses the brand placeholder — never local demo PNGs.
+  const coverImage = imageUrls[0] ?? PRODUCT_PLACEHOLDER
+  const hoverImage = imageUrls[1] ?? coverImage
+  const gallery = imageUrls.length > 0 ? imageUrls : [PRODUCT_PLACEHOLDER]
 
   const variantMeta = buildVariantOptions(row, imageUrlByPath)
   const createdAt = row.created_at
@@ -129,7 +130,7 @@ export async function mapCatalogToStorefront(row: CatalogProductRow): Promise<St
     slug,
     category,
     // Keep real DB category name for cards (avoid fake “New Arrival” labels).
-    catalogCategory: row.category?.name?.trim() || category,
+    catalogCategory: row.category?.name?.trim() || '',
     // Include DB category/subcategory slugs so mega-menu links
     // (/shop?category=<slug>) match products via the tag filter.
     tags: [
@@ -144,17 +145,15 @@ export async function mapCatalogToStorefront(row: CatalogProductRow): Promise<St
       ),
     ],
     style: 'casual' as const,
-    description:
-      row.description ??
-      `${row.name} — premium quality with nationwide cash on delivery.`,
-    image: imageUrls[0] ?? '',
-    hoverImage: imageUrls[1] ?? imageUrls[0] ?? '',
-    gallery: imageUrls,
+    description: row.description?.trim() || '',
+    image: coverImage,
+    hoverImage,
+    gallery,
     alt: row.name,
     isNew: isRecent,
-    isTrending: stock > 0 && isRecent,
-    isFeatured: row.published_at != null && stock > 5,
-    isBestSeller: stock > 20,
+    isTrending: false,
+    isFeatured: row.published_at != null,
+    isBestSeller: false,
     isLimited: false,
     onSale: false,
     displayPrice: sellingPrice,

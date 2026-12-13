@@ -11,6 +11,7 @@ import {
   PrintSalePosPage,
   PrintSalesReportPage,
   PrintExchangeReceiptPage,
+  PrintPartyLedgerPage,
   PublicInvoicePage,
   withSuspense,
 } from './lazy'
@@ -46,6 +47,15 @@ export const printRoutes: RouteObject = {
         {
           element: <PermissionRoute permission={['reports.read', 'reports.print']} />,
           children: [{ path: 'reports/:reportType', element: withSuspense(PrintReportPage) }],
+        },
+        {
+          element: <PermissionRoute permission={['customers.read', 'suppliers.read']} />,
+          children: [
+            {
+              path: 'parties/:partyType/:id/ledger',
+              element: withSuspense(PrintPartyLedgerPage),
+            },
+          ],
         },
       ],
     },

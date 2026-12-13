@@ -1,6 +1,6 @@
 # Glamorous Gallery By Mahi — Complete Manual, E2E & RBAC Test Guide
 
-**Source brief:** [ROUTE_AUDIT_TEST_BRIEF.md](./ROUTE_AUDIT_TEST_BRIEF.md)
+**Source brief:** [ROUTE_AUDIT_TES_BRIEF.md](./ROUTE_AUDIT_TEST_BRIEF.md)
 
 Prepared from the user-provided “Route Audit — Complete Test-Brief”
 Version: 1.0 · Date: 16 November 2026 · Prepared for: Code Bondhu IT

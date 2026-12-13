@@ -1,27 +1,10 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'
-import { CATEGORY_IMAGE_POOLS } from '@/lib/product-images'
+import { PRODUCT_PLACEHOLDER } from '@/lib/images/image-utils'
 import { categoryShopUrl } from '../lib/category-links'
 import { fetchHomeCategoryCircles } from '../repositories/menu-categories.repository'
 import { CategoryImage } from './CategoryImage'
-
-function fallbackImageForCategory(name: string, slug: string): string {
-  const key = `${slug} ${name}`.toLowerCase()
-  if (/(dress|gown|frock)/.test(key)) return CATEGORY_IMAGE_POOLS.dress[0]
-  if (/(kurti|kurta)/.test(key)) return CATEGORY_IMAGE_POOLS.kurti[0]
-  if (/(coord|co-ord|set)/.test(key)) return CATEGORY_IMAGE_POOLS['co-ord-set'][0]
-  if (/(shoe|sneaker)/.test(key)) return CATEGORY_IMAGE_POOLS.shoes[0]
-  if (/(bag|handbag)/.test(key)) return CATEGORY_IMAGE_POOLS.bags[0]
-  if (/(watch|sunglass|jewellery|jewelry|stone|access)/.test(key)) {
-    return CATEGORY_IMAGE_POOLS.accessories[0]
-  }
-  if (/(makeup|mackeup|cosmetic|beauty|skin|lip|eye|blush|foundation)/.test(key)) {
-    return CATEGORY_IMAGE_POOLS.lifestyle[0]
-  }
-  if (/(top|tunic|shirt|t-shirt)/.test(key)) return CATEGORY_IMAGE_POOLS['tops-tunic'][0]
-  return CATEGORY_IMAGE_POOLS.lifestyle[1]
-}
 
 function formatItemCount(count: number): string {
   if (count >= 100) return `${Math.floor(count / 10) * 10}+ Items`
@@ -54,7 +37,12 @@ export function HomeCategoriesStrip() {
   if (homepage && !homepage.categoriesEnabled) return null
   if (!isLoading && categories.length === 0) return null
 
-  const title = homepage?.categoriesTitle?.trim() || 'Categories'
+  // Prefer categories that already have covers; still show others with placeholder.
+  const visibleCategories = isLoading
+    ? categories
+    : [...categories].sort((a, b) => Number(Boolean(b.imageUrl)) - Number(Boolean(a.imageUrl)))
+
+  const title = homepage?.categoriesTitle?.trim() || 'Shop by Category'
 
   return (
     <section
@@ -75,7 +63,7 @@ export function HomeCategoriesStrip() {
         <div className="-mx-1 flex snap-x snap-mandatory gap-0 overflow-x-auto px-1 pb-1 scrollbar-hide">
           {(isLoading
             ? Array.from({ length: 6 }).map((_, i) => ({ id: `sk-${i}` }))
-            : categories
+            : visibleCategories
           ).map((item, index) => {
             if (isLoading || !('name' in item)) {
               return (
@@ -92,7 +80,7 @@ export function HomeCategoriesStrip() {
 
             const cat = item as (typeof categories)[number]
             const href = categoryShopUrl(cat.slug)
-            const imageSrc = cat.imageUrl || fallbackImageForCategory(cat.name, cat.slug)
+            const imageSrc = cat.imageUrl || PRODUCT_PLACEHOLDER
 
             return (
               <Link

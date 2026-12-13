@@ -1,10 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Calendar, Loader2, Store } from 'lucide-react'
+import { Calendar, Loader2 } from 'lucide-react'
 import { AppDateField } from '@/components/date-picker'
 import { useAuth } from '@/features/auth/auth.context'
-import { queryKeys } from '@/lib/query/keys'
 import { addDaysYmd, formatDisplayYmd, startOfMonthYmd, todayYmd } from '@/lib/datetime/bd'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
@@ -13,7 +11,6 @@ import { LowStockCard } from './components/LowStockCard'
 import { QuickActions } from './components/QuickActions'
 import { RecentSalesTable } from './components/RecentSalesTable'
 import { useDashboardOverview } from './hooks/use-dashboard-overview'
-import { listDashboardBranches } from './repositories/dashboard.repository'
 
 const SalesOverviewChart = lazy(() =>
   import('./components/SalesOverviewChart').then((m) => ({ default: m.SalesOverviewChart })),
@@ -56,40 +53,48 @@ export function DashboardPage() {
   const { profile, activeBranchId, setActiveBranchId } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const branchId = searchParams.get('branch_id') ?? activeBranchId ?? ''
+  // Header BranchSwitcher is the single SSOT (auth + localStorage).
+  const branchId = activeBranchId ?? ''
   const dateFrom = searchParams.get('date_from')
   const dateTo = searchParams.get('date_to')
+  const [branchScopeReady, setBranchScopeReady] = useState(false)
+  const deepLinkHandled = useRef(false)
 
+  // One-shot deep link: /dashboard?branch_id=… seeds the header SSOT once on mount.
   useEffect(() => {
+    if (deepLinkHandled.current) return
+    deepLinkHandled.current = true
     const urlBranch = searchParams.get('branch_id')
-    if (urlBranch && urlBranch !== activeBranchId) {
+    if (urlBranch) {
       setActiveBranchId(urlBranch)
     }
-  }, [searchParams, activeBranchId, setActiveBranchId])
+    setBranchScopeReady(true)
+    // Intentionally mount-only: header remains SSOT after hydrate.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Keep shareable URL in sync with header SSOT (never let a stale URL override the header).
+  useEffect(() => {
+    if (!branchScopeReady) return
+    const urlBranch = searchParams.get('branch_id') ?? ''
+    const desired = activeBranchId ?? ''
+    if (urlBranch === desired) return
+    const params = new URLSearchParams(searchParams)
+    if (desired) params.set('branch_id', desired)
+    else params.delete('branch_id')
+    setSearchParams(params, { replace: true })
+  }, [branchScopeReady, activeBranchId, searchParams, setSearchParams])
 
   const filterSuffix = useMemo(
     () => buildFilterQuery(branchId, dateFrom, dateTo),
     [branchId, dateFrom, dateTo],
   )
 
-  const { data: branches = [] } = useQuery({
-    queryKey: queryKeys.dashboardBranches,
-    queryFn: listDashboardBranches,
-    enabled: Boolean(profile),
-  })
-
   const { data, isLoading, error, refetch } = useDashboardOverview(branchId)
   const [customPickerOpen, setCustomPickerOpen] = useState(false)
 
   const salesSpark = data?.salesOverview.map((d) => d.sales) ?? []
   const collectionSpark = data?.salesOverview.map((d) => d.collection) ?? []
-  function onBranchChange(next: string) {
-    setActiveBranchId(next || null)
-    const params = new URLSearchParams(searchParams)
-    if (next) params.set('branch_id', next)
-    else params.delete('branch_id')
-    setSearchParams(params, { replace: true })
-  }
 
   function onDateChange(key: 'date_from' | 'date_to', value: string) {
     const params = new URLSearchParams(searchParams)
@@ -122,17 +127,19 @@ export function DashboardPage() {
   }
 
   const today = todayYmd()
-  const yesterday = addDaysYmd(today, -1)
-  const last7From = addDaysYmd(today, -6)
   const thisMonthFrom = startOfMonthYmd(today)
   const lastMonthEnd = addDaysYmd(thisMonthFrom, -1)
   const lastMonthFrom = startOfMonthYmd(lastMonthEnd)
+  // Previous calendar week (Mon–Sun) in business dates.
+  const jsDay = new Date(`${today}T12:00:00+06:00`).getDay()
+  const daysSinceMonday = (jsDay + 6) % 7
+  const thisMonday = addDaysYmd(today, -daysSinceMonday)
+  const lastWeekFrom = addDaysYmd(thisMonday, -7)
+  const lastWeekTo = addDaysYmd(thisMonday, -1)
 
   const presets: Array<{ id: string; label: string; from: string; to: string }> = [
     { id: 'today', label: 'Today', from: today, to: today },
-    { id: 'yesterday', label: 'Yesterday', from: yesterday, to: yesterday },
-    { id: 'last7', label: 'Last 7 Days', from: last7From, to: today },
-    { id: 'thisMonth', label: 'This Month', from: thisMonthFrom, to: today },
+    { id: 'lastWeek', label: 'Last Week', from: lastWeekFrom, to: lastWeekTo },
     { id: 'lastMonth', label: 'Last Month', from: lastMonthFrom, to: lastMonthEnd },
   ]
 
@@ -202,16 +209,34 @@ export function DashboardPage() {
         title="Customer Due"
         value={data.kpis.customerDue}
         tone="violet"
-        trendLabel="current balance"
+        trendLabel={data.kpis.dueScope === 'branch' ? 'branch balance' : 'org balance'}
         to={`/customers?due=1${filterSuffix ? `&${filterSuffix.slice(1)}` : ''}`}
       />
       <DashboardKpiCard
         title="Supplier Due"
         value={data.kpis.supplierDue}
         tone="slate"
-        trendLabel="current balance"
+        trendLabel={data.kpis.dueScope === 'branch' ? 'branch balance' : 'org balance'}
         to={`/suppliers?due=1${filterSuffix ? `&${filterSuffix.slice(1)}` : ''}`}
       />
+      {(data.kpis.customerAdvance ?? 0) > 0 ? (
+        <DashboardKpiCard
+          title="Customer Advance"
+          value={data.kpis.customerAdvance ?? 0}
+          tone="green"
+          trendLabel="credit balance"
+          to={`/customers${filterSuffix}`}
+        />
+      ) : null}
+      {(data.kpis.supplierAdvance ?? 0) > 0 ? (
+        <DashboardKpiCard
+          title="Supplier Advance"
+          value={data.kpis.supplierAdvance ?? 0}
+          tone="green"
+          trendLabel="debit balance"
+          to={`/suppliers${filterSuffix}`}
+        />
+      ) : null}
       <DashboardKpiCard
         title="Low Stock"
         value={data.kpis.lowStockCount}
@@ -249,58 +274,29 @@ export function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-[1366px] space-y-4 pb-6 [--dash-pink:#E11D48]">
-      {/* Mobile branch + period chips */}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:hidden">
-        <label className="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm shadow-sm">
-          <Store className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
-          <select
-            className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-800 outline-none"
-            value={branchId}
-            onChange={(e) => onBranchChange(e.target.value)}
-            aria-label="Filter dashboard by branch"
-          >
-            <option value="">All Branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
+      {/* Mobile period chip — branch scope is header BranchSwitcher only */}
+      <div className="lg:hidden">
         <div className="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 shadow-sm">
           <Calendar className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
           <span className="truncate">{periodChipLabel}</span>
         </div>
       </div>
 
-      {/* Desktop / shared filter toolbar */}
-      <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-        <div className="hidden lg:block">
-          <select
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800"
-            value={branchId}
-            onChange={(e) => onBranchChange(e.target.value)}
-            aria-label="Filter dashboard by branch"
-          >
-            <option value="">All Branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Overview + single-row date bar: Today | Last Week | Last Month | Custom */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-lg font-semibold text-[var(--color-foreground,#30202A)] sm:text-xl">
+          Overview
+        </h1>
+        <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {presets.map((p) => (
             <button
               key={p.id}
               type="button"
               className={cn(
-                'h-8 rounded-full border px-3 text-[11px] font-semibold transition',
+                'h-9 shrink-0 rounded-lg border px-3 text-xs font-semibold transition',
                 activePresetId === p.id && !customPickerOpen
-                  ? 'border-[#E11D48] bg-[#E11D48] text-white shadow-sm'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
+                  ? 'border-[var(--color-primary,#4B1022)] bg-[var(--color-primary,#4B1022)] text-white shadow-sm'
+                  : 'border-[var(--color-border,#EEDCE2)] bg-white text-[var(--color-secondary,#735C66)] hover:border-[var(--color-primary,#4B1022)]/40',
               )}
               onClick={() => applyPreset(p.from, p.to)}
             >
@@ -310,10 +306,10 @@ export function DashboardPage() {
           <button
             type="button"
             className={cn(
-              'inline-flex h-8 items-center gap-1 rounded-full border px-3 text-[11px] font-semibold transition',
+              'inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border px-3 text-xs font-semibold transition',
               showCustomDateFields
-                ? 'border-[#E11D48] bg-[#E11D48] text-white shadow-sm'
-                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300',
+                ? 'border-[var(--color-primary,#4B1022)] bg-[var(--color-primary,#4B1022)] text-white shadow-sm'
+                : 'border-[var(--color-border,#EEDCE2)] bg-white text-[var(--color-secondary,#735C66)] hover:border-[var(--color-primary,#4B1022)]/40',
             )}
             onClick={openCustomPicker}
             aria-expanded={showCustomDateFields}

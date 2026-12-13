@@ -27,6 +27,8 @@ type ListPosCatalogueArgs = {
   branchId: string
   cursor?: string | null
   pageSize?: number
+  search?: string | null
+  categoryId?: string | null
   signal?: AbortSignal
 }
 
@@ -206,11 +208,75 @@ function pickCoverPath(row: Record<string, unknown>): string | null {
   return (row.image_path as string | null) || cover?.storage_path || null
 }
 
-/** Paginated catalogue browse — in-stock saleable variants only (no name/SKU search). */
+/** Paginated catalogue via get_pos_catalog_page (stock + price + thumb path in one RPC). */
 export async function listPosCatalogue({
   branchId,
   cursor,
   pageSize = 24,
+  search,
+  categoryId,
+  signal,
+}: ListPosCatalogueArgs): Promise<ListPosCatalogueResult> {
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+
+  const needle = search?.trim().replace(/%/g, '') || ''
+  const { data, error } = await untypedRpc('get_pos_catalog_page', {
+    p_branch_id: branchId,
+    p_search: needle || null,
+    p_category_id: categoryId?.trim() || null,
+    p_cursor: cursor ?? null,
+    p_limit: Math.min(Math.max(pageSize, 1), 48),
+  })
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+  if (error) throw error
+
+  const payload = (data ?? {}) as {
+    items?: Array<Record<string, unknown>>
+    nextCursor?: string | null
+  }
+  const rawItems = Array.isArray(payload.items) ? payload.items : []
+
+  const pathSet = new Set<string>()
+  for (const row of rawItems) {
+    const path = String(row.thumbnailPath ?? '').trim()
+    if (path) pathSet.add(path)
+  }
+  const urlByPath = new Map<string, string | null>()
+  await Promise.all(
+    [...pathSet].map(async (path) => {
+      urlByPath.set(path, await resolveStorageUrl(path))
+    }),
+  )
+
+  const items: PosVariant[] = rawItems.map((row) => {
+    const path = String(row.thumbnailPath ?? '').trim()
+    return {
+      variantId: String(row.variantId),
+      productId: String(row.productId),
+      productName: String(row.productName ?? ''),
+      variantLabel: String(row.variantLabel ?? 'Default'),
+      sku: String(row.sku ?? ''),
+      barcode: (row.barcode as string | null) ?? null,
+      thumbnailUrl: path ? (urlByPath.get(path) ?? null) : null,
+      unitPrice: Number(row.unitPrice ?? 0),
+      availableStock: Number(row.availableStock ?? 0),
+      categoryId: (row.categoryId as string | null) ?? null,
+      categoryName: (row.categoryName as string | null) ?? null,
+    }
+  })
+
+  return {
+    items,
+    nextCursor: payload.nextCursor ? String(payload.nextCursor) : null,
+  }
+}
+
+/** @deprecated Legacy multi-request catalogue path retained for reference / emergency rollback. */
+export async function listPosCatalogueLegacy({
+  branchId,
+  cursor,
+  pageSize = 24,
+  search,
   signal,
 }: ListPosCatalogueArgs): Promise<ListPosCatalogueResult> {
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
@@ -223,9 +289,9 @@ export async function listPosCatalogue({
   const items: PosVariant[] = []
   let pageCursor = cursor ?? null
   let nextCursor: string | null = null
-  // Skip OOS rows while keeping SKU cursor pagination dense for the UI page size.
   const maxFetches = 8
   const fetchSize = Math.max(pageSize, 48)
+  const needle = search?.trim().replace(/%/g, '') || ''
 
   for (let fetchNo = 0; fetchNo < maxFetches && items.length < pageSize; fetchNo += 1) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
@@ -273,6 +339,12 @@ export async function listPosCatalogue({
       .order('sku', { ascending: true })
       .limit(fetchSize)
 
+    if (needle) {
+      builder = builder.or(
+        `sku.ilike.%${needle}%,barcode.ilike.%${needle}%,name.ilike.%${needle}%,products.name.ilike.%${needle}%`,
+      )
+    }
+
     if (pageCursor) {
       builder = builder.gt('sku', pageCursor)
     }
@@ -287,12 +359,20 @@ export async function listPosCatalogue({
       break
     }
 
-    const mapped = await Promise.all(
-      rows.map(async (row) => {
-        const thumb = await resolveThumbnail(pickCoverPath(row), null)
-        return mapVariantRow(row, locationIds, thumb, priceIndex)
+    // Batch unique storage paths — avoid N signed-URL round trips per row.
+    const pathByRow = rows.map((row) => pickCoverPath(row))
+    const uniquePaths = [...new Set(pathByRow.filter(Boolean) as string[])]
+    const urlByPath = new Map<string, string | null>()
+    await Promise.all(
+      uniquePaths.map(async (path) => {
+        urlByPath.set(path, await resolveStorageUrl(path))
       }),
     )
+    const mapped = rows.map((row, i) => {
+      const path = pathByRow[i]
+      const thumb = path ? urlByPath.get(path) ?? null : null
+      return mapVariantRow(row, locationIds, thumb, priceIndex)
+    })
 
     for (const variant of mapped) {
       if (!variant || variant.availableStock <= 0) continue

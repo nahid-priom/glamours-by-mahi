@@ -143,7 +143,9 @@ export function SupplierProfilePage() {
         aria-labelledby={`${panelBaseId}-${tab}`}
         className="min-h-[12rem]"
       >
-        {tab === 'ledger' ? <SupplierLedgerTab supplierId={supplier.id} /> : null}
+        {tab === 'ledger' ? (
+          <SupplierLedgerTab supplierId={supplier.id} currentDue={supplier.current_due} />
+        ) : null}
         {tab === 'stock' ? <SupplierStockTab supplierId={supplier.id} /> : null}
         {tab === 'details' ? (
           <SupplierDetailsTab supplier={supplier} editOpen={editOpen} onEditOpenChange={setEditOpen} />

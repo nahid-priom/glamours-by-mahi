@@ -95,10 +95,12 @@ export function normalizeProductInventoryItem(
   product: ProductListItem,
   stock: InventoryProductStockRow | undefined,
 ): ProductInventoryViewModel {
+  // Prefer valuation saleable available; list RPC totalStock is on-hand without reservation.
   const fallbackQty = product.totalStock ?? 0
   const onHand = stock?.total_quantity ?? fallbackQty
   const reserved = stock?.reserved_quantity ?? 0
-  const availableStock = stock?.available_quantity ?? fallbackQty
+  const availableStock =
+    stock?.available_quantity ?? Math.max(0, fallbackQty - reserved)
   const categoryId = product.categories?.id ?? UNCATEGORIZED_CATEGORY_ID
   const categoryName = product.categories?.name ?? 'Uncategorized'
 
