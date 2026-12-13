@@ -688,10 +688,9 @@ export async function listProductsByIds(ids: string[]): Promise<ProductListItem[
   )
 
   const byId = new Map(items.map((p) => [p.id, p]))
-  return unique.flatMap((id) => {
-    const product = byId.get(id)
-    return product ? [product] : []
-  })
+  return unique
+    .map((id) => byId.get(id))
+    .filter((p): p is (typeof items)[number] => p != null)
 }
 
 export async function searchProducts(query: string): Promise<EntityOption[]> {
