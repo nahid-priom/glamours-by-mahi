@@ -1,8 +1,9 @@
 import { memo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, Eye, Heart, ShoppingCart, Star } from 'lucide-react'
+import { Check, Eye, Heart, ShoppingCart } from 'lucide-react'
 import { formatBDT } from '@/lib/format'
 import { ProductImage } from '@/components/common/ProductImage'
+import { ProductRatingLine } from '@/features/product-reviews/components/ProductRatingLine'
 import { cn } from '@/lib/utils'
 import type { StorefrontProduct, ProductCardVariant } from '../storefront.types'
 import { useCart } from '../cart.context'
@@ -27,33 +28,6 @@ interface ProductCardProps {
   product: StorefrontProduct
   variant?: ProductCardVariant
   className?: string
-}
-
-function StarRating({ rating, count }: { rating: number; count: number }) {
-  const full = Math.floor(rating)
-  const hasHalf = rating - full >= 0.5
-
-  return (
-    <div className="flex h-4 items-center gap-1 text-[11px] text-[var(--sf-muted)]">
-      <div className="flex items-center gap-px" aria-hidden>
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Star
-            key={i}
-            className={cn(
-              'h-2.5 w-2.5',
-              i < full
-                ? 'fill-[var(--sf-gold)] text-[var(--sf-gold)]'
-                : i === full && hasHalf
-                  ? 'fill-[var(--sf-gold-light)] text-[var(--sf-gold)]'
-                  : 'fill-[var(--sf-divider)] text-[var(--sf-divider)]',
-            )}
-          />
-        ))}
-      </div>
-      <span className="font-medium text-[var(--sf-ink)]">{rating.toFixed(1)}</span>
-      <span>({count})</span>
-    </div>
-  )
 }
 
 export const ProductCard = memo(function ProductCard({
@@ -185,10 +159,11 @@ export const ProductCard = memo(function ProductCard({
           {getCardCategory(product)}
         </p>
 
-        <div className="mt-1.5">
-          {getCardReviewCount(product) > 0 && getCardRating(product) > 0 ? (
-            <StarRating rating={getCardRating(product)} count={getCardReviewCount(product)} />
-          ) : null}
+        <div className="mt-1.5 min-h-4">
+          <ProductRatingLine
+            rating={getCardRating(product)}
+            count={getCardReviewCount(product)}
+          />
         </div>
 
         <div className="mt-auto flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 pt-2.5">
@@ -238,7 +213,7 @@ export const ProductCard = memo(function ProductCard({
                 ? 'Adding…'
                 : needsOptions
                   ? 'Select Options'
-                  : 'Add to Bag'}
+                  : 'Add to Cart'}
         </button>
       </div>
     </article>

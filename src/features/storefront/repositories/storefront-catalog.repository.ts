@@ -342,6 +342,51 @@ export async function fetchPublishedCatalog(): Promise<CatalogProductRow[]> {
   return Promise.all(rows.map((row) => mapRawProduct(row, fulfillment)))
 }
 
+/**
+ * One page of published products (no full-catalog scan). Used when the
+ * storefront RPC returns empty but product/variant prices still exist.
+ */
+export async function fetchPublishedCatalogSlice(params: {
+  page?: number
+  pageSize?: number
+  categoryId?: string | null
+  search?: string | null
+}): Promise<{ rows: CatalogProductRow[]; total: number }> {
+  const page = Math.max(1, params.page ?? 1)
+  const pageSize = Math.min(Math.max(params.pageSize ?? 24, 1), 48)
+  const from = (page - 1) * pageSize
+  const to = from + pageSize - 1
+
+  const orgId = await resolveStorefrontOrgId()
+  const fulfillment = await resolveStorefrontFulfillmentContext(orgId)
+
+  let query = supabase
+    .from('products')
+    .select(PRODUCT_SELECT, { count: 'exact' })
+    .eq('organization_id', orgId)
+    .is('deleted_at', null)
+    .eq('is_active', true)
+
+  const categoryId = params.categoryId?.trim()
+  if (categoryId) query = query.eq('category_id', categoryId)
+
+  const search = params.search?.trim().replace(/%/g, '')
+  if (search) {
+    query = query.or(`name.ilike.%${search}%,base_sku.ilike.%${search}%`)
+  }
+
+  const { data, error, count } = await query
+    .order('created_at', { ascending: false })
+    .range(from, to)
+
+  if (error) throw error
+
+  const rows = await Promise.all(
+    ((data ?? []) as unknown as RawProduct[]).map((row) => mapRawProduct(row, fulfillment)),
+  )
+  return { rows, total: Number(count ?? rows.length) }
+}
+
 export async function fetchPublishedProductById(id: string): Promise<CatalogProductRow | null> {
   const rows = await fetchPublishedProductsByIds([id])
   return rows[0] ?? null
@@ -369,9 +414,54 @@ export async function fetchPublishedProductsByIds(ids: string[]): Promise<Catalo
   return uniqueIds.map((id) => byId.get(id)).filter((row): row is CatalogProductRow => Boolean(row))
 }
 
+/** In-memory signed URL cache — bucket is private, public URLs 403. */
+const signedUrlCache = new Map<string, { url: string; expiresAt: number }>()
+
+/**
+ * Resolve a storefront image path via signed URL (cached ~50 min).
+ * Do not use getPublicUrl — product-images is private.
+ */
+export async function resolveStorefrontImageUrl(
+  path: string | null | undefined,
+): Promise<string | null> {
+  if (!path) return null
+  if (path.startsWith('/')) return path
+  if (
+    path.startsWith('http://') ||
+    path.startsWith('https://') ||
+    path.startsWith('blob:')
+  ) {
+    return path
+  }
+
+  const cached = signedUrlCache.get(path)
+  if (cached && cached.expiresAt > Date.now()) return cached.url
+
+  const url = await resolveStorageUrl(path)
+  if (url) {
+    signedUrlCache.set(path, { url, expiresAt: Date.now() + 50 * 60 * 1000 })
+  }
+  return url
+}
+
+/** Batch-resolve unique paths in parallel (shared cache). */
+export async function resolveStorefrontImageUrlMap(
+  paths: string[],
+): Promise<Map<string, string>> {
+  const unique = [...new Set(paths.map((p) => p.trim()).filter(Boolean))]
+  const map = new Map<string, string>()
+  await Promise.all(
+    unique.map(async (path) => {
+      const url = await resolveStorefrontImageUrl(path)
+      if (url) map.set(path, url)
+    }),
+  )
+  return map
+}
+
 export async function resolveCatalogImageUrls(paths: string[]): Promise<string[]> {
-  const urls = await Promise.all(paths.map((p) => resolveStorageUrl(p)))
-  return urls.filter((u): u is string => Boolean(u))
+  const map = await resolveStorefrontImageUrlMap(paths)
+  return paths.map((path) => map.get(path.trim()) ?? '').filter(Boolean)
 }
 
 export function invalidateStorefrontOrgCache() {

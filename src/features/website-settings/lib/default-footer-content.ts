@@ -1,5 +1,10 @@
 import { brandConfig } from '@/config/brand'
-import type { FooterColumn, FooterLink, FooterSettingsInput } from '../types/footer.types'
+import type {
+  FooterColumn,
+  FooterLink,
+  FooterSettingsInput,
+  FooterShowroom,
+} from '../types/footer.types'
 
 /** Matches the current hardcoded storefront footer — POS inputs start from this. */
 export function getDefaultFooterColumns(): FooterColumn[] {
@@ -37,13 +42,30 @@ export function getDefaultFooterColumns(): FooterColumn[] {
   ]
 }
 
+export function getDefaultFooterShowrooms(): FooterShowroom[] {
+  return [
+    {
+      id: 'showroom-01',
+      name: 'Showroom 01',
+      subtitle: 'Beauty, Fashion & Lifestyle',
+      address: brandConfig.address,
+      phones: [brandConfig.phone],
+      directionsUrl: '',
+    },
+  ]
+}
+
 export function getDefaultFooterSettingsInput(): FooterSettingsInput {
   return {
     aboutText: `${brandConfig.tagline}. Authentic cosmetics, trendy fashion and premium lifestyle products — delivered nationwide.`,
     address: brandConfig.address,
     phone: brandConfig.phone,
     email: brandConfig.email,
+    facebookUrl: '',
+    instagramUrl: '',
+    whatsapp: brandConfig.phone,
     columns: getDefaultFooterColumns(),
+    showrooms: getDefaultFooterShowrooms(),
   }
 }
 
@@ -60,5 +82,16 @@ export function createEmptyFooterColumn(): FooterColumn {
     id: `col-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     title: 'New column',
     links: [createEmptyFooterLink()],
+  }
+}
+
+export function createEmptyFooterShowroom(): FooterShowroom {
+  return {
+    id: `showroom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    name: 'Showroom',
+    subtitle: '',
+    address: '',
+    phones: [''],
+    directionsUrl: '',
   }
 }

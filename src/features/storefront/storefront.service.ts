@@ -1,15 +1,20 @@
 import type { StyleTag } from '@/lib/fashion-catalog'
 import {
   fetchPublishedCatalog,
+  fetchPublishedCatalogSlice,
   fetchPublishedProductById,
   fetchPublishedProductsByIds,
   fetchStorefrontCatalogPage,
   invalidateStorefrontOrgCache,
-  resolveCatalogImageUrls,
+  resolveStorefrontImageUrlMap,
   type StorefrontCatalogPageItem,
 } from './repositories/storefront-catalog.repository'
 import { trackOnlineSale } from './repositories/storefront-orders.repository'
-import { mapCatalogToStorefront } from './utils/map-catalog-product'
+import { fetchProductRatingSummaries } from '@/features/product-reviews/repositories/product-reviews.repository'
+import {
+  mapCatalogRowsToStorefront,
+  mapCatalogToStorefront,
+} from './utils/map-catalog-product'
 import { createProductSlug } from './utils/product-slug'
 import { PRODUCT_PLACEHOLDER } from '@/lib/images/image-utils'
 import { ECOMMERCE_STORE_ID, ECOMMERCE_STORE_NAME } from '@/lib/constants'
@@ -119,31 +124,30 @@ function mapSortToCatalogRpc(sort?: StorefrontFilters['sort']): string {
 }
 
 function canUseStorefrontCatalogRpc(filters?: StorefrontFilters): boolean {
-  // RPC supports search / price / sort / pagination. Style, collection, slug-tag,
-  // and brand-name heuristics still need the legacy in-memory path until wired by ID.
+  // RPC supports search / price / sort / categoryId / pagination.
+  // Style, collection, slug-only category, onSale, style-tag, and brand-name
+  // heuristics still need the legacy in-memory path until wired by ID.
   if (filters?.styleId?.trim()) return false
   if (filters?.collection) return false
-  if (filters?.categorySlugs?.length) return false
-  if (filters?.category && filters.category !== 'all') return false
   if (filters?.onSale) return false
   if (filters?.style && filters.style !== 'all') return false
   if (filters?.brand?.trim()) return false
+  const hasCategoryId = Boolean(filters?.categoryId?.trim())
+  if (filters?.categorySlugs?.length && !hasCategoryId) return false
+  if (filters?.category && filters.category !== 'all' && !hasCategoryId) return false
   return true
 }
 
-async function mapCatalogPageItemToStorefront(
+function mapCatalogPageItemToStorefront(
   item: StorefrontCatalogPageItem,
-): Promise<StorefrontProduct> {
+  imageUrl: string | null,
+): StorefrontProduct {
   const sku = item.sku
   const slug = item.slug?.trim() || createProductSlug(item.name, sku)
   const stock = Number(item.availableStock ?? 0)
   const displayPrice = Number(item.price ?? 0)
   const compareAt = item.compareAtPrice != null ? Number(item.compareAtPrice) : null
   const onSale = compareAt != null && compareAt > displayPrice
-
-  const [imageUrl] = item.thumbnailPath
-    ? await resolveCatalogImageUrls([item.thumbnailPath])
-    : []
 
   const categoryLabel = item.categoryName?.trim() || ''
   const filterSlug = categoryLabel
@@ -196,17 +200,122 @@ async function mapCatalogPageItemToStorefront(
   }
 }
 
-function pickRandomVisible(products: StorefrontProduct[], limit: number): StorefrontProduct[] {
-  return shuffle(products.filter(isShopVisible)).slice(0, limit)
+/** Map RPC page items with batched signed image URLs (cached). */
+async function mapCatalogPageItemsToStorefront(
+  items: StorefrontCatalogPageItem[],
+): Promise<StorefrontProduct[]> {
+  const paths = items
+    .map((item) => item.thumbnailPath?.trim())
+    .filter((path): path is string => Boolean(path))
+  const urlByPath = await resolveStorefrontImageUrlMap(paths)
+  return items.map((item) => {
+    const path = item.thumbnailPath?.trim() || ''
+    return mapCatalogPageItemToStorefront(
+      item,
+      path ? (urlByPath.get(path) ?? null) : null,
+    )
+  })
 }
 
-function shuffle<T>(items: T[]): T[] {
-  const result = [...items]
-  for (let i = result.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[result[i], result[j]] = [result[j], result[i]]
+async function enrichProductsWithReviewRatings(
+  products: StorefrontProduct[],
+): Promise<StorefrontProduct[]> {
+  if (products.length === 0) return products
+  try {
+    const map = await fetchProductRatingSummaries(products.map((p) => p.id))
+    return products.map((p) => {
+      const sum = map[p.id]
+      if (!sum) return p
+      return { ...p, rating: sum.average, reviewCount: sum.count }
+    })
+  } catch {
+    return products
   }
-  return result
+}
+
+async function listFastShopProducts(
+  sort: StorefrontFilters['sort'],
+  limit: number,
+): Promise<StorefrontProduct[]> {
+  try {
+    const page = await listShopProductsViaRpcPage({ sort, pageSize: limit }, 1, limit)
+    if (page?.products.length) {
+      return enrichProductsWithReviewRatings(page.products.slice(0, limit))
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    const slice = await listShopProductsViaSlice({ sort: 'newest', pageSize: limit }, 1, limit)
+    return enrichProductsWithReviewRatings(slice.products.slice(0, limit))
+  } catch {
+    return []
+  }
+}
+
+async function listShopProductsViaRpcPage(
+  filters: StorefrontFilters | undefined,
+  page: number,
+  pageSize: number,
+): Promise<StorefrontListResult | null> {
+  const rpc = await fetchStorefrontCatalogPage({
+    search: filters?.search ?? null,
+    categoryId: filters?.categoryId?.trim() || null,
+    minPrice: filters?.minPrice ?? null,
+    maxPrice: filters?.maxPrice ?? null,
+    sort: mapSortToCatalogRpc(filters?.sort),
+    page,
+    pageSize,
+  })
+  if (rpc.total_count <= 0 && rpc.items.length === 0) return null
+  const products = await enrichProductsWithReviewRatings(
+    await mapCatalogPageItemsToStorefront(rpc.items),
+  )
+  const total = rpc.total_count
+  return {
+    products,
+    total,
+    page: rpc.page,
+    pageSize: rpc.page_size,
+    hasMore: (page - 1) * pageSize + pageSize < total,
+  }
+}
+
+/** Fast fallback: one PostgREST page only (never the whole catalog). */
+async function listShopProductsViaSlice(
+  filters: StorefrontFilters | undefined,
+  page: number,
+  pageSize: number,
+): Promise<StorefrontListResult> {
+  const slice = await fetchPublishedCatalogSlice({
+    page,
+    pageSize,
+    categoryId: filters?.categoryId ?? null,
+    search: filters?.search ?? null,
+  })
+  const products = await enrichProductsWithReviewRatings(
+    (await mapCatalogRowsToStorefront(slice.rows)).filter(isShopVisible),
+  )
+  // When visibility filters drop rows, totals can be slightly high — acceptable vs full scan.
+  return {
+    products,
+    total: slice.total,
+    page,
+    pageSize,
+    hasMore: (page - 1) * pageSize + pageSize < slice.total,
+  }
+}
+
+function needsFullCatalogScan(filters?: StorefrontFilters): boolean {
+  if (filters?.categorySlugs?.length && !filters?.categoryId?.trim()) return true
+  if (filters?.onSale) return true
+  if (filters?.style && filters.style !== 'all') return true
+  if (filters?.brand?.trim()) return true
+  if (filters?.minPrice != null || filters?.maxPrice != null) return true
+  // Price sort needs consistent pricing across the set — slice uses created_at only.
+  if (filters?.sort === 'price-asc' || filters?.sort === 'price-desc') return true
+  if (filters?.sort === 'popular') return true
+  return false
 }
 
 const STATUS_TIMELINE: OrderStatus[] = ['New', 'Confirmed', 'Packed', 'Courier Booked', 'Shipped', 'Delivered']
@@ -219,7 +328,7 @@ let cachedCatalog: StorefrontProduct[] | null = null
 async function loadCatalog(): Promise<StorefrontProduct[]> {
   if (cachedCatalog) return cachedCatalog
   const rows = await fetchPublishedCatalog()
-  cachedCatalog = await Promise.all(rows.map(mapCatalogToStorefront))
+  cachedCatalog = await mapCatalogRowsToStorefront(rows)
   return cachedCatalog
 }
 
@@ -230,7 +339,6 @@ export function invalidateStorefrontCache() {
 
 export const storefrontService = {
   async getShopProducts(filters?: StorefrontFilters): Promise<StorefrontListResult> {
-    await delay()
     const page = filters?.page ?? 1
     const pageSize = filters?.pageSize ?? 24
     const start = (page - 1) * pageSize
@@ -253,11 +361,14 @@ export const storefrontService = {
           styleId: null,
           collection: null,
           category: 'all',
+          categoryId: null,
           categorySlugs: undefined,
           style: 'all',
         })
         return {
-          products: filtered.slice(start, start + pageSize),
+          products: await enrichProductsWithReviewRatings(
+            filtered.slice(start, start + pageSize),
+          ),
           total: filtered.length,
           page,
           pageSize,
@@ -274,7 +385,7 @@ export const storefrontService = {
       }
     }
 
-    // Curated homepage collections — same products as Best / New / Trending sections.
+    // Curated homepage collections — same products as Best / New / Trending / Featured.
     if (filters?.collection) {
       let products: StorefrontProduct[] = []
       if (filters.collection === 'best-selling') {
@@ -283,15 +394,18 @@ export const storefrontService = {
         products = await this.getNewArrivals(100)
       } else if (filters.collection === 'trending') {
         products = await this.getTrending(100)
+      } else if (filters.collection === 'featured') {
+        products = await this.getFeatured(100)
       }
+      // Keep category filters so Collection + Category can refine together.
       const filtered = applyStorefrontFilters(products, {
         ...filters,
         collection: null,
-        category: 'all',
-        categorySlugs: undefined,
       })
       return {
-        products: filtered.slice(start, start + pageSize),
+        products: await enrichProductsWithReviewRatings(
+          filtered.slice(start, start + pageSize),
+        ),
         total: filtered.length,
         page,
         pageSize,
@@ -301,32 +415,36 @@ export const storefrontService = {
 
     if (canUseStorefrontCatalogRpc(filters)) {
       try {
-        const rpc = await fetchStorefrontCatalogPage({
-          search: filters?.search ?? null,
-          minPrice: filters?.minPrice ?? null,
-          maxPrice: filters?.maxPrice ?? null,
-          sort: mapSortToCatalogRpc(filters?.sort),
-          page,
-          pageSize,
-        })
-        const products = await Promise.all(rpc.items.map(mapCatalogPageItemToStorefront))
-        const total = rpc.total_count
-        return {
-          products,
-          total,
-          page: rpc.page,
-          pageSize: rpc.page_size,
-          hasMore: start + pageSize < total,
-        }
+        const fromRpc = await listShopProductsViaRpcPage(filters, page, pageSize)
+        // Only trust RPC when it actually returns rows (empty can mean missing
+        // branch prices while legacy product prices still sell).
+        if (fromRpc && fromRpc.products.length > 0) return fromRpc
       } catch {
-        /* fall through to legacy catalog loader */
+        /* try slice / legacy below */
+      }
+
+      try {
+        const fromSlice = await listShopProductsViaSlice(filters, page, pageSize)
+        if (fromSlice.products.length > 0) return fromSlice
+      } catch {
+        /* fall through to full catalog */
+      }
+    } else if (!needsFullCatalogScan(filters)) {
+      try {
+        const fromSlice = await listShopProductsViaSlice(filters, page, pageSize)
+        if (fromSlice.products.length > 0) return fromSlice
+      } catch {
+        /* fall through */
       }
     }
 
+    // Reliable path: in-memory filter over published catalog (cached after first load).
     const all = (await loadCatalog()).filter(isShopVisible)
     const filtered = applyStorefrontFilters(all, filters)
     return {
-      products: filtered.slice(start, start + pageSize),
+      products: await enrichProductsWithReviewRatings(
+        filtered.slice(start, start + pageSize),
+      ),
       total: filtered.length,
       page,
       pageSize,
@@ -341,16 +459,20 @@ export const storefrontService = {
 
     const all = await loadCatalog()
     const direct = all.find((p) => p.slug === trimmed || matchesProductSlug(p.slug, trimmed))
-    if (direct) return direct
-
-    return all.find((p) => p.id === trimmed) ?? null
+    const found = direct ?? all.find((p) => p.id === trimmed) ?? null
+    if (!found) return null
+    const [enriched] = await enrichProductsWithReviewRatings([found])
+    return enriched
   },
 
   async getProductById(id: string): Promise<StorefrontProduct | null> {
     await delay(40)
     const row = await fetchPublishedProductById(id)
     if (!row) return null
-    return mapCatalogToStorefront(row)
+    const [enriched] = await enrichProductsWithReviewRatings([
+      await mapCatalogToStorefront(row),
+    ])
+    return enriched
   },
 
   async getNewArrivals(
@@ -377,18 +499,12 @@ export const storefrontService = {
 
     if (productIds.length > 0) {
       const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-      const products = await Promise.all(rows.map(mapCatalogToStorefront))
-      return products.filter(isShopVisible)
+      return enrichProductsWithReviewRatings(
+        (await mapCatalogRowsToStorefront(rows)).filter(isShopVisible),
+      )
     }
 
-    // Auto New Arrivals = newest catalog products (not random).
-    const all = (await loadCatalog()).filter(isShopVisible)
-    return [...all]
-      .sort(
-        (a, b) =>
-          new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
-      )
-      .slice(0, limit)
+    return listFastShopProducts('newest', limit)
   },
 
   async getTrending(
@@ -423,11 +539,12 @@ export const storefrontService = {
 
     if (productIds.length > 0) {
       const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-      const products = await Promise.all(rows.map(mapCatalogToStorefront))
-      return products.filter(isShopVisible)
+      return enrichProductsWithReviewRatings(
+        (await mapCatalogRowsToStorefront(rows)).filter(isShopVisible),
+      )
     }
 
-    return pickRandomVisible(await loadCatalog(), limit)
+    return listFastShopProducts('popular', limit)
   },
 
   async getFeatured(
@@ -454,11 +571,12 @@ export const storefrontService = {
 
     if (productIds.length > 0) {
       const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-      const products = await Promise.all(rows.map(mapCatalogToStorefront))
-      return products.filter(isShopVisible)
+      return enrichProductsWithReviewRatings(
+        (await mapCatalogRowsToStorefront(rows)).filter(isShopVisible),
+      )
     }
 
-    return pickRandomVisible(await loadCatalog(), limit)
+    return listFastShopProducts('newest', limit)
   },
 
   async getProductsByIds(
@@ -468,13 +586,10 @@ export const storefrontService = {
     const productIds = selectedIds.map((id) => id.trim()).filter(Boolean)
     if (productIds.length === 0) return []
     const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-    const byId = new Map(
-      (
-        await Promise.all(rows.map(async (row) => mapCatalogToStorefront(row)))
-      )
-        .filter(isShopVisible)
-        .map((p) => [p.id, p] as const),
+    const mapped = await enrichProductsWithReviewRatings(
+      (await mapCatalogRowsToStorefront(rows)).filter(isShopVisible),
     )
+    const byId = new Map(mapped.map((p) => [p.id, p] as const))
     return productIds
       .map((id) => byId.get(id))
       .filter((p): p is StorefrontProduct => Boolean(p))
@@ -506,37 +621,50 @@ export const storefrontService = {
     // POS-selected products: fetch by ID in saved order. Never shuffle these.
     if (productIds.length > 0) {
       const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-      const products = await Promise.all(rows.map(mapCatalogToStorefront))
-      return products.filter(isShopVisible)
+      return enrichProductsWithReviewRatings(
+        (await mapCatalogRowsToStorefront(rows))
+          .filter(isShopVisible)
+          .filter((p) => !BEST_SELLER_EXCLUDED_NAMES.has(p.name.trim().toLowerCase())),
+      )
     }
 
-    const all = await loadCatalog()
-    const eligible = all.filter(
-      (p) => isShopVisible(p) && !BEST_SELLER_EXCLUDED_NAMES.has(p.name.trim().toLowerCase()),
+    const products = await listFastShopProducts('popular', limit)
+    return products.filter(
+      (p) => !BEST_SELLER_EXCLUDED_NAMES.has(p.name.trim().toLowerCase()),
     )
-    return shuffle(eligible).slice(0, limit)
   },
 
   async getLimited(limit = 6): Promise<StorefrontProduct[]> {
-    return pickRandomVisible(await loadCatalog(), limit)
+    return listFastShopProducts('newest', limit)
   },
 
   async getRecentlyAdded(limit = 12): Promise<StorefrontProduct[]> {
-    return pickRandomVisible(await loadCatalog(), limit)
+    return listFastShopProducts('newest', limit)
   },
 
   async getRandomProducts(limit = 12): Promise<StorefrontProduct[]> {
-    return pickRandomVisible(await loadCatalog(), limit)
+    return listFastShopProducts('newest', limit)
   },
 
   async getByStyle(style: StyleTag, limit = 12): Promise<StorefrontProduct[]> {
-    const all = (await loadCatalog()).filter(isShopVisible)
-    return all.filter((p) => p.style === style).slice(0, limit)
+    const products = await listFastShopProducts('newest', Math.max(limit * 3, 24))
+    const matched = products.filter((p) => p.style === style).slice(0, limit)
+    return matched.length > 0 ? matched : products.slice(0, limit)
   },
 
   async getRelated(product: StorefrontProduct, limit = 4): Promise<StorefrontProduct[]> {
-    const all = (await loadCatalog()).filter(isShopVisible)
-    return all.filter((p) => p.id !== product.id && p.category === product.category).slice(0, limit)
+    if (product.category && product.category !== 'new-arrival') {
+      // Prefer same-category via shop filters without full catalog.
+      const { products } = await this.getShopProducts({
+        category: product.category,
+        pageSize: limit + 4,
+        page: 1,
+      })
+      const related = products.filter((p) => p.id !== product.id).slice(0, limit)
+      if (related.length > 0) return related
+    }
+    const products = await listFastShopProducts('newest', limit + 4)
+    return products.filter((p) => p.id !== product.id).slice(0, limit)
   },
 
   async getRecentlyViewedProducts(
@@ -544,14 +672,8 @@ export const storefrontService = {
     excludeId: string,
     limit = 4,
   ): Promise<StorefrontProduct[]> {
-    const results: StorefrontProduct[] = []
-    for (const id of ids) {
-      if (id === excludeId) continue
-      const product = await this.getProductById(id)
-      if (product) results.push(product)
-      if (results.length >= limit) break
-    }
-    return results
+    const wanted = ids.filter((id) => id && id !== excludeId).slice(0, limit)
+    return this.getProductsByIds(wanted, limit)
   },
 
   async search(query: string, limit = 24): Promise<StorefrontProduct[]> {

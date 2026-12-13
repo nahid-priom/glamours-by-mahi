@@ -3,6 +3,8 @@ import { CartProvider } from './cart.context'
 import { StorefrontUIProvider } from './storefront-ui.context'
 import { StoreHeader } from './components/StoreHeader'
 import { Footer } from './components/Footer'
+import { FloatingCornerActions } from './components/FloatingCornerActions'
+import { StorefrontPrefetch } from './components/StorefrontPrefetch'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { SearchModal } from './components/SearchModal'
 import { QuickViewModal, CartDrawer } from './components/QuickViewModal'
@@ -38,6 +40,8 @@ function StorefrontShell() {
           <Outlet />
         </main>
         <Footer />
+        <FloatingCornerActions />
+        <StorefrontPrefetch />
         <MobileBottomNav />
         <SearchModal />
         <QuickViewModal />

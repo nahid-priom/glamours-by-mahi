@@ -40,6 +40,14 @@ export type BeautyGuideItem = {
   details: string
 }
 
+/** Floating Customer Talk FAB — WhatsApp / Phone / Messenger. */
+export type CustomerTalkSettings = {
+  enabled: boolean
+  whatsapp: string
+  phone: string
+  messenger: string
+}
+
 export type HomepageSettings = {
   id: string | null
   organizationId: string
@@ -74,6 +82,7 @@ export type HomepageSettings = {
   shopByStyles: ShopByStyleItem[]
   beautyGuideEnabled: boolean
   beautyGuides: BeautyGuideItem[]
+  customerTalk: CustomerTalkSettings
   productBadgeDefinitions: ProductBadgeDefinition[]
   productBadgeAssignments: Record<string, string[]>
 }
@@ -110,6 +119,7 @@ export type HomepageSettingsInput = {
   shopByStyles: ShopByStyleItem[]
   beautyGuideEnabled: boolean
   beautyGuides: BeautyGuideItem[]
+  customerTalk: CustomerTalkSettings
   productBadgeDefinitions: ProductBadgeDefinition[]
   productBadgeAssignments: Record<string, string[]>
 }
@@ -146,6 +156,7 @@ export type PublicHomepageSettings = {
   shopByStyles: ShopByStyleItem[]
   beautyGuideEnabled: boolean
   beautyGuides: BeautyGuideItem[]
+  customerTalk: CustomerTalkSettings
   productBadgeDefinitions: ProductBadgeDefinition[]
   productBadgeAssignments: Record<string, string[]>
 }
@@ -204,5 +215,14 @@ export function createEmptyBeautyGuide(): BeautyGuideItem {
     imagePath: null,
     publishedAt: new Date().toISOString().slice(0, 10),
     details: '',
+  }
+}
+
+export function createDefaultCustomerTalk(): CustomerTalkSettings {
+  return {
+    enabled: true,
+    whatsapp: '',
+    phone: '',
+    messenger: '',
   }
 }

@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, LayoutGrid } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { HEADER_NAV_LINKS } from '../lib/mahi-assets'
+import { HEADER_FIXED_NAV_PATHS, HEADER_NAV_LINKS } from '../lib/mahi-assets'
 import { navbarService } from '@/features/website-settings/services/navbar.service'
 import { getDefaultNavbarNavLinks } from '@/features/website-settings/lib/default-nav-links'
 
@@ -16,10 +16,60 @@ type Props = {
   showCategoriesButton?: boolean
 }
 
-const HOME_LINK = HEADER_NAV_LINKS.find((l) => l.to === '/') ?? {
-  label: 'Home',
-  to: '/',
-  icon: HEADER_NAV_LINKS[0]?.icon ?? '',
+const FIXED_PATHS = new Set<string>(HEADER_FIXED_NAV_PATHS)
+const FIXED_LINKS = HEADER_NAV_LINKS.filter((l) =>
+  FIXED_PATHS.has(l.to),
+).map((l) => ({
+  label: l.label,
+  to: l.to,
+  icon: l.icon,
+  fixed: true as const,
+}))
+
+/** Query keys that mean a more specific Shop view than bare `/shop`. */
+const SHOP_VIEW_PARAMS = [
+  'collection',
+  'category',
+  'styleId',
+  'brand',
+  'q',
+  'style',
+  'onSale',
+] as const
+
+function pathMatches(pathname: string, linkPath: string): boolean {
+  if (linkPath === '/') return pathname === '/'
+  return pathname === linkPath || pathname.startsWith(`${linkPath}/`)
+}
+
+/**
+ * Active = current URL matches this link, preferring query-specific links
+ * over bare `/shop` so Best Selling doesn't also light up Shop.
+ */
+function isNavLinkActive(to: string, pathname: string, search: string): boolean {
+  if (/^https?:\/\//i.test(to)) return false
+  if (to === '/') return pathname === '/'
+
+  const [pathOnly = '', query = ''] = to.split('?')
+  if (!pathMatches(pathname, pathOnly)) return false
+
+  const linkParams = new URLSearchParams(query)
+  const locParams = new URLSearchParams(search)
+  const linkKeys = [...linkParams.keys()]
+
+  for (const key of linkKeys) {
+    if (locParams.get(key) !== linkParams.get(key)) return false
+  }
+
+  // Bare `/shop` (no query): only active on plain shop, not collection/category views
+  if (linkKeys.length === 0 && pathOnly === '/shop') {
+    return !SHOP_VIEW_PARAMS.some((key) => {
+      const value = locParams.get(key)
+      return value != null && value !== ''
+    })
+  }
+
+  return true
 }
 
 export function HeaderIconNav({
@@ -43,15 +93,39 @@ export function HeaderIconNav({
         : getDefaultNavbarNavLinks()
 
     return [
-      { label: HOME_LINK.label, to: HOME_LINK.to, icon: HOME_LINK.icon, fixed: true as const },
-      ...custom.map((l) => ({
-        label: l.label,
-        to: l.href,
-        icon: l.iconUrl,
-        fixed: false as const,
-      })),
+      ...FIXED_LINKS,
+      ...custom
+        .filter((l) => {
+          const href = l.href.trim()
+          const path = (href.split('?')[0] ?? href).replace(/\/$/, '') || '/'
+          const hasQuery = href.includes('?')
+          // Skip only bare fixed routes; keep `/shop?collection=…` etc.
+          if (path === '/') return false
+          if (path === '/shop' && !hasQuery) return false
+          return true
+        })
+        .map((l) => ({
+          label: l.label,
+          to: l.href,
+          icon: l.iconUrl,
+          fixed: false as const,
+        })),
     ]
   }, [navbar])
+
+  const activeTo = useMemo(() => {
+    const matches = links.filter((item) =>
+      isNavLinkActive(item.to, location.pathname, location.search),
+    )
+    if (matches.length <= 1) return matches[0]?.to ?? null
+    // Prefer the most specific link (most query params / longest href)
+    return [...matches].sort((a, b) => {
+      const aQ = (a.to.split('?')[1] ?? '').length
+      const bQ = (b.to.split('?')[1] ?? '').length
+      if (bQ !== aQ) return bQ - aQ
+      return b.to.length - a.to.length
+    })[0]?.to ?? null
+  }, [links, location.pathname, location.search])
 
   return (
     <div className="hidden border-t border-[#F3E5EB] bg-white lg:block">
@@ -84,13 +158,7 @@ export function HeaderIconNav({
         >
           {links.map((item) => {
             const isExternal = /^https?:\/\//i.test(item.to)
-            const pathOnly = item.to.split('?')[0]
-            const active =
-              item.to === '/'
-                ? location.pathname === '/'
-                : !isExternal &&
-                  (location.pathname === pathOnly ||
-                    (pathOnly !== '/' && location.pathname.startsWith(`${pathOnly}/`)))
+            const active = !isExternal && item.to === activeTo
 
             const className = cn(
               'group relative flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition',

@@ -27,6 +27,15 @@ const COLLECTION_VALUES: StorefrontCollection[] = [
   'best-selling',
   'new-arrivals',
   'trending',
+  'featured',
+]
+
+export const SHOP_COLLECTION_OPTIONS: { value: StorefrontCollection | 'all'; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'best-selling', label: 'Best Selling' },
+  { value: 'new-arrivals', label: 'New Arrivals' },
+  { value: 'trending', label: 'Trending' },
+  { value: 'featured', label: 'Featured' },
 ]
 
 export function getCollectionLabel(collection: StorefrontCollection | null | undefined): string {
@@ -37,6 +46,8 @@ export function getCollectionLabel(collection: StorefrontCollection | null | und
       return 'New Arrivals'
     case 'trending':
       return 'Trending'
+    case 'featured':
+      return 'Featured'
     default:
       return 'Shop All'
   }

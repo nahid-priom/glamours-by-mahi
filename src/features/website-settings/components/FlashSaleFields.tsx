@@ -1,19 +1,28 @@
+import { AppDateField } from '@/components/date-picker'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ShowHideButton } from './ShowHideButton'
 import type { HomepageSettingsInput } from '../types/homepage.types'
 
-function toDatetimeLocalValue(iso: string | null): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return ''
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+function pad(n: number) {
+  return String(n).padStart(2, '0')
 }
 
-function fromDatetimeLocalValue(local: string): string | null {
-  if (!local.trim()) return null
-  const d = new Date(local)
+function splitEndsAt(iso: string | null): { date: string; time: string } {
+  if (!iso) return { date: '', time: '23:59' }
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return { date: '', time: '23:59' }
+  return {
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  }
+}
+
+function joinEndsAt(date: string, time: string): string | null {
+  const ymd = date.trim()
+  if (!ymd) return null
+  const hm = (time.trim() || '23:59').slice(0, 5)
+  const d = new Date(`${ymd}T${hm}:00`)
   if (Number.isNaN(d.getTime())) return null
   return d.toISOString()
 }
@@ -25,7 +34,7 @@ export function FlashSaleFields({
   form: HomepageSettingsInput
   setForm: (next: HomepageSettingsInput) => void
 }) {
-  const endsLocal = toDatetimeLocalValue(form.flashEndsAt)
+  const { date: endsDate, time: endsTime } = splitEndsAt(form.flashEndsAt)
   const endsMs = form.flashEndsAt ? new Date(form.flashEndsAt).getTime() : NaN
   const isLive =
     form.flashEnabled && Number.isFinite(endsMs) && endsMs > Date.now()
@@ -85,16 +94,32 @@ export function FlashSaleFields({
             placeholder="Ends in"
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="flash-ends">Ends at</Label>
-          <Input
-            id="flash-ends"
-            type="datetime-local"
-            value={endsLocal}
-            onChange={(e) =>
-              setForm({ ...form, flashEndsAt: fromDatetimeLocalValue(e.target.value) })
-            }
-          />
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label>Ends at</Label>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <AppDateField
+              id="flash-ends-date"
+              value={endsDate}
+              onChange={(ymd) =>
+                setForm({ ...form, flashEndsAt: joinEndsAt(ymd, endsTime) })
+              }
+              clearable
+              className="min-w-[11rem] flex-1"
+            />
+            <Input
+              id="flash-ends-time"
+              type="time"
+              className="w-[8.5rem]"
+              value={endsTime}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  flashEndsAt: joinEndsAt(endsDate, e.target.value),
+                })
+              }
+              aria-label="Flash sale end time"
+            />
+          </div>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="flash-link">Link URL</Label>

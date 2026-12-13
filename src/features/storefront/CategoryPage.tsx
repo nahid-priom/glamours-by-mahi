@@ -1,22 +1,21 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ChevronRight, SearchX } from 'lucide-react'
-import { storefrontService } from './storefront.service'
 import { ProductGrid } from './components/ProductGrid'
 import { ProductGridSkeleton } from './components/ProductCardSkeleton'
 import { CategoryFilterBar, type GridViewMode } from './components/CategoryFilterBar'
+import { ShopPagination } from './components/ShopPagination'
 import { resolveCategoryBySlug } from './repositories/menu-categories.repository'
+import { useShopCatalogPage } from './hooks/useShopCatalog'
 import { parseShopFiltersFromSearchParams, buildShopSearchParams } from './lib/shop-filter-url'
-import type { StorefrontFilters, StorefrontProduct } from './storefront.types'
+import type { StorefrontFilters } from './storefront.types'
 
 export function CategoryPage() {
   const { slug } = useParams<{ slug: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const [page, setPage] = useState(1)
   const [viewMode, setViewMode] = useState<GridViewMode>('grid')
-  const [allProducts, setAllProducts] = useState<StorefrontProduct[]>([])
-  const sentinelRef = useRef<HTMLDivElement>(null)
 
   const {
     data: resolved,
@@ -26,10 +25,9 @@ export function CategoryPage() {
     queryKey: ['storefront', 'category-resolve', slug],
     queryFn: () => resolveCategoryBySlug(slug ?? ''),
     enabled: Boolean(slug),
+    staleTime: 5 * 60 * 1000,
   })
 
-  // Optional filters (sort/price/brand/search) live in the URL; the category is
-  // fixed by the route slug, so we ignore any `category` param here.
   const urlFilters = useMemo(
     () => parseShopFiltersFromSearchParams(searchParams),
     [searchParams],
@@ -39,47 +37,27 @@ export function CategoryPage() {
     setPage(1)
   }, [slug, searchParams])
 
-  const queryFilters = useMemo<StorefrontFilters>(
-    () => ({
+  const catalogFilters = useMemo((): Omit<StorefrontFilters, 'page'> => {
+    const isParentCategory = resolved?.kind === 'category'
+    return {
       ...urlFilters,
       category: 'all',
-      categorySlugs: resolved?.filterSlugs,
-      page,
-    }),
-    [urlFilters, resolved, page],
-  )
-
-  const { data, isLoading, isFetching, isError } = useQuery({
-    queryKey: ['storefront', 'category-products', resolved?.id, queryFilters],
-    queryFn: () => storefrontService.getShopProducts(queryFilters),
-    enabled: Boolean(resolved),
-    placeholderData: keepPreviousData,
-  })
-
-  useEffect(() => {
-    if (!data) return
-    if (page === 1) {
-      setAllProducts(data.products)
-    } else {
-      setAllProducts((prev) => {
-        const seen = new Set(prev.map((p) => p.id))
-        return [...prev, ...data.products.filter((p) => !seen.has(p.id))]
-      })
+      pageSize: urlFilters.pageSize ?? 24,
+      categoryId: isParentCategory ? resolved.id : null,
+      categorySlugs:
+        resolved && !isParentCategory ? resolved.filterSlugs : undefined,
     }
-  }, [data, page])
+  }, [urlFilters, resolved])
 
-  useEffect(() => {
-    const el = sentinelRef.current
-    if (!el || !data?.hasMore) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !isFetching) setPage((p) => p + 1)
-      },
-      { rootMargin: '240px' },
-    )
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [data?.hasMore, isFetching])
+  const {
+    products,
+    total,
+    pageSize,
+    totalPages,
+    isLoading,
+    isFetching,
+    isError,
+  } = useShopCatalogPage(catalogFilters, page, { enabled: Boolean(resolved) })
 
   const handleFilterChange = (next: StorefrontFilters) => {
     setPage(1)
@@ -91,7 +69,11 @@ export function CategoryPage() {
     setSearchParams(new URLSearchParams(), { replace: true })
   }
 
-  const total = data?.total ?? 0
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const hasOptionalFilters = searchParams.toString().length > 0
 
   if (resolving) {
@@ -168,11 +150,11 @@ export function CategoryPage() {
 
       <div className="mt-8">
         <CategoryFilterBar
-          filters={queryFilters}
+          filters={catalogFilters}
           onChange={handleFilterChange}
           onClearOptional={clearOptional}
           total={total}
-          loaded={allProducts.length}
+          loaded={Math.min(page * pageSize, total)}
           page={page}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
@@ -184,8 +166,8 @@ export function CategoryPage() {
           <CategoryInlineError />
         ) : (
           <ProductGrid
-            products={allProducts}
-            loading={isLoading && page === 1}
+            products={products}
+            loading={isLoading}
             viewMode={viewMode}
             onClearFilters={hasOptionalFilters ? clearOptional : undefined}
             emptyMessage={
@@ -196,11 +178,18 @@ export function CategoryPage() {
           />
         )}
 
-        {isFetching && page > 1 ? (
-          <p className="mt-8 text-center text-sm text-[var(--sf-muted)]">Loading more pieces…</p>
+        {isFetching && !isLoading ? (
+          <p className="mt-6 text-center text-sm text-[var(--sf-muted)]">Updating…</p>
         ) : null}
 
-        <div ref={sentinelRef} className="h-4" />
+        <ShopPagination
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          pageSize={pageSize}
+          disabled={isFetching}
+          onPageChange={handlePageChange}
+        />
       </div>
     </div>
   )

@@ -43,10 +43,9 @@ export function HomeBeautyGuide() {
           </h2>
           <Link
             to="/beauty-guides"
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#FF477E] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#E83A6D]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#FF477E] bg-white px-4 py-2 text-sm font-semibold text-[#FF477E] shadow-sm transition hover:bg-[#FFF0F5] hover:text-[#A6094D]"
           >
-            All Beauty Guides
-            <ArrowRight className="h-4 w-4" aria-hidden />
+            View All <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
 

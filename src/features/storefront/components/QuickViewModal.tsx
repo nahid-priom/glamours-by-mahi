@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Minus, Plus, ShoppingBag, X } from 'lucide-react'
 import { formatBDT } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
+import { cn } from '@/lib/utils'
 import { useCart } from '../cart.context'
 import { useStorefrontUI } from '../storefront-ui.context'
 import { ProductImage } from '@/components/common/ProductImage'
@@ -172,51 +173,129 @@ export function QuickViewModal() {
   )
 }
 
+const CART_SLIDE_MS = 380
+
 export function CartDrawer() {
   const { cartOpen, closeCart } = useStorefrontUI()
   const { items, subtotal, deliveryCharge, total, updateQuantity, removeItem } = useCart()
   const blocked = hasUnresolvedCartItems(items)
+  const [mounted, setMounted] = useState(cartOpen)
+  const [entered, setEntered] = useState(false)
 
-  if (!cartOpen) return null
+  useEffect(() => {
+    if (cartOpen) {
+      setMounted(true)
+      const id = window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => setEntered(true))
+      })
+      return () => window.cancelAnimationFrame(id)
+    }
+
+    setEntered(false)
+    const timer = window.setTimeout(() => setMounted(false), CART_SLIDE_MS)
+    return () => window.clearTimeout(timer)
+  }, [cartOpen])
+
+  useEffect(() => {
+    if (!mounted) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [mounted])
+
+  if (!mounted) return null
 
   return (
-    <div className="fixed inset-0 z-[65]">
-      <button type="button" className="absolute inset-0 bg-black/40" onClick={closeCart} aria-label="Close cart" />
-      <div className="absolute bottom-0 right-0 top-0 flex w-full max-w-md flex-col bg-white shadow-2xl sm:bottom-auto lg:max-w-md">
-        <div className="flex items-center justify-between border-b border-[#22171C]/5 px-5 py-4">
-          <h2 className="font-serif text-xl">Shopping Bag ({items.length})</h2>
-          <button type="button" onClick={closeCart}><X className="h-5 w-5" /></button>
+    <div className="fixed inset-0 z-[65]" role="dialog" aria-modal="true" aria-label="Shopping bag">
+      <button
+        type="button"
+        aria-label="Close cart"
+        onClick={closeCart}
+        className={cn(
+          'absolute inset-0 bg-black/45 transition-opacity duration-[380ms] ease-out',
+          entered ? 'opacity-100' : 'opacity-0',
+        )}
+      />
+
+      <div
+        className={cn(
+          'absolute inset-y-0 right-0 flex h-dvh w-full max-w-none flex-col bg-white shadow-2xl',
+          'border-l border-[var(--sf-border)] sm:max-w-md lg:max-w-lg',
+          'transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform',
+          entered ? 'translate-x-0' : 'translate-x-full',
+        )}
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--sf-border)] px-5 py-4">
+          <h2 className="font-serif text-xl text-[var(--sf-ink)]">
+            Shopping Bag ({items.length})
+          </h2>
+          <button
+            type="button"
+            onClick={closeCart}
+            className="rounded-lg p-1.5 text-[var(--sf-ink)] transition hover:bg-[#FFF5F8]"
+            aria-label="Close cart"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
           {items.length === 0 ? (
             <div className="flex flex-col items-center py-20 text-center">
-              <ShoppingBag className="h-10 w-10 text-[#6B7280]/30" />
-              <p className="mt-3 text-sm text-[#6B7280]">Your bag is empty</p>
+              <ShoppingBag className="h-10 w-10 text-[var(--sf-muted)]/30" />
+              <p className="mt-3 text-sm text-[var(--sf-muted)]">Your bag is empty</p>
             </div>
           ) : (
             <ul className="space-y-4">
               {items.map((item) => (
                 <li key={`${item.productId}:${item.variantId ?? 'base'}`} className="flex gap-3">
                   <div className="h-24 w-20 shrink-0 overflow-hidden rounded-xl">
-                    <ProductImage product={item} alt={item.alt} aspectRatio="portrait" className="h-24 w-20" />
+                    <ProductImage
+                      product={item}
+                      alt={item.alt}
+                      aspectRatio="portrait"
+                      className="h-24 w-20"
+                    />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium">{item.name || 'Product'}</p>
                     <CartItemVariantMeta item={item} className="mt-0.5" />
-                    <p className="text-sm text-[#6B7280]">{formatBDT(item.price)}</p>
+                    <p className="text-sm text-[var(--sf-muted)]">{formatBDT(item.price)}</p>
                     {validateCartItemVariant(item) !== 'valid' ? (
                       <CartItemRepairCard item={item} />
                     ) : (
                       <div className="mt-2 flex items-center gap-2">
-                        <button type="button" onClick={() => updateQuantity(item.productId, item.quantity - 1, item.variantId)} className="flex h-7 w-7 items-center justify-center rounded-full border" aria-label="Decrease quantity">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateQuantity(item.productId, item.quantity - 1, item.variantId)
+                          }
+                          className="flex h-7 w-7 items-center justify-center rounded-full border"
+                          aria-label="Decrease quantity"
+                        >
                           <Minus className="h-3 w-3" />
                         </button>
                         <span className="w-6 text-center text-sm">{item.quantity}</span>
-                        <button type="button" onClick={() => updateQuantity(item.productId, item.quantity + 1, item.variantId)} className="flex h-7 w-7 items-center justify-center rounded-full border" disabled={item.quantity >= item.maxStock} aria-label="Increase quantity">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateQuantity(item.productId, item.quantity + 1, item.variantId)
+                          }
+                          className="flex h-7 w-7 items-center justify-center rounded-full border"
+                          disabled={item.quantity >= item.maxStock}
+                          aria-label="Increase quantity"
+                        >
                           <Plus className="h-3 w-3" />
                         </button>
-                        <button type="button" onClick={() => removeItem(item.productId, item.variantId)} className="ml-auto text-xs text-[#6B7280] hover:text-[#FF3F7F]">Remove</button>
+                        <button
+                          type="button"
+                          onClick={() => removeItem(item.productId, item.variantId)}
+                          className="ml-auto text-xs text-[var(--sf-muted)] hover:text-[var(--sf-primary)]"
+                        >
+                          Remove
+                        </button>
                       </div>
                     )}
                   </div>
@@ -226,15 +305,24 @@ export function CartDrawer() {
           )}
         </div>
 
-        {items.length > 0 && (
-          <div className="border-t border-[#22171C]/5 px-4 py-4">
-            <div className="rounded-xl border border-dashed border-[#22171C]/10 px-3 py-2 text-xs text-[#6B7280]">
+        {items.length > 0 ? (
+          <div className="shrink-0 border-t border-[var(--sf-border)] px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="rounded-xl border border-dashed border-[var(--sf-border)] px-3 py-2 text-xs text-[var(--sf-muted)]">
               Coupon code — coming soon
             </div>
             <div className="mt-4 space-y-1.5 text-sm">
-              <div className="flex justify-between"><span className="text-[#6B7280]">Subtotal</span><span>{formatBDT(subtotal)}</span></div>
-              <div className="flex justify-between"><span className="text-[#6B7280]">Delivery</span><span>{deliveryCharge === 0 ? 'Free' : formatBDT(deliveryCharge)}</span></div>
-              <div className="flex justify-between pt-2 text-base font-semibold"><span>Total</span><span className="text-[#FF3F7F]">{formatBDT(total)}</span></div>
+              <div className="flex justify-between">
+                <span className="text-[var(--sf-muted)]">Subtotal</span>
+                <span>{formatBDT(subtotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--sf-muted)]">Delivery</span>
+                <span>{deliveryCharge === 0 ? 'Free' : formatBDT(deliveryCharge)}</span>
+              </div>
+              <div className="flex justify-between pt-2 text-base font-semibold">
+                <span>Total</span>
+                <span className="text-[var(--sf-primary)]">{formatBDT(total)}</span>
+              </div>
             </div>
             {blocked ? (
               <>
@@ -247,11 +335,13 @@ export function CartDrawer() {
               </>
             ) : (
               <Link to="/checkout" onClick={closeCart}>
-                <Button className="mt-4 w-full rounded-full" size="lg">Checkout</Button>
+                <Button className="mt-4 w-full rounded-full" size="lg">
+                  Checkout
+                </Button>
               </Link>
             )}
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   )

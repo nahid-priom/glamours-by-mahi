@@ -1,6 +1,7 @@
-import { Heart, Loader2, Minus, Plus, ShoppingBag, Star } from 'lucide-react'
+import { Heart, Loader2, Minus, Plus, ShoppingBag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatBDT } from '@/lib/format'
+import { ProductRatingLine } from '@/features/product-reviews/components/ProductRatingLine'
 import { cn } from '@/lib/utils'
 import type { StorefrontProduct } from '../storefront.types'
 import {
@@ -68,27 +69,13 @@ export function ProductInfoPanel({
           SKU: {variant?.sku ?? product.sku}
         </p>
 
-        {getDisplayReviewCount(product) > 0 && getDisplayRating(product) > 0 ? (
-          <div className="mt-4 flex items-center gap-2 text-sm text-[var(--sf-muted)]">
-            <div className="flex items-center gap-0.5" aria-hidden>
-              {Array.from({ length: 5 }).map((_, index) => (
-                <Star
-                  key={index}
-                  className={cn(
-                    'h-3.5 w-3.5',
-                    index < Math.floor(getDisplayRating(product))
-                      ? 'fill-amber-400 text-amber-400'
-                      : 'fill-[#E5E7EB] text-[#E5E7EB]',
-                  )}
-                />
-              ))}
-            </div>
-            <span className="font-medium text-[var(--sf-ink)]">
-              {getDisplayRating(product).toFixed(1)}
-            </span>
-            <span>({getDisplayReviewCount(product)} reviews)</span>
-          </div>
-        ) : null}
+        <div className="mt-4">
+          <ProductRatingLine
+            rating={getDisplayRating(product)}
+            count={getDisplayReviewCount(product)}
+            className="gap-2 text-sm"
+          />
+        </div>
 
         <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-3xl font-bold text-[var(--sf-ink)]">{formatBDT(displayPrice)}</span>

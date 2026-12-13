@@ -1,25 +1,42 @@
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ProductCarousel } from './ProductCarousel'
 import { storefrontService } from '../storefront.service'
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed'
 
+/** Below-the-fold carousels — only fetch after the block nears the viewport. */
 export function RecommendedProducts() {
-  const { ids, resolveProducts } = useRecentlyViewed()
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [enabled, setEnabled] = useState(false)
+  const { ids } = useRecentlyViewed()
 
-  const { data: catalog = [] } = useQuery({
-    queryKey: ['storefront', 'catalog-all'],
-    queryFn: async () => {
-      const result = await storefrontService.getShopProducts({ page: 1, pageSize: 200 })
-      return result.products
-    },
-    staleTime: 120_000,
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el || enabled) return
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setEnabled(true)
+          obs.disconnect()
+        }
+      },
+      { rootMargin: '280px' },
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [enabled])
+
+  const { data: recentlyViewed = [] } = useQuery({
+    queryKey: ['storefront', 'recently-viewed', ids],
+    queryFn: () => storefrontService.getProductsByIds(ids, 8),
+    enabled: enabled && ids.length > 0,
+    staleTime: 60_000,
   })
-
-  const recentlyViewed = resolveProducts(catalog, 8)
 
   const { data: recentlyAdded = [] } = useQuery({
     queryKey: ['storefront', 'recently-added'],
     queryFn: () => storefrontService.getRecentlyAdded(8),
+    enabled,
     staleTime: 60_000,
   })
 
@@ -35,36 +52,42 @@ export function RecommendedProducts() {
         return true
       })
     },
+    enabled,
     staleTime: 60_000,
   })
 
   return (
-    <div className="mt-16 space-y-14 border-t border-[#22171C]/5 pt-14 sm:mt-20 sm:pt-16">
-      {recentlyViewed.length > 0 && (
-        <ProductCarousel
-          subtitle="Your History"
-          title="Recently Viewed"
-          products={recentlyViewed}
-        />
-      )}
+    <div
+      ref={rootRef}
+      className="mt-16 min-h-[4rem] space-y-14 border-t border-[#22171C]/5 pt-14 sm:mt-20 sm:pt-16"
+    >
+      {!enabled ? null : (
+        <>
+          {recentlyViewed.length > 0 && (
+            <ProductCarousel
+              subtitle="Your History"
+              title="Recently Viewed"
+              products={recentlyViewed}
+            />
+          )}
 
-      {recentlyAdded.length > 0 && (
-        <ProductCarousel
-          subtitle="Just Dropped"
-          title="Recently Added"
-          products={recentlyAdded}
-        />
-      )}
+          {recentlyAdded.length > 0 && (
+            <ProductCarousel
+              subtitle="Just Dropped"
+              title="Recently Added"
+              products={recentlyAdded}
+            />
+          )}
 
-      {recommended.length > 0 && (
-        <ProductCarousel
-          subtitle="Curated For You"
-          title="Recommended For You"
-          products={recommended}
-        />
+          {recommended.length > 0 && (
+            <ProductCarousel
+              subtitle="Curated For You"
+              title="Recommended For You"
+              products={recommended}
+            />
+          )}
+        </>
       )}
-
-      {ids.length === 0 && recentlyAdded.length === 0 && recommended.length === 0 && null}
     </div>
   )
 }

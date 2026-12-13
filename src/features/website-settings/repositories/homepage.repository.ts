@@ -8,6 +8,7 @@ import {
 import type {
   BeautyGuideItem,
   CustomHomepageSection,
+  CustomerTalkSettings,
   HomepageSettings,
   HomepageSettingsInput,
   PromoBannerItem,
@@ -16,6 +17,7 @@ import type {
 } from '../types/homepage.types'
 import {
   MAX_PROMO_BANNERS,
+  createDefaultCustomerTalk,
   createEmptyBeautyGuide,
   createEmptyCustomSection,
   createEmptyPromoBanner,
@@ -66,6 +68,7 @@ type RawRow = {
   shop_by_styles?: unknown
   beauty_guide_enabled?: boolean | null
   beauty_guides?: unknown
+  customer_talk?: unknown
   product_badge_definitions?: unknown
   product_badge_assignments?: unknown
 }
@@ -235,6 +238,21 @@ function normalizeBeautyGuides(raw: unknown): BeautyGuideItem[] {
     .filter((g): g is BeautyGuideItem => Boolean(g))
 }
 
+function normalizeCustomerTalk(raw: unknown): CustomerTalkSettings {
+  const base = createDefaultCustomerTalk()
+  if (!raw || typeof raw !== 'object') return base
+  const row = raw as Record<string, unknown>
+  const whatsapp = typeof row.whatsapp === 'string' ? row.whatsapp.trim() : ''
+  const phone = typeof row.phone === 'string' ? row.phone.trim() : ''
+  const messenger = typeof row.messenger === 'string' ? row.messenger.trim() : ''
+  return {
+    enabled: row.enabled !== false,
+    whatsapp,
+    phone,
+    messenger,
+  }
+}
+
 function defaults(orgId: string): HomepageSettings {
   return {
     id: null,
@@ -270,6 +288,7 @@ function defaults(orgId: string): HomepageSettings {
     shopByStyles: [],
     beautyGuideEnabled: false,
     beautyGuides: [],
+    customerTalk: createDefaultCustomerTalk(),
     productBadgeDefinitions: DEFAULT_PRODUCT_BADGES.map((b) => ({ ...b })),
     productBadgeAssignments: {},
   }
@@ -328,6 +347,7 @@ function mapRow(row: RawRow): HomepageSettings {
     shopByStyles: normalizeShopByStyles(row.shop_by_styles),
     beautyGuideEnabled: row.beauty_guide_enabled === true,
     beautyGuides: normalizeBeautyGuides(row.beauty_guides),
+    customerTalk: normalizeCustomerTalk(row.customer_talk),
     productBadgeDefinitions,
     productBadgeAssignments: normalizeBadgeAssignments(
       row.product_badge_assignments,
@@ -369,6 +389,7 @@ function toPublic(settings: HomepageSettings): PublicHomepageSettings {
     shopByStyles: settings.shopByStyles,
     beautyGuideEnabled: settings.beautyGuideEnabled,
     beautyGuides: settings.beautyGuides,
+    customerTalk: settings.customerTalk,
     productBadgeDefinitions: settings.productBadgeDefinitions,
     productBadgeAssignments: settings.productBadgeAssignments,
   }
@@ -453,6 +474,7 @@ export async function saveHomepageSettings(
     shop_by_styles: normalizeShopByStyles(input.shopByStyles),
     beauty_guide_enabled: input.beautyGuideEnabled === true,
     beauty_guides: normalizeBeautyGuides(input.beautyGuides),
+    customer_talk: normalizeCustomerTalk(input.customerTalk),
     product_badge_definitions: productBadgeDefinitions,
     product_badge_assignments: productBadgeAssignments,
     updated_by: userId,
@@ -464,30 +486,61 @@ export async function saveHomepageSettings(
     .eq('organization_id', orgId)
     .maybeSingle()
 
-  if (existing?.id) {
-    const { data, error } = await db
+  const write = async (body: Record<string, unknown>) => {
+    if (existing?.id) {
+      return db
+        .from('website_homepage_settings')
+        .update(body)
+        .eq('id', existing.id)
+        .select('*')
+        .single()
+    }
+    return db
       .from('website_homepage_settings')
-      .update(payload)
-      .eq('id', existing.id)
+      .insert({ ...body, created_by: userId })
       .select('*')
       .single()
-    if (error) throw error
-    return mapRow(data as RawRow)
   }
 
-  const { data, error } = await db
-    .from('website_homepage_settings')
-    .insert({ ...payload, created_by: userId })
-    .select('*')
-    .single()
-  if (error) throw error
-  return mapRow(data as RawRow)
+  let result = await write(payload)
+  if (
+    result.error &&
+    (String(result.error.message ?? '').includes('customer_talk') ||
+      result.error.code === 'PGRST204')
+  ) {
+    const { customer_talk: _talk, ...withoutTalk } = payload
+    result = await write(withoutTalk)
+    if (!result.error && result.data) {
+      return {
+        ...mapRow(result.data as RawRow),
+        customerTalk: normalizeCustomerTalk(input.customerTalk),
+      }
+    }
+  }
+
+  if (result.error) throw result.error
+  return mapRow(result.data as RawRow)
 }
 
 export async function fetchPublicHomepageSettings(): Promise<PublicHomepageSettings> {
   try {
     const orgId = await resolveStorefrontOrgId()
-    const { data, error } = await db
+    const full = await db
+      .from('website_homepage_settings')
+      .select(
+        'categories_enabled, categories_title, category_ids, best_selling_enabled, best_selling_title, best_selling_description, best_selling_product_ids, new_arrivals_enabled, new_arrivals_title, new_arrivals_description, new_arrivals_product_ids, trending_enabled, trending_title, trending_description, trending_product_ids, featured_enabled, featured_title, featured_description, featured_product_ids, promo_banner_enabled, promo_banners, promo_banner_desktop_path, promo_banner_mobile_path, promo_banner_link_url, promo_banner_alt, flash_enabled, flash_title, flash_subtitle, flash_ends_at, flash_link_url, custom_sections, shop_by_style_enabled, shop_by_styles, beauty_guide_enabled, beauty_guides, customer_talk, product_badge_definitions, product_badge_assignments, organization_id',
+      )
+      .eq('organization_id', orgId)
+      .maybeSingle()
+
+    if (!full.error && full.data) {
+      return toPublic(
+        mapRow({ ...(full.data as RawRow), id: 'public', organization_id: orgId }),
+      )
+    }
+
+    // customer_talk migration not applied yet
+    const legacy = await db
       .from('website_homepage_settings')
       .select(
         'categories_enabled, categories_title, category_ids, best_selling_enabled, best_selling_title, best_selling_description, best_selling_product_ids, new_arrivals_enabled, new_arrivals_title, new_arrivals_description, new_arrivals_product_ids, trending_enabled, trending_title, trending_description, trending_product_ids, featured_enabled, featured_title, featured_description, featured_product_ids, promo_banner_enabled, promo_banners, promo_banner_desktop_path, promo_banner_mobile_path, promo_banner_link_url, promo_banner_alt, flash_enabled, flash_title, flash_subtitle, flash_ends_at, flash_link_url, custom_sections, shop_by_style_enabled, shop_by_styles, beauty_guide_enabled, beauty_guides, product_badge_definitions, product_badge_assignments, organization_id',
@@ -495,8 +548,10 @@ export async function fetchPublicHomepageSettings(): Promise<PublicHomepageSetti
       .eq('organization_id', orgId)
       .maybeSingle()
 
-    if (error || !data) return toPublic(defaults(orgId))
-    return toPublic(mapRow({ ...(data as RawRow), id: 'public', organization_id: orgId }))
+    if (legacy.error || !legacy.data) return toPublic(defaults(orgId))
+    return toPublic(
+      mapRow({ ...(legacy.data as RawRow), id: 'public', organization_id: orgId }),
+    )
   } catch {
     return toPublic(defaults('public'))
   }
