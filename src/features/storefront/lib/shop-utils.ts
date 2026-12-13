@@ -4,12 +4,17 @@ import type { StorefrontFilters } from '../storefront.types'
 export const DEFAULT_SHOP_FILTERS: StorefrontFilters = {
   sort: 'newest',
   category: 'all',
+  collection: null,
+  styleId: null,
   style: 'all',
   pageSize: 24,
 }
 
 export function getCategoryLabel(slug: string): string {
-  return STOREFRONT_CATEGORIES.find((c) => c.slug === slug)?.label ?? slug.replace(/-/g, ' ')
+  return (
+    STOREFRONT_CATEGORIES.find((c) => c.slug === slug)?.label ??
+    slug.replace(/-/g, ' ')
+  )
 }
 
 export function countActiveFilters(filters: StorefrontFilters): number {

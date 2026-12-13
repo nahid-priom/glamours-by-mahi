@@ -31,13 +31,10 @@ export function AccountOverviewPage() {
     enabled: phone.length >= 11,
   })
 
-  const wishlistSlugs = [...wishlistIds]
+  const wishlistIdList = [...wishlistIds]
   const { data: wishlistProducts = [] } = useQuery({
-    queryKey: ['account', 'wishlist-preview', wishlistSlugs],
-    queryFn: async () => {
-      const all = await storefrontService.getShopProducts({ pageSize: 200 })
-      return all.products.filter((p) => wishlistIds.has(p.id)).slice(0, 4)
-    },
+    queryKey: ['account', 'wishlist-preview', wishlistIdList],
+    queryFn: () => storefrontService.getProductsByIds(wishlistIdList, 4),
     enabled: wishlistIds.size > 0,
   })
 

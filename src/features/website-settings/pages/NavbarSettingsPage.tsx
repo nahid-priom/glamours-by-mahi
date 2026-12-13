@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2, Plus, Save, Trash2 } from 'lucide-react'
 import { listCategories } from '@/features/products/repositories/catalog.repository'
 import { cn } from '@/lib/utils'
-import { getDefaultNavbarNavLinks } from '../lib/default-nav-links'
 import { navbarService } from '../services/navbar.service'
 import { NavbarLinkIconUploader } from '../components/NavbarLinkIconUploader'
 import { WebsiteTabs } from './WebsiteSettingsPage'
@@ -42,6 +41,17 @@ export function NavbarSettingsPage() {
             .filter((c) => (c as { show_in_menu?: boolean | null }).show_in_menu !== false)
             .map((c) => c.id)
 
+    // Only strip bare fixed routes (Home `/`, Shop `/shop`).
+    // Keep `/shop?…` custom links — those are valid nav items.
+    const navLinks = (settings.navLinks ?? []).filter((l) => {
+      const href = l.href.trim()
+      const path = (href.split('?')[0] ?? href).replace(/\/$/, '') || '/'
+      const hasQuery = href.includes('?')
+      if (path === '/') return false
+      if (path === '/shop' && !hasQuery) return false
+      return true
+    })
+
     setForm({
       locationText: settings.locationText,
       phone: settings.phone,
@@ -50,8 +60,7 @@ export function NavbarSettingsPage() {
       youtubeUrl: settings.youtubeUrl,
       tiktokUrl: settings.tiktokUrl,
       menuCategoryIds: fromFlags,
-      navLinks:
-        settings.navLinks?.length > 0 ? settings.navLinks : getDefaultNavbarNavLinks(),
+      navLinks,
     })
   }, [settings, categoriesPage])
 
@@ -92,7 +101,8 @@ export function NavbarSettingsPage() {
         {
           id,
           label: 'New link',
-          href: '/shop',
+          // Not bare `/shop` — that path is reserved for the fixed Shop link.
+          href: '/shop?collection=new-arrivals',
           iconUrl: mahiCategoryIcons.specialOffer,
           iconPath: null,
         },
@@ -188,7 +198,7 @@ export function NavbarSettingsPage() {
               <div>
                 <h2 className="font-serif text-xl text-[var(--sf-ink)]">3rd section — Nav links</h2>
                 <p className="mt-1 text-sm text-[var(--sf-muted)]">
-                  Home is fixed. Customize the links after Home (name, image, URL).
+                  Home and Shop are fixed. Customize the links after them (name, image, URL).
                 </p>
               </div>
               <button
@@ -200,15 +210,20 @@ export function NavbarSettingsPage() {
               </button>
             </div>
 
-            {/* Fixed Home */}
-            <div className="mt-4 rounded-xl border border-dashed border-[var(--sf-border)] bg-[#FFF8FA] px-4 py-3">
+            {/* Fixed Home + Shop */}
+            <div className="mt-4 space-y-2 rounded-xl border border-dashed border-[var(--sf-border)] bg-[#FFF8FA] px-4 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sf-muted)]">
                 Fixed
               </p>
-              <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
+              <div className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="font-bold text-[var(--sf-ink)]">Home</span>
                 <span className="text-[var(--sf-muted)]">→ always goes to</span>
                 <code className="rounded bg-white px-2 py-0.5 text-xs">/</code>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <span className="font-bold text-[var(--sf-ink)]">Shop</span>
+                <span className="text-[var(--sf-muted)]">→ always goes to</span>
+                <code className="rounded bg-white px-2 py-0.5 text-xs">/shop</code>
               </div>
             </div>
 

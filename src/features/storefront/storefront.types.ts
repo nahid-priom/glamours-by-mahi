@@ -101,16 +101,24 @@ export type StorefrontCollection =
   | 'best-selling'
   | 'new-arrivals'
   | 'trending'
+  | 'featured'
 
 export interface StorefrontFilters {
   search?: string
-  category?: StorefrontCategorySlug | 'all'
+  /** Real catalog category slug, or `all`. */
+  category?: StorefrontCategorySlug | string | 'all'
   /**
    * Explicit set of category/subcategory slugs to match (self + active
    * descendants). Used by the DB-driven category route so a parent category
    * includes its children. Takes precedence over `category` when present.
    */
   categorySlugs?: string[]
+  /**
+   * Real catalog category UUID for server-side RPC filtering
+   * (`get_storefront_catalog_page.p_category_id`). Prefer this over
+   * `categorySlugs` when available so Shop/POS-style page loads stay fast.
+   */
+  categoryId?: string | null
   /** Homepage curated sections — View All shows only those products. */
   collection?: StorefrontCollection | null
   /** Shop by Style card id — shows products selected for that style. */

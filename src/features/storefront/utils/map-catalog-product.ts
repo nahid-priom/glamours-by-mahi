@@ -2,7 +2,7 @@ import type { StorefrontCategorySlug } from '@/lib/constants'
 import { ECOMMERCE_STORE_ID, ECOMMERCE_STORE_NAME } from '@/lib/constants'
 import { PRODUCT_PLACEHOLDER } from '@/lib/images/image-utils'
 import type { CatalogProductRow } from '../repositories/storefront-catalog.repository'
-import { resolveCatalogImageUrls } from '../repositories/storefront-catalog.repository'
+import { resolveStorefrontImageUrlMap } from '../repositories/storefront-catalog.repository'
 import type { StorefrontProduct } from '../storefront.types'
 import { createProductSlug } from './product-slug'
 
@@ -36,7 +36,7 @@ function resolveCategorySlug(row: CatalogProductRow): StorefrontCategorySlug {
   return 'new-arrival'
 }
 
-function buildVariantOptions(
+function collectVariantMeta(
   row: CatalogProductRow,
   imageUrlByPath: Map<string, string>,
 ) {
@@ -73,7 +73,24 @@ function toFilterSlug(value: string | null | undefined): string | null {
   return slug || null
 }
 
-export async function mapCatalogToStorefront(row: CatalogProductRow): Promise<StorefrontProduct> {
+function pathsForRow(row: CatalogProductRow): string[] {
+  const productPaths = row.productImagePaths.length
+    ? row.productImagePaths
+    : row.galleryPaths.length
+      ? row.galleryPaths
+      : row.coverPath
+        ? [row.coverPath]
+        : []
+  const variantPaths = row.variants
+    .map((v) => v.imagePath)
+    .filter((p): p is string => Boolean(p))
+  return [...productPaths, ...variantPaths]
+}
+
+function mapRowWithUrls(
+  row: CatalogProductRow,
+  imageUrlByPath: Map<string, string>,
+): StorefrontProduct {
   const sku = row.base_sku ?? row.variants[0]?.sku ?? row.id.slice(0, 8)
   const slug = createProductSlug(row.name, sku)
   const category = resolveCategorySlug(row)
@@ -89,31 +106,18 @@ export async function mapCatalogToStorefront(row: CatalogProductRow): Promise<St
       : row.coverPath
         ? [row.coverPath]
         : []
-  const variantPaths = row.variants.map((v) => v.imagePath).filter((p): p is string => Boolean(p))
-  const uniquePaths = [...new Set([...productPaths, ...variantPaths])]
-  const resolvedPairs = await Promise.all(
-    uniquePaths.map(async (path) => {
-      const [url] = await resolveCatalogImageUrls([path])
-      return [path, url] as const
-    }),
-  )
-  const imageUrlByPath = new Map<string, string>()
-  for (const [path, url] of resolvedPairs) {
-    if (url) imageUrlByPath.set(path, url)
-  }
 
   const imageUrls = productPaths
     .map((path) => imageUrlByPath.get(path))
     .filter((url): url is string => Boolean(url))
 
-  // DB images only. Missing media uses the brand placeholder — never local demo PNGs.
   const coverImage = imageUrls[0] ?? PRODUCT_PLACEHOLDER
   const hoverImage = imageUrls[1] ?? coverImage
   const gallery = imageUrls.length > 0 ? imageUrls : [PRODUCT_PLACEHOLDER]
-
-  const variantMeta = buildVariantOptions(row, imageUrlByPath)
+  const variantMeta = collectVariantMeta(row, imageUrlByPath)
   const createdAt = row.created_at
-  const isRecent = Date.now() - new Date(createdAt).getTime() < 1000 * 60 * 60 * 24 * 30
+  const isRecent =
+    Date.now() - new Date(createdAt).getTime() < 1000 * 60 * 60 * 24 * 30
 
   return {
     id: row.id,
@@ -124,15 +128,12 @@ export async function mapCatalogToStorefront(row: CatalogProductRow): Promise<St
     store_id: ECOMMERCE_STORE_ID,
     store_name: ECOMMERCE_STORE_NAME,
     status: !row.is_active ? 'inactive' : stock > 0 ? 'active' : 'out_of_stock',
-    created_at: row.created_at,
+    created_at: createdAt,
     updated_at: row.updated_at,
     deleted_at: null,
     slug,
     category,
-    // Keep real DB category name for cards (avoid fake “New Arrival” labels).
     catalogCategory: row.category?.name?.trim() || '',
-    // Include DB category/subcategory slugs so mega-menu links
-    // (/shop?category=<slug>) match products via the tag filter.
     tags: [
       ...new Set(
         [
@@ -165,4 +166,19 @@ export async function mapCatalogToStorefront(row: CatalogProductRow): Promise<St
     catalogColors: variantMeta.colors,
     hasVariants: row.has_variants,
   }
+}
+
+export async function mapCatalogToStorefront(
+  row: CatalogProductRow,
+): Promise<StorefrontProduct> {
+  const urlMap = await resolveStorefrontImageUrlMap(pathsForRow(row))
+  return mapRowWithUrls(row, urlMap)
+}
+
+/** Map many rows with one batched signed-URL resolve (cached ~50 min). */
+export async function mapCatalogRowsToStorefront(
+  rows: CatalogProductRow[],
+): Promise<StorefrontProduct[]> {
+  const urlMap = await resolveStorefrontImageUrlMap(rows.flatMap(pathsForRow))
+  return rows.map((row) => mapRowWithUrls(row, urlMap))
 }

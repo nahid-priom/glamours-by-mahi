@@ -7,6 +7,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react'
+import { AppDateField } from '@/components/date-picker'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -192,13 +193,14 @@ export function BeautyGuideFields({
                     </div>
                     <div>
                       <Label>Date</Label>
-                      <Input
+                      <AppDateField
+                        id={`beauty-guide-date-${guide.id}`}
                         className="mt-1"
-                        type="date"
                         value={guide.publishedAt?.slice(0, 10) || ''}
-                        onChange={(e) =>
-                          updateGuide(guide.id, { publishedAt: e.target.value })
+                        onChange={(ymd) =>
+                          updateGuide(guide.id, { publishedAt: ymd })
                         }
+                        clearable
                       />
                     </div>
                   </div>

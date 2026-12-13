@@ -16,12 +16,16 @@ import { FlashSaleFields } from '../components/FlashSaleFields'
 import { CustomSectionsFields } from '../components/CustomSectionsFields'
 import { ShopByStyleFields } from '../components/ShopByStyleFields'
 import { BeautyGuideFields } from '../components/BeautyGuideFields'
+import { CustomerTalkFields } from '../components/CustomerTalkFields'
 import {
   ensureHotBadgeOnProducts,
   productIdsWithHotBadge,
 } from '../lib/default-product-badges'
 import { WebsiteTabs } from './WebsiteSettingsPage'
-import type { HomepageSettingsInput } from '../types/homepage.types'
+import {
+  createDefaultCustomerTalk,
+  type HomepageSettingsInput,
+} from '../types/homepage.types'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -256,6 +260,7 @@ export function HomepageSectionsPage() {
       shopByStyles: settings.shopByStyles ?? [],
       beautyGuideEnabled: settings.beautyGuideEnabled === true,
       beautyGuides: settings.beautyGuides ?? [],
+      customerTalk: settings.customerTalk ?? createDefaultCustomerTalk(),
       productBadgeDefinitions: settings.productBadgeDefinitions ?? [],
       productBadgeAssignments: settings.productBadgeAssignments ?? {},
     })
@@ -446,6 +451,18 @@ export function HomepageSectionsPage() {
         ? `${form.beautyGuides.filter((g) => g.headline && g.imagePath).length} guides live`
         : 'Enabled — add guides with image + headline'
       : 'Hidden on homepage'
+    : undefined
+
+  const customerTalkSummary = form
+    ? form.customerTalk?.enabled
+      ? [
+          form.customerTalk.whatsapp && 'WhatsApp',
+          form.customerTalk.phone && 'Phone',
+          form.customerTalk.messenger && 'Messenger',
+        ]
+          .filter(Boolean)
+          .join(' · ') || 'Enabled — add contact links'
+      : 'Hidden on storefront'
     : undefined
 
   const flashSummary = form
@@ -855,6 +872,21 @@ export function HomepageSectionsPage() {
             footer={saveFooter}
           >
             <BeautyGuideFields form={form} setForm={setForm} />
+          </HomepageSectionAccordion>
+
+          <HomepageSectionAccordion
+            sectionLabel="Contact"
+            title="Customer Talk"
+            summary={customerTalkSummary}
+            open={openSection === 'customer-talk'}
+            onToggle={() =>
+              setOpenSection((prev) =>
+                prev === 'customer-talk' ? null : 'customer-talk',
+              )
+            }
+            footer={saveFooter}
+          >
+            <CustomerTalkFields form={form} setForm={setForm} />
           </HomepageSectionAccordion>
         </div>
       )}

@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { ArrowUpDown, Grid2X2, Grid3X3, Search, SlidersHorizontal, X } from 'lucide-react'
-import { STOREFRONT_CATEGORIES } from '@/lib/constants'
 import { cn } from '@/lib/utils'
-import type { StorefrontFilters } from '../storefront.types'
+import type { StorefrontCollection, StorefrontFilters } from '../storefront.types'
 import { countActiveFilters, DEFAULT_SHOP_FILTERS, formatShowingRange } from '../lib/shop-utils'
+import { SHOP_COLLECTION_OPTIONS } from '../lib/shop-filter-url'
+import { fetchShopFilterCategories } from '../repositories/menu-categories.repository'
 import { FilterDrawer } from './FilterDrawer'
+import { ShopFilterSelect } from './ShopFilterSelect'
 
 export type GridViewMode = 'grid' | 'large'
 
@@ -37,8 +40,30 @@ export function ProductToolbar({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [drawerFocus, setDrawerFocus] = useState<'filter' | 'sort'>('filter')
   const [searchInput, setSearchInput] = useState(filters.search ?? '')
+  const { data: shopCategories = [] } = useQuery({
+    queryKey: ['storefront', 'shop-filter-categories'],
+    queryFn: fetchShopFilterCategories,
+    staleTime: 5 * 60 * 1000,
+  })
   const activeCount = countActiveFilters(filters)
   const pageSize = filters.pageSize ?? 24
+
+  const categoryOptions = useMemo(() => {
+    const options: { value: string; label: string; hint?: string }[] = [
+      { value: 'all', label: 'All Categories' },
+    ]
+    for (const cat of shopCategories) {
+      options.push({ value: cat.slug, label: cat.name })
+      for (const child of cat.children) {
+        options.push({
+          value: child.slug,
+          label: child.name,
+          hint: cat.name,
+        })
+      }
+    }
+    return options
+  }, [shopCategories])
 
   useEffect(() => {
     setSearchInput(filters.search ?? '')
@@ -64,29 +89,50 @@ export function ProductToolbar({
   return (
     <>
       <div className="sticky top-[72px] z-40 -mx-4 mb-6 px-4 sm:-mx-6 sm:px-6 lg:top-[76px]">
-        <div className="rounded-2xl border border-[#22171C]/8 bg-white shadow-sm">
+        <div className="rounded-2xl border border-[var(--sf-border)] bg-white shadow-sm">
           {/* Desktop toolbar */}
           <div className="hidden min-h-[72px] items-center gap-3 px-4 py-3 lg:flex xl:px-5">
-            <ToolbarSelect
+            <ShopFilterSelect
               label="Category"
               value={filters.category ?? 'all'}
-              onChange={(v) => onChange({ ...filters, category: v as StorefrontFilters['category'], page: 1 })}
-              options={[
-                { value: 'all', label: 'All' },
-                ...STOREFRONT_CATEGORIES.map((c) => ({ value: c.slug, label: c.label })),
-              ]}
+              onChange={(v) =>
+                onChange({
+                  ...filters,
+                  category: v,
+                  page: 1,
+                })
+              }
+              options={categoryOptions}
+              searchable
+              searchPlaceholder="Search categories…"
+              wide
             />
 
-            <ToolbarSelect
+            <ShopFilterSelect
+              label="Collection"
+              value={filters.collection ?? 'all'}
+              onChange={(v) =>
+                onChange({
+                  ...filters,
+                  collection: v === 'all' ? null : (v as StorefrontCollection),
+                  page: 1,
+                })
+              }
+              options={SHOP_COLLECTION_OPTIONS}
+            />
+
+            <ShopFilterSelect
               label="Sort"
               value={filters.sort ?? 'newest'}
-              onChange={(v) => onChange({ ...filters, sort: v as StorefrontFilters['sort'], page: 1 })}
-              options={SORT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              onChange={(v) =>
+                onChange({ ...filters, sort: v as StorefrontFilters['sort'], page: 1 })
+              }
+              options={SORT_OPTIONS}
             />
 
             <div className="flex items-end gap-2">
               <div>
-                <span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+                <span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--sf-muted)]">
                   Price
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -102,9 +148,9 @@ export function ProductToolbar({
                         page: 1,
                       })
                     }
-                    className="w-20 rounded-lg border border-[#22171C]/10 px-2.5 py-2 text-xs outline-none focus:border-[#22171C]/25"
+                    className="w-20 rounded-xl border border-[var(--sf-border)] px-2.5 py-2 text-xs outline-none focus:border-[var(--sf-primary)]"
                   />
-                  <span className="text-[#6B7280]">–</span>
+                  <span className="text-[var(--sf-muted)]">–</span>
                   <input
                     type="number"
                     min={0}
@@ -117,20 +163,20 @@ export function ProductToolbar({
                         page: 1,
                       })
                     }
-                    className="w-20 rounded-lg border border-[#22171C]/10 px-2.5 py-2 text-xs outline-none focus:border-[#22171C]/25"
+                    className="w-20 rounded-xl border border-[var(--sf-border)] px-2.5 py-2 text-xs outline-none focus:border-[var(--sf-primary)]"
                   />
                 </div>
               </div>
             </div>
 
             <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sf-primary)]" />
               <input
                 type="search"
                 placeholder="Search products..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full rounded-xl border border-[#22171C]/10 bg-[#FFF9FB]/60 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-[#22171C]/20 focus:bg-white"
+                className="w-full rounded-xl border border-[var(--sf-border)] bg-[#FFF9FB]/60 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-[var(--sf-primary)] focus:bg-white"
               />
             </div>
 
@@ -138,11 +184,11 @@ export function ProductToolbar({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-[#22171C]/10 px-3 py-2 text-xs font-medium text-[#6B7280] transition hover:border-[#FF3F7F]/30 hover:text-[#FF3F7F]"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sf-border)] px-3 py-2 text-xs font-medium text-[var(--sf-muted)] transition hover:border-[var(--sf-primary)]/40 hover:text-[var(--sf-primary)]"
               >
                 <X className="h-3.5 w-3.5" />
                 Clear
-                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF3F7F] px-1 text-[10px] font-bold text-white">
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--sf-primary)] px-1 text-[10px] font-bold text-white">
                   {activeCount}
                 </span>
               </button>
@@ -155,12 +201,12 @@ export function ProductToolbar({
               <button
                 type="button"
                 onClick={() => openDrawer('filter')}
-                className="relative flex items-center gap-2 rounded-full border border-[#22171C]/10 bg-[#FFF9FB] px-4 py-2 text-xs font-medium"
+                className="relative flex items-center gap-2 rounded-full border border-[var(--sf-border)] bg-[#FFF9FB] px-4 py-2 text-xs font-medium"
               >
                 <SlidersHorizontal className="h-4 w-4" />
                 Filter
                 {activeCount > 0 && (
-                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF3F7F] px-1 text-[9px] font-bold text-white">
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--sf-primary)] px-1 text-[9px] font-bold text-white">
                     {activeCount}
                   </span>
                 )}
@@ -168,20 +214,20 @@ export function ProductToolbar({
               <button
                 type="button"
                 onClick={() => openDrawer('sort')}
-                className="flex items-center gap-2 rounded-full border border-[#22171C]/10 bg-[#FFF9FB] px-4 py-2 text-xs font-medium"
+                className="flex items-center gap-2 rounded-full border border-[var(--sf-border)] bg-[#FFF9FB] px-4 py-2 text-xs font-medium"
               >
                 <ArrowUpDown className="h-4 w-4" />
                 Sort
               </button>
             </div>
             <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6B7280]" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--sf-primary)]" />
               <input
                 type="search"
                 placeholder="Search..."
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="w-full rounded-full border border-[#22171C]/10 bg-[#FFF9FB]/60 py-2 pl-8 pr-3 text-xs outline-none"
+                className="w-full rounded-full border border-[var(--sf-border)] bg-[#FFF9FB]/60 py-2 pl-8 pr-3 text-xs outline-none"
               />
             </div>
           </div>
@@ -189,34 +235,32 @@ export function ProductToolbar({
 
         {/* Results row */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-[#6B7280] sm:text-sm">
+          <p className="text-xs text-[var(--sf-muted)] sm:text-sm">
             {formatShowingRange(page, pageSize, total, loaded)}
           </p>
 
           <div className="flex items-center gap-3">
             <div className="hidden items-center gap-2 sm:flex">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">Sort</span>
-              <select
+              <ShopFilterSelect
+                label="Sort"
                 value={filters.sort ?? 'newest'}
-                onChange={(e) => onChange({ ...filters, sort: e.target.value as StorefrontFilters['sort'], page: 1 })}
-                className="rounded-lg border border-[#22171C]/10 bg-white px-3 py-1.5 text-xs font-medium outline-none"
-              >
-                {SORT_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) =>
+                  onChange({ ...filters, sort: v as StorefrontFilters['sort'], page: 1 })
+                }
+                options={SORT_OPTIONS}
+              />
             </div>
 
-            <div className="flex items-center rounded-full border border-[#22171C]/10 bg-white p-1">
+            <div className="flex items-center rounded-full border border-[var(--sf-border)] bg-white p-1">
               <button
                 type="button"
                 onClick={() => onViewModeChange('grid')}
                 aria-label="Grid view"
                 className={cn(
                   'rounded-full p-2 transition',
-                  viewMode === 'grid' ? 'bg-[#22171C] text-white' : 'text-[#6B7280] hover:text-[#22171C]',
+                  viewMode === 'grid'
+                    ? 'bg-[var(--sf-ink)] text-white'
+                    : 'text-[var(--sf-muted)] hover:text-[var(--sf-ink)]',
                 )}
               >
                 <Grid3X3 className="h-4 w-4" />
@@ -227,7 +271,9 @@ export function ProductToolbar({
                 aria-label="Large grid view"
                 className={cn(
                   'rounded-full p-2 transition',
-                  viewMode === 'large' ? 'bg-[#22171C] text-white' : 'text-[#6B7280] hover:text-[#22171C]',
+                  viewMode === 'large'
+                    ? 'bg-[var(--sf-ink)] text-white'
+                    : 'text-[var(--sf-muted)] hover:text-[var(--sf-ink)]',
                 )}
               >
                 <Grid2X2 className="h-4 w-4" />
@@ -243,38 +289,8 @@ export function ProductToolbar({
         filters={filters}
         onChange={onChange}
         focus={drawerFocus}
+        categoryOptions={categoryOptions}
       />
     </>
-  )
-}
-
-function ToolbarSelect({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  options: { value: string; label: string }[]
-}) {
-  return (
-    <div className="shrink-0">
-      <span className="mb-1 block text-[9px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-        {label}
-      </span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="rounded-lg border border-[#22171C]/10 bg-white px-3 py-2 text-xs font-medium outline-none focus:border-[#22171C]/25"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </div>
   )
 }

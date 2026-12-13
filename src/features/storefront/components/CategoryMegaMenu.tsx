@@ -112,18 +112,18 @@ export function CategoryMegaMenu({ id, open, categories, onClose, onNavigate }: 
         tabIndex={-1}
       />
 
-      <div className="absolute left-0 right-0 top-full">
+      <div className="absolute left-0 right-0 top-full z-20">
         <div className="sf-container max-w-[1440px]">
           <div
             id={id}
             role="region"
             aria-label="Product categories"
-            className="overflow-hidden rounded-b-2xl border border-t-0 border-[var(--sf-border)] bg-white shadow-2xl"
+            className="flex h-[min(70vh,calc(100dvh-160px))] flex-col overflow-hidden rounded-b-2xl border border-t-0 border-[var(--sf-border)] bg-white shadow-2xl"
           >
-            <div className="grid max-h-[min(560px,calc(100vh-160px))] min-h-[380px] grid-cols-[280px_minmax(0,1fr)]">
+            <div className="grid min-h-0 flex-1 grid-cols-[minmax(220px,280px)_minmax(0,1fr)]">
               <ul
                 ref={listRef}
-                className="overflow-y-auto border-r border-[var(--sf-border)] bg-[var(--sf-bg)] py-2"
+                className="h-full overflow-y-auto overscroll-y-contain border-r border-[var(--sf-border)] bg-[var(--sf-bg)] py-2 [-webkit-overflow-scrolling:touch]"
               >
                 {categories.map((category) => {
                   const isActive = active?.id === category.id
@@ -166,7 +166,7 @@ export function CategoryMegaMenu({ id, open, categories, onClose, onNavigate }: 
                 })}
               </ul>
 
-              <div className="overflow-y-auto p-6">
+              <div className="h-full overflow-y-auto overscroll-y-contain p-6 [-webkit-overflow-scrolling:touch]">
                 {active ? (
                   <>
                     <div className="mb-4 flex items-center justify-between gap-3">

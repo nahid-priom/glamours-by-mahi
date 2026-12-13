@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PRODUCT_PLACEHOLDER } from '@/lib/images/image-utils'
 import { categoryShopUrl } from '../lib/category-links'
@@ -54,9 +55,9 @@ export function HomeCategoriesStrip() {
           <h2 className="font-serif text-2xl font-semibold text-[#4A0E1A] sm:text-3xl">{title}</h2>
           <Link
             to="/shop"
-            className="text-xs font-semibold text-[#FF477E] transition hover:text-[#A6094D] sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#FF477E] bg-white px-4 py-2 text-sm font-semibold text-[#FF477E] shadow-sm transition hover:bg-[#FFF0F5] hover:text-[#A6094D]"
           >
-            View all
+            View All <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
         </div>
 

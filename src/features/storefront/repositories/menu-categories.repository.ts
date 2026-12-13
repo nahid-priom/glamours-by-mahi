@@ -244,6 +244,59 @@ export async function fetchMenuCategories(): Promise<MenuCategory[]> {
   return mapRows((base.data ?? []) as unknown as RawCategoryRow[])
 }
 
+/**
+ * All active categories (+ active subcategories) for the Shop filter.
+ * Unlike the navbar menu, this ignores `show_in_menu` so every sellable
+ * category appears in the Category selector.
+ */
+export async function fetchShopFilterCategories(): Promise<MenuCategory[]> {
+  const orgId = await resolveStorefrontOrgId()
+
+  const enriched = await supabase
+    .from('categories')
+    .select(ENRICHED_SELECT)
+    .eq('organization_id', orgId)
+    .eq('is_active', true)
+    .is('deleted_at', null)
+    .order('sort_order', { ascending: true })
+
+  if (!enriched.error) {
+    return mapShopFilterRows((enriched.data ?? []) as unknown as RawCategoryRow[])
+  }
+
+  const base = await supabase
+    .from('categories')
+    .select(BASE_SELECT)
+    .eq('organization_id', orgId)
+    .eq('is_active', true)
+    .is('deleted_at', null)
+    .order('sort_order', { ascending: true })
+
+  if (base.error) throw base.error
+  return mapShopFilterRows((base.data ?? []) as unknown as RawCategoryRow[])
+}
+
+async function mapShopFilterRows(rows: RawCategoryRow[]): Promise<MenuCategory[]> {
+  return Promise.all(
+    rows.map(async (row) => ({
+      id: row.id,
+      name: row.name,
+      slug: row.slug || toSlug(row.code || row.name),
+      imageUrl: await resolveCategoryImageUrl(row.image_url),
+      icon: row.icon ?? null,
+      description: row.description ?? null,
+      children: (row.subcategories ?? [])
+        .filter((child) => child.is_active && !child.deleted_at)
+        .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+        .map((child) => ({
+          id: child.id,
+          name: child.name,
+          slug: child.slug || toSlug(child.code || child.name),
+        })),
+    })),
+  )
+}
+
 export type HomeCategoryCircle = {
   id: string
   name: string

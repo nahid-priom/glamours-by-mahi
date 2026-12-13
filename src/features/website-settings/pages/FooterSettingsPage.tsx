@@ -4,10 +4,16 @@ import { Check, Loader2, Plus, Save, Trash2 } from 'lucide-react'
 import {
   createEmptyFooterColumn,
   createEmptyFooterLink,
+  createEmptyFooterShowroom,
 } from '../lib/default-footer-content'
 import { footerService } from '../services/footer.service'
 import { WebsiteTabs } from './WebsiteSettingsPage'
-import type { FooterColumn, FooterLink, FooterSettingsInput } from '../types/footer.types'
+import type {
+  FooterColumn,
+  FooterLink,
+  FooterSettingsInput,
+  FooterShowroom,
+} from '../types/footer.types'
 
 const inputClass =
   'w-full rounded-xl border border-[var(--sf-border)] px-3 py-2.5 text-sm outline-none focus:border-[var(--sf-primary)] focus:ring-2 focus:ring-[var(--sf-primary-soft)]'
@@ -29,7 +35,11 @@ export function FooterSettingsPage() {
       address: settings.address,
       phone: settings.phone,
       email: settings.email,
+      facebookUrl: settings.facebookUrl,
+      instagramUrl: settings.instagramUrl,
+      whatsapp: settings.whatsapp,
       columns: settings.columns,
+      showrooms: settings.showrooms ?? [],
     })
   }, [settings])
 
@@ -100,6 +110,61 @@ export function FooterSettingsPage() {
     })
   }
 
+  const updateShowroom = (id: string, patch: Partial<FooterShowroom>) => {
+    if (!form) return
+    setForm({
+      ...form,
+      showrooms: form.showrooms.map((room) =>
+        room.id === id ? { ...room, ...patch } : room,
+      ),
+    })
+  }
+
+  const addShowroom = () => {
+    if (!form) return
+    setForm({ ...form, showrooms: [...form.showrooms, createEmptyFooterShowroom()] })
+  }
+
+  const removeShowroom = (id: string) => {
+    if (!form) return
+    setForm({ ...form, showrooms: form.showrooms.filter((r) => r.id !== id) })
+  }
+
+  const updateShowroomPhone = (id: string, index: number, value: string) => {
+    if (!form) return
+    setForm({
+      ...form,
+      showrooms: form.showrooms.map((room) => {
+        if (room.id !== id) return room
+        const phones = [...room.phones]
+        phones[index] = value
+        return { ...room, phones }
+      }),
+    })
+  }
+
+  const addShowroomPhone = (id: string) => {
+    if (!form) return
+    setForm({
+      ...form,
+      showrooms: form.showrooms.map((room) =>
+        room.id === id ? { ...room, phones: [...room.phones, ''] } : room,
+      ),
+    })
+  }
+
+  const removeShowroomPhone = (id: string, index: number) => {
+    if (!form) return
+    setForm({
+      ...form,
+      showrooms: form.showrooms.map((room) => {
+        if (room.id !== id) return room
+        const phones = room.phones.filter((_, i) => i !== index)
+        return { ...room, phones: phones.length > 0 ? phones : [''] }
+      }),
+    })
+  }
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
       <div>
@@ -146,6 +211,7 @@ export function FooterSettingsPage() {
                   <input
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder="01700-000001"
                     className={inputClass}
                   />
                 </label>
@@ -154,10 +220,178 @@ export function FooterSettingsPage() {
                   <input
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    placeholder="hello@example.com"
                     className={inputClass}
                   />
                 </label>
               </div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-[var(--sf-border)] bg-white p-5 sm:p-6">
+            <h2 className="font-serif text-xl text-[var(--sf-ink)]">Social &amp; contact icons</h2>
+            <p className="mt-1 text-sm text-[var(--sf-muted)]">
+              Shown as pink circles on the storefront footer. Leave blank to hide an icon.
+            </p>
+
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium text-[var(--sf-ink)]">Facebook URL</span>
+                <input
+                  value={form.facebookUrl}
+                  onChange={(e) => setForm({ ...form, facebookUrl: e.target.value })}
+                  placeholder="https://facebook.com/…"
+                  className={inputClass}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium text-[var(--sf-ink)]">Instagram URL</span>
+                <input
+                  value={form.instagramUrl}
+                  onChange={(e) => setForm({ ...form, instagramUrl: e.target.value })}
+                  placeholder="https://instagram.com/…"
+                  className={inputClass}
+                />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium text-[var(--sf-ink)]">WhatsApp</span>
+                <input
+                  value={form.whatsapp}
+                  onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                  placeholder="01700000001 or https://wa.me/880…"
+                  className={inputClass}
+                />
+              </label>
+              <div className="rounded-xl border border-dashed border-[var(--sf-border)] bg-[#FFF8FA] px-4 py-3 text-xs text-[var(--sf-muted)] sm:col-span-2">
+                Phone &amp; Email above also appear as pink circle icons (call / mail) when filled.
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-[var(--sf-border)] bg-white p-5 sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-xl text-[var(--sf-ink)]">Showrooms</h2>
+                <p className="mt-1 text-sm text-[var(--sf-muted)]">
+                  Outlet cards on the footer — name, category, address, phones &amp; directions.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={addShowroom}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--sf-border)] px-3 py-1.5 text-xs font-semibold text-[var(--sf-ink)] hover:bg-[var(--sf-primary-soft)]"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add showroom
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-4">
+              {form.showrooms.map((room, roomIndex) => (
+                <div
+                  key={room.id}
+                  className="rounded-2xl border border-[var(--sf-border)] bg-[#FFF8FA]/50 p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--sf-muted)]">
+                      Showroom #{roomIndex + 1}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => removeShowroom(room.id)}
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-[#E11D48] hover:bg-[#FFE4ED]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" /> Remove
+                    </button>
+                  </div>
+
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-[var(--sf-ink)]">Name</span>
+                      <input
+                        value={room.name}
+                        onChange={(e) => updateShowroom(room.id, { name: e.target.value })}
+                        placeholder="Showroom 02"
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      <span className="mb-1 block font-medium text-[var(--sf-ink)]">
+                        Subtitle / category
+                      </span>
+                      <input
+                        value={room.subtitle}
+                        onChange={(e) => updateShowroom(room.id, { subtitle: e.target.value })}
+                        placeholder="Fashion, Shoes & Bags"
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="block text-sm sm:col-span-2">
+                      <span className="mb-1 block font-medium text-[var(--sf-ink)]">Address</span>
+                      <textarea
+                        value={room.address}
+                        onChange={(e) => updateShowroom(room.id, { address: e.target.value })}
+                        rows={2}
+                        placeholder="Mall name, level, block, shop numbers…"
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="block text-sm sm:col-span-2">
+                      <span className="mb-1 block font-medium text-[var(--sf-ink)]">
+                        Get directions URL
+                      </span>
+                      <input
+                        value={room.directionsUrl}
+                        onChange={(e) =>
+                          updateShowroom(room.id, { directionsUrl: e.target.value })
+                        }
+                        placeholder="https://maps.google.com/…"
+                        className={inputClass}
+                      />
+                    </label>
+                  </div>
+
+                  <div className="mt-4">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--sf-muted)]">
+                      Phone numbers
+                    </p>
+                    <div className="space-y-2">
+                      {room.phones.map((phone, phoneIndex) => (
+                        <div key={`${room.id}-phone-${phoneIndex}`} className="flex gap-2">
+                          <input
+                            value={phone}
+                            onChange={(e) =>
+                              updateShowroomPhone(room.id, phoneIndex, e.target.value)
+                            }
+                            placeholder="01XXXXXXXXX"
+                            className={inputClass}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeShowroomPhone(room.id, phoneIndex)}
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#E11D48] hover:bg-[#FFE4ED]"
+                            aria-label="Remove phone"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => addShowroomPhone(room.id)}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--sf-border)] px-3 py-1.5 text-xs font-semibold text-[var(--sf-ink)] hover:bg-white"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add phone
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {form.showrooms.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-[var(--sf-border)] px-4 py-6 text-center text-sm text-[var(--sf-muted)]">
+                  No showrooms yet. Click &quot;Add showroom&quot; to create one.
+                </p>
+              ) : null}
             </div>
           </section>
 

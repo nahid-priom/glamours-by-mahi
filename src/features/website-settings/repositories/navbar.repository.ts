@@ -45,7 +45,10 @@ function resolveMediaUrl(pathOrUrl: string | null | undefined): string {
 }
 
 function normalizeNavLinks(raw: unknown): NavbarNavLink[] {
-  if (!Array.isArray(raw) || raw.length === 0) return getDefaultNavbarNavLinks()
+  // null/undefined = never configured → show defaults.
+  // [] = user cleared all custom links → keep empty (do not revive defaults).
+  if (raw == null) return getDefaultNavbarNavLinks()
+  if (!Array.isArray(raw)) return getDefaultNavbarNavLinks()
   return raw
     .map((item, index) => {
       const row = item as Record<string, unknown>

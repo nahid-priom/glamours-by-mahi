@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Loader2, ShoppingBag } from 'lucide-react'
@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
 import { formatBDT } from '@/lib/format'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ProductReviewsSection } from '@/features/product-reviews/components/ProductReviewsSection'
+import { listProductReviewsPublic } from '@/features/product-reviews/repositories/product-reviews.repository'
 import { storefrontService } from './storefront.service'
 import { trackRecentlyViewed } from './hooks/useRecentlyViewed'
 import { useCart } from './cart.context'
@@ -27,6 +29,21 @@ function ProductDetailsContent({ product }: { product: StorefrontProduct }) {
   const [qty, setQty] = useState(1)
   const [isAdding, setIsAdding] = useState(false)
   const [isBuying, setIsBuying] = useState(false)
+
+  const { data: reviewSummary } = useQuery({
+    queryKey: ['storefront', 'product-reviews', product.id],
+    queryFn: () => listProductReviewsPublic(product.id),
+    staleTime: 30_000,
+  })
+
+  const productWithReviews = useMemo((): StorefrontProduct => {
+    if (!reviewSummary || reviewSummary.count <= 0) return product
+    return {
+      ...product,
+      rating: reviewSummary.average,
+      reviewCount: reviewSummary.count,
+    }
+  }, [product, reviewSummary])
 
   const selection = useVariantSelection(product)
   const { attributes, selectedVariant, missingAttributes } = selection
@@ -103,7 +120,7 @@ function ProductDetailsContent({ product }: { product: StorefrontProduct }) {
 
           <div className="lg:sticky lg:top-28 lg:self-start">
             <ProductInfoPanel
-              product={product}
+              product={productWithReviews}
               qty={qty}
               onQtyChange={setQty}
               selection={selection}
@@ -118,6 +135,8 @@ function ProductDetailsContent({ product }: { product: StorefrontProduct }) {
             />
           </div>
         </div>
+
+        <ProductReviewsSection productId={product.id} />
 
         <div className="mt-16 border-t border-[#22171C]/8 pt-16 lg:mt-20 lg:pt-20">
           <RelatedProducts product={product} />

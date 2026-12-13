@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { storefrontService } from './storefront.service'
 import { CollectionHero } from './components/CollectionHero'
 import { ProductToolbar, type GridViewMode } from './components/ProductToolbar'
 import { ProductGrid } from './components/ProductGrid'
 import { RecommendedProducts } from './components/RecommendedProducts'
+import { ShopPagination } from './components/ShopPagination'
+import { resolveCategoryBySlug } from './repositories/menu-categories.repository'
+import { useShopCatalogPage } from './hooks/useShopCatalog'
 import { DEFAULT_SHOP_FILTERS } from './lib/shop-utils'
 import {
   buildShopSearchParams,
   getCollectionLabel,
   parseShopFiltersFromSearchParams,
 } from './lib/shop-filter-url'
-import type { StorefrontFilters, StorefrontProduct } from './storefront.types'
+import type { StorefrontFilters } from './storefront.types'
 
 export function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -22,7 +24,6 @@ export function ShopPage() {
     ...DEFAULT_SHOP_FILTERS,
     ...parseShopFiltersFromSearchParams(searchParams),
   }))
-  const sentinelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     setFilters({
@@ -32,27 +33,30 @@ export function ShopPage() {
     setPage(1)
   }, [searchParams])
 
-  const queryFilters = useMemo(() => ({ ...filters, page }), [filters, page])
+  const categorySlug =
+    filters.category && filters.category !== 'all' ? filters.category : null
 
-  const { data, isLoading, isFetching } = useQuery({
-    queryKey: ['storefront', 'shop', queryFilters],
-    queryFn: () => storefrontService.getShopProducts(queryFilters),
+  const { data: resolvedCategory, isFetched: categoryFetched } = useQuery({
+    queryKey: ['storefront', 'category-resolve', categorySlug],
+    queryFn: () => resolveCategoryBySlug(categorySlug ?? ''),
+    enabled: Boolean(categorySlug),
+    staleTime: 5 * 60 * 1000,
   })
 
-  const [allProducts, setAllProducts] = useState<StorefrontProduct[]>([])
-
-  useEffect(() => {
-    if (!data) return
-    if (page === 1) {
-      setAllProducts(data.products)
-    } else {
-      setAllProducts((prev) => {
-        const ids = new Set(prev.map((p) => p.id))
-        return [...prev, ...data.products.filter((p) => !ids.has(p.id))]
-      })
+  const catalogFilters = useMemo((): Omit<StorefrontFilters, 'page'> => {
+    const isParentCategory = resolvedCategory?.kind === 'category'
+    return {
+      ...filters,
+      pageSize: filters.pageSize ?? 24,
+      categoryId: isParentCategory ? resolvedCategory.id : null,
+      categorySlugs:
+        resolvedCategory && !isParentCategory
+          ? resolvedCategory.filterSlugs
+          : undefined,
     }
-  }, [data, page])
+  }, [filters, resolvedCategory])
 
+  // Reset to page 1 when filters change (not when only page changes).
   useEffect(() => {
     setPage(1)
   }, [
@@ -66,7 +70,19 @@ export function ShopPage() {
     filters.minPrice,
     filters.maxPrice,
     filters.search,
+    resolvedCategory?.id,
   ])
+
+  const categoryReady = !categorySlug || categoryFetched
+
+  const {
+    products,
+    total,
+    pageSize,
+    totalPages,
+    isLoading,
+    isFetching,
+  } = useShopCatalogPage(catalogFilters, page, { enabled: categoryReady })
 
   const { data: homepageSettings } = useQuery({
     queryKey: ['storefront', 'public-homepage'],
@@ -80,27 +96,17 @@ export function ShopPage() {
     enabled: Boolean(filters.styleId),
   })
 
-  useEffect(() => {
-    const el = sentinelRef.current
-    if (!el || !data?.hasMore) return
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !isFetching) {
-          setPage((p) => p + 1)
-        }
-      },
-      { rootMargin: '200px' },
-    )
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [data?.hasMore, isFetching])
-
-  const total = data?.total ?? 0
-  const pageSize = filters.pageSize ?? 24
   const styleName = filters.styleId
     ? homepageSettings?.shopByStyles?.find((s) => s.id === filters.styleId)?.name?.trim()
     : null
-  const heroTitle = styleName || getCollectionLabel(filters.collection)
+  const categoryTitle =
+    resolvedCategory?.name ||
+    (categorySlug ? categorySlug.replace(/-/g, ' ') : null)
+  const heroTitle =
+    styleName ||
+    (filters.collection ? getCollectionLabel(filters.collection) : null) ||
+    categoryTitle ||
+    getCollectionLabel(null)
 
   const handleFilterChange = (next: StorefrontFilters) => {
     setFilters(next)
@@ -108,12 +114,17 @@ export function ShopPage() {
     setSearchParams(buildShopSearchParams(next), { replace: true })
   }
 
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   return (
     <div className="min-w-0 overflow-x-hidden">
       <CollectionHero
         title={heroTitle}
         total={total}
-        loaded={allProducts.length}
+        loaded={products.length}
         page={page}
         pageSize={pageSize}
       />
@@ -123,24 +134,31 @@ export function ShopPage() {
           filters={filters}
           onChange={handleFilterChange}
           total={total}
-          loaded={allProducts.length}
+          loaded={Math.min(page * pageSize, total)}
           page={page}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
         />
 
         <ProductGrid
-          products={allProducts}
-          loading={isLoading && page === 1}
+          products={products}
+          loading={isLoading || (Boolean(categorySlug) && !categoryReady)}
           viewMode={viewMode}
           onClearFilters={() => handleFilterChange(DEFAULT_SHOP_FILTERS)}
         />
 
-        {isFetching && page > 1 && (
-          <p className="mt-8 text-center text-sm text-[#6B7280]">Loading more pieces…</p>
-        )}
+        {isFetching && !isLoading ? (
+          <p className="mt-6 text-center text-sm text-[#6B7280]">Updating…</p>
+        ) : null}
 
-        <div ref={sentinelRef} className="h-4" />
+        <ShopPagination
+          page={page}
+          totalPages={totalPages}
+          total={total}
+          pageSize={pageSize}
+          disabled={isFetching}
+          onPageChange={handlePageChange}
+        />
 
         <RecommendedProducts />
       </div>

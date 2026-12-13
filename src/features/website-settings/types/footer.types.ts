@@ -10,6 +10,18 @@ export type FooterColumn = {
   links: FooterLink[]
 }
 
+/** Physical showroom / outlet card shown in the storefront footer. */
+export type FooterShowroom = {
+  id: string
+  name: string
+  subtitle: string
+  address: string
+  /** One or more phone numbers shown under the address. */
+  phones: string[]
+  /** Maps / directions URL (optional). */
+  directionsUrl: string
+}
+
 export type FooterSettings = {
   id: string | null
   organizationId: string
@@ -17,7 +29,11 @@ export type FooterSettings = {
   address: string
   phone: string
   email: string
+  facebookUrl: string
+  instagramUrl: string
+  whatsapp: string
   columns: FooterColumn[]
+  showrooms: FooterShowroom[]
 }
 
 export type FooterSettingsInput = {
@@ -25,7 +41,11 @@ export type FooterSettingsInput = {
   address: string
   phone: string
   email: string
+  facebookUrl: string
+  instagramUrl: string
+  whatsapp: string
   columns: FooterColumn[]
+  showrooms: FooterShowroom[]
 }
 
 export type PublicFooterSettings = {
@@ -33,5 +53,9 @@ export type PublicFooterSettings = {
   address: string
   phone: string
   email: string
+  facebookUrl: string
+  instagramUrl: string
+  whatsapp: string
   columns: FooterColumn[]
+  showrooms: FooterShowroom[]
 }

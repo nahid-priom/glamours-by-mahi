@@ -24,10 +24,6 @@ function SectionSkeleton() {
 }
 
 export function HomePage() {
-  const { data: limited } = useQuery({
-    queryKey: ['storefront', 'limited'],
-    queryFn: () => storefrontService.getLimited(6),
-  })
   const { data: homepageSettings, isLoading: homepageSettingsLoading } = useQuery({
     queryKey: ['storefront', 'public-homepage'],
     queryFn: async () => {
@@ -36,31 +32,42 @@ export function HomePage() {
       )
       return homepageService.fetchPublic()
     },
-    staleTime: 30 * 1000,
+    staleTime: 60 * 1000,
   })
   const selectedBestSellerIds = homepageSettings?.bestSellingProductIds ?? []
   const selectedNewArrivalIds = homepageSettings?.newArrivalsProductIds ?? []
   const selectedTrendingIds = homepageSettings?.trendingProductIds ?? []
+  const selectedFeaturedIds = homepageSettings?.featuredProductIds ?? []
+  const settingsReady = !homepageSettingsLoading && homepageSettings != null
+
+  const { data: limited } = useQuery({
+    queryKey: ['storefront', 'limited'],
+    queryFn: () => storefrontService.getLimited(6),
+    staleTime: 60_000,
+  })
   const { data: bestSellers, isLoading: l3 } = useQuery({
     queryKey: ['storefront', 'best-sellers', selectedBestSellerIds],
     queryFn: () => storefrontService.getBestSellers(10, selectedBestSellerIds),
-    enabled: !homepageSettingsLoading && homepageSettings != null,
+    enabled: settingsReady,
+    staleTime: 60_000,
   })
   const { data: newArrivals, isLoading: l1 } = useQuery({
     queryKey: ['storefront', 'new-arrivals', selectedNewArrivalIds],
     queryFn: () => storefrontService.getNewArrivals(10, selectedNewArrivalIds),
-    enabled: !homepageSettingsLoading && homepageSettings != null,
+    enabled: settingsReady,
+    staleTime: 60_000,
   })
   const { data: trending, isLoading: l2 } = useQuery({
     queryKey: ['storefront', 'trending', selectedTrendingIds],
     queryFn: () => storefrontService.getTrending(12, selectedTrendingIds),
-    enabled: !homepageSettingsLoading && homepageSettings != null,
+    enabled: settingsReady,
+    staleTime: 60_000,
   })
-  const selectedFeaturedIds = homepageSettings?.featuredProductIds ?? []
   const { data: featured } = useQuery({
     queryKey: ['storefront', 'featured', selectedFeaturedIds],
     queryFn: () => storefrontService.getFeatured(4, selectedFeaturedIds),
-    enabled: !homepageSettingsLoading && homepageSettings != null,
+    enabled: settingsReady,
+    staleTime: 60_000,
   })
 
   const featuredEdit = (featured ?? limited ?? trending ?? []).slice(0, 4)

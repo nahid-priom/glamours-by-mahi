@@ -1,22 +1,28 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Heart, ShoppingBag } from 'lucide-react'
+import { Heart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCart } from '../cart.context'
+import { cartService } from '../cart.service'
 import { storefrontService } from '../storefront.service'
 import { ProductCard } from '../components/ProductCard'
 import { Skeleton } from '@/components/ui/skeleton'
 
 export function AccountWishlistPage() {
-  const { wishlistIds, toggleWishlist, addItem } = useCart()
+  const { wishlistIds } = useCart()
+
+  const wishlistEntries = useMemo(() => cartService.getWishlist(), [wishlistIds])
+  const orderedIds = useMemo(
+    () => wishlistEntries.map((w) => w.productId),
+    [wishlistEntries],
+  )
 
   const { data: products = [], isLoading } = useQuery({
-    queryKey: ['account', 'wishlist', [...wishlistIds]],
-    queryFn: async () => {
-      const result = await storefrontService.getShopProducts({ pageSize: 200 })
-      return result.products.filter((p) => wishlistIds.has(p.id))
-    },
-    enabled: wishlistIds.size > 0,
+    queryKey: ['account', 'wishlist', orderedIds],
+    queryFn: () =>
+      storefrontService.getProductsByIds(orderedIds, Math.max(orderedIds.length, 1)),
+    enabled: orderedIds.length > 0,
   })
 
   if (wishlistIds.size === 0) {
@@ -37,45 +43,45 @@ export function AccountWishlistPage() {
   if (isLoading) {
     return (
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        {Array.from({ length: 4 }).map((_, i) => (
+        {Array.from({ length: Math.min(wishlistIds.size, 4) }).map((_, i) => (
           <Skeleton key={i} className="aspect-[4/5] rounded-[28px]" />
         ))}
       </div>
     )
   }
 
+  const missing = wishlistIds.size - products.length
+
   return (
     <div className="space-y-5">
       <div className="rounded-3xl border border-[#22171C]/8 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="font-serif text-2xl text-[#22171C]">Wishlist</h2>
-        <p className="mt-1 text-sm text-[#6B7280]">{products.length} saved items</p>
+        <p className="mt-1 text-sm text-[#6B7280]">
+          {wishlistIds.size} saved item{wishlistIds.size === 1 ? '' : 's'}
+        </p>
+        {missing > 0 ? (
+          <p className="mt-2 text-xs text-[#9A8A92]">
+            {missing} saved item{missing === 1 ? ' is' : 's are'} no longer available in the shop.
+          </p>
+        ) : null}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
-        {products.map((product) => (
-          <div key={product.id} className="relative">
-            <ProductCard product={product} />
-            <div className="mt-2 flex gap-2">
-              <Button
-                size="sm"
-                className="flex-1 rounded-full"
-                onClick={() => addItem(product, 1)}
-              >
-                <ShoppingBag className="mr-1.5 h-3.5 w-3.5" />
-                Add to Cart
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="rounded-full"
-                onClick={() => toggleWishlist(product.id, product.slug)}
-              >
-                Remove
-              </Button>
-            </div>
-          </div>
-        ))}
-      </div>
+      {products.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-[#22171C]/15 bg-white py-12 text-center">
+          <p className="text-sm text-[#6B7280]">
+            Saved items could not be loaded. They may be unavailable right now.
+          </p>
+          <Link to="/shop">
+            <Button className="mt-5 rounded-full">Browse shop</Button>
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+          {products.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

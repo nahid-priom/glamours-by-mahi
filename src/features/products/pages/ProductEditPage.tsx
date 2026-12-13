@@ -9,6 +9,7 @@ import { invalidateInventoryQueries } from '@/features/inventory/lib/invalidate-
 import { invalidateStorefrontCache } from '@/features/storefront/storefront.service'
 import { ProductCreateWizard } from '../components/wizard/ProductCreateWizard'
 import { BranchPriceEditor } from '../components/BranchPriceEditor'
+import { ProductRatingReviewsAdmin } from '@/features/product-reviews/components/ProductRatingReviewsAdmin'
 import { getProduct } from '../repositories/catalog.repository'
 
 export function ProductEditPage() {
@@ -63,8 +64,9 @@ export function ProductEditPage() {
         }}
         onError={(m) => toast(m, 'error')}
       />
-      <div className="mx-auto w-full max-w-5xl px-3 sm:px-4 lg:px-0">
+      <div className="mx-auto w-full max-w-5xl space-y-6 px-3 sm:px-4 lg:px-0">
         <BranchPriceEditor productId={product.id} />
+        <ProductRatingReviewsAdmin productId={product.id} />
       </div>
     </div>
   )
