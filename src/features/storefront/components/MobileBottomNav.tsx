@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { Heart, Home, Search, ShoppingCart, Store } from 'lucide-react'
+import { Heart, Home, ShoppingCart, Store } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useCart } from '../cart.context'
 import { useStorefrontUI } from '../storefront-ui.context'
@@ -7,14 +7,13 @@ import { useStorefrontUI } from '../storefront-ui.context'
 const items = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/shop', label: 'Shop', icon: Store, end: false },
-  { to: '/search', label: 'Search', icon: Search, end: false, isSearch: true },
   { to: '/account/wishlist', label: 'Wishlist', icon: Heart, end: false },
   { to: '/cart', label: 'Cart', icon: ShoppingCart, end: false, isCart: true },
 ]
 
 export function MobileBottomNav() {
   const { itemCount, wishlistIds } = useCart()
-  const { openCart, openSearch } = useStorefrontUI()
+  const { openCart } = useStorefrontUI()
 
   return (
     <nav
@@ -23,7 +22,7 @@ export function MobileBottomNav() {
       aria-label="Primary"
     >
       <div className="flex items-center justify-around px-1 py-2">
-        {items.map(({ to, label, icon: Icon, end, isCart, isSearch }) => {
+        {items.map(({ to, label, icon: Icon, end, isCart }) => {
           if (isCart) {
             return (
               <button
@@ -38,19 +37,6 @@ export function MobileBottomNav() {
                     {itemCount}
                   </span>
                 ) : null}
-                <span>{label}</span>
-              </button>
-            )
-          }
-          if (isSearch) {
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={openSearch}
-                className="flex min-w-[56px] flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-semibold text-[var(--sf-muted)]"
-              >
-                <Icon className="h-5 w-5" />
                 <span>{label}</span>
               </button>
             )
