@@ -8,6 +8,7 @@ import { AppFooter } from '@/components/layout/AppFooter'
 import { AppBreadcrumbs, BreadcrumbLabelsProvider } from '@/components/breadcrumbs'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
+import { FloatingAILauncher } from '@/features/ai-studio/components/FloatingAILauncher'
 
 export function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -91,6 +92,7 @@ export function DashboardLayout() {
           ) : null}
 
           <div className="no-print">
+            <FloatingAILauncher />
             <MobileBottomNav />
           </div>
         </div>

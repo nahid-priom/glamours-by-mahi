@@ -260,8 +260,8 @@ export async function listDashboardBranches(): Promise<DashboardBranch[]> {
     .select('id, name, code')
     .eq('is_active', true)
     .is('deleted_at', null)
-    .order('name')
   if (error) throw error
+  // Amar 1–5 order (Head Office → Showroom 01–04); never alphabetical.
   return filterAmarBranches((data ?? []).filter((b) => !b.code.includes('WH')))
 }
 

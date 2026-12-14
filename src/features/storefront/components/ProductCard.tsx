@@ -97,6 +97,8 @@ export const ProductCard = memo(function ProductCard({
             className="h-full w-full"
             imgClassName="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-110"
             objectFit="cover"
+            sizePreset="card"
+            srcSet={product.imageSrcSet}
             sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
           />
         </button>

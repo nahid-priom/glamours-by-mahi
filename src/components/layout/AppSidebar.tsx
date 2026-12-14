@@ -269,6 +269,23 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    id: 'ai',
+    label: 'Mahi AI Studio',
+    icon: Sparkles,
+    module: 'ai',
+    to: '/ai/dashboard',
+    permission: 'ai.access',
+    children: [
+      { to: '/ai/dashboard', label: 'Dashboard', permission: 'ai.access' },
+      { to: '/ai/studio', label: 'Product Studio', permission: 'ai.generate' },
+      { to: '/ai/library', label: 'Image Library', permission: ['ai.view_own', 'ai.view_all'] },
+      { to: '/ai/training', label: 'AI Training', permission: 'ai.manage_prompts' },
+      { to: '/ai/models', label: 'Fashion Models', permission: 'ai.manage_models' },
+      { to: '/ai/usage', label: 'Usage', permission: 'ai.view_usage' },
+      { to: '/ai/settings', label: 'AI Settings', permission: 'ai.manage_settings' },
+    ],
+  },
+  {
     id: 'settings',
     label: 'Settings',
     icon: Settings,

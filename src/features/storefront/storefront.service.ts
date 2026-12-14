@@ -6,7 +6,7 @@ import {
   fetchPublishedProductsByIds,
   fetchStorefrontCatalogPage,
   invalidateStorefrontOrgCache,
-  resolveStorefrontImageUrlMap,
+  resolveStorefrontCoverMedia,
   type StorefrontCatalogPageItem,
 } from './repositories/storefront-catalog.repository'
 import { trackOnlineSale } from './repositories/storefront-orders.repository'
@@ -140,7 +140,7 @@ function canUseStorefrontCatalogRpc(filters?: StorefrontFilters): boolean {
 
 function mapCatalogPageItemToStorefront(
   item: StorefrontCatalogPageItem,
-  imageUrl: string | null,
+  media: { card: string | null; srcSet: string | null; premium: string | null },
 ): StorefrontProduct {
   const sku = item.sku
   const slug = item.slug?.trim() || createProductSlug(item.name, sku)
@@ -148,6 +148,8 @@ function mapCatalogPageItemToStorefront(
   const displayPrice = Number(item.price ?? 0)
   const compareAt = item.compareAtPrice != null ? Number(item.compareAtPrice) : null
   const onSale = compareAt != null && compareAt > displayPrice
+  const imageUrl = media.card
+  const premiumUrl = media.premium ?? imageUrl
 
   const categoryLabel = item.categoryName?.trim() || ''
   const filterSlug = categoryLabel
@@ -180,8 +182,11 @@ function mapCatalogPageItemToStorefront(
     style: 'casual',
     description: '',
     image: imageUrl ?? PRODUCT_PLACEHOLDER,
+    imageSrcSet: media.srcSet,
+    imagePremium: premiumUrl ?? PRODUCT_PLACEHOLDER,
     hoverImage: imageUrl ?? PRODUCT_PLACEHOLDER,
     gallery: imageUrl ? [imageUrl] : [PRODUCT_PLACEHOLDER],
+    galleryPremium: premiumUrl ? [premiumUrl] : imageUrl ? [imageUrl] : [PRODUCT_PLACEHOLDER],
     alt: item.name,
     isNew: false,
     isTrending: false,
@@ -204,15 +209,29 @@ function mapCatalogPageItemToStorefront(
 async function mapCatalogPageItemsToStorefront(
   items: StorefrontCatalogPageItem[],
 ): Promise<StorefrontProduct[]> {
-  const paths = items
-    .map((item) => item.thumbnailPath?.trim())
-    .filter((path): path is string => Boolean(path))
-  const urlByPath = await resolveStorefrontImageUrlMap(paths)
+  const mediaByPath = new Map<
+    string,
+    { card: string | null; srcSet: string | null; premium: string | null }
+  >()
+  const paths = [
+    ...new Set(
+      items
+        .map((item) => item.thumbnailPath?.trim())
+        .filter((path): path is string => Boolean(path)),
+    ),
+  ]
+  await Promise.all(
+    paths.map(async (path) => {
+      mediaByPath.set(path, await resolveStorefrontCoverMedia(path))
+    }),
+  )
   return items.map((item) => {
     const path = item.thumbnailPath?.trim() || ''
     return mapCatalogPageItemToStorefront(
       item,
-      path ? (urlByPath.get(path) ?? null) : null,
+      path
+        ? (mediaByPath.get(path) ?? { card: null, srcSet: null, premium: null })
+        : { card: null, srcSet: null, premium: null },
     )
   })
 }

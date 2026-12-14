@@ -1,7 +1,14 @@
 import { supabase } from '@/lib/supabase/client'
 import { isUniqueViolation } from '@/lib/errors/unique-violation'
+import type { ProductImagePreset } from '@/lib/images/product-image-presets'
+import {
+  PRODUCT_IMAGE_PRESET_WIDTH,
+  transformOptionsForPreset,
+} from '@/lib/images/product-image-presets'
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database'
 import type { EntityOption } from '@/components/entity-combobox'
+
+export type { ProductImagePreset }
 
 /** Untyped access for tables/RPCs pending database.ts regeneration. */
 type UntypedRpc = (fn: string, args?: object) => Promise<{ data: unknown; error: { message: string } | null }>
@@ -51,6 +58,8 @@ export type PageParams = {
   status?: ProductLifecycleStatus | null
   stockStatus?: ProductStockStatus | null
   sort?: ProductListSort
+  /** When set, variant stockQty is saleable available for this Amar branch only. */
+  branchId?: string | null
 }
 
 export type PagedResult<T> = {
@@ -61,20 +70,92 @@ export type PagedResult<T> = {
 }
 
 const BUCKET = 'product-images'
+const SIGNED_URL_TTL_SEC = 60 * 60
 
-export async function resolveStorageUrl(path: string | null | undefined): Promise<string | null> {
+/**
+ * Resolve a storage path to a usable URL.
+ * Pass `preset` for on-the-fly Supabase image transforms (thumb/card/premium).
+ * Falls back to the untransformed signed URL if transforms are unavailable.
+ */
+export async function resolveStorageUrl(
+  path: string | null | undefined,
+  preset: ProductImagePreset = 'original',
+): Promise<string | null> {
   if (!path) return null
   // Root-relative paths point to Vite/public assets, not Supabase Storage.
   if (path.startsWith('/')) return path
   if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:')) {
     return path
   }
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 60)
+
+  const transform = transformOptionsForPreset(preset)
+  if (transform) {
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SEC, {
+      transform: {
+        width: transform.width,
+        height: transform.height,
+        resize: transform.resize,
+        quality: transform.quality,
+      },
+    })
+    if (!error && data?.signedUrl) return data.signedUrl
+    // Transform unavailable (plan/feature off) → fall through to original.
+  }
+
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SEC)
   if (error || !data?.signedUrl) {
     const { data: pub } = supabase.storage.from(BUCKET).getPublicUrl(path)
     return pub.publicUrl || null
   }
   return data.signedUrl
+}
+
+/** Alias for callers that want an explicit preset. */
+export async function resolveProductImageUrl(
+  path: string | null | undefined,
+  preset: ProductImagePreset = 'card',
+): Promise<string | null> {
+  return resolveStorageUrl(path, preset)
+}
+
+/**
+ * Build src + srcset for responsive product images.
+ * Uses card as default `src`; includes thumb + premium descriptors when available.
+ */
+export async function resolveProductImageSrcSet(
+  path: string | null | undefined,
+  primary: Exclude<ProductImagePreset, 'original'> = 'card',
+): Promise<{ src: string | null; srcSet: string | null }> {
+  if (!path) return { src: null, srcSet: null }
+  if (path.startsWith('/') || path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:')) {
+    return { src: path, srcSet: null }
+  }
+
+  const presets: Exclude<ProductImagePreset, 'original'>[] =
+    primary === 'thumb'
+      ? ['thumb', 'card']
+      : primary === 'premium'
+        ? ['card', 'premium']
+        : ['thumb', 'card', 'premium']
+
+  const entries = await Promise.all(
+    presets.map(async (preset) => {
+      const url = await resolveStorageUrl(path, preset)
+      return url ? { preset, url, width: PRODUCT_IMAGE_PRESET_WIDTH[preset] } : null
+    }),
+  )
+  const ok = entries.filter(Boolean) as Array<{
+    preset: Exclude<ProductImagePreset, 'original'>
+    url: string
+    width: number
+  }>
+  const primaryEntry = ok.find((e) => e.preset === primary) ?? ok[0]
+  if (!primaryEntry) return { src: null, srcSet: null }
+  if (ok.length < 2) return { src: primaryEntry.url, srcSet: null }
+  return {
+    src: primaryEntry.url,
+    srcSet: ok.map((e) => `${e.url} ${e.width}w`).join(', '),
+  }
 }
 
 function range(page: number, pageSize: number) {
@@ -541,7 +622,7 @@ export async function listProducts(params: PageParams = {}): Promise<PagedResult
       }, 0)
       return {
         ...p,
-        coverUrl: await resolveStorageUrl(cover?.storage_path),
+        coverUrl: await resolveStorageUrl(cover?.storage_path, 'thumb'),
         variantCount: variants.length,
         totalStock,
       }
@@ -592,7 +673,7 @@ export async function getProduct(id: string): Promise<ProductListItem | null> {
   const row = data as unknown as ProductListItem
   const images = (row.product_images ?? []).filter((i) => !i.deleted_at)
   const cover = images.find((i) => i.is_cover) ?? images[0]
-  return { ...row, coverUrl: await resolveStorageUrl(cover?.storage_path) }
+  return { ...row, coverUrl: await resolveStorageUrl(cover?.storage_path, 'card') }
 }
 
 /**
@@ -680,7 +761,7 @@ export async function listProductsByIds(ids: string[]): Promise<ProductListItem[
       }, 0)
       return {
         ...p,
-        coverUrl: await resolveStorageUrl(cover?.storage_path),
+        coverUrl: await resolveStorageUrl(cover?.storage_path, 'thumb'),
         variantCount: variants.length,
         totalStock,
       }
@@ -1024,6 +1105,7 @@ export async function listVariants(
   const page = params.page ?? 1
   const pageSize = params.pageSize ?? 50
   const { from, to } = range(page, pageSize)
+  const branchId = params.branchId ?? null
 
   let q = supabase
     .from('product_variants')
@@ -1031,7 +1113,13 @@ export async function listVariants(
       `
       *,
       products!inner(id, name, deleted_at),
-      inventory_balances(quantity, deleted_at)
+      inventory_balances(
+        quantity,
+        qty_reserved,
+        deleted_at,
+        location_id,
+        stock_locations(id, branch_id, location_type, deleted_at)
+      )
     `,
       { count: 'exact' },
     )
@@ -1050,17 +1138,36 @@ export async function listVariants(
   const { data, error, count } = await q
   if (error) throw error
 
-  const items = ((data ?? []) as unknown as Array<
-    VariantListItem & {
-      inventory_balances?: Array<{ quantity: number; deleted_at: string | null }>
-    }
-  >).map((row) => {
-    const stockQty = (row.inventory_balances ?? [])
-      .filter((b) => !b.deleted_at)
-      .reduce((sum, b) => sum + Number(b.quantity ?? 0), 0)
-    const { inventory_balances: _, ...rest } = row
-    return { ...rest, stockQty }
-  })
+  type BalRow = {
+    quantity: number
+    qty_reserved?: number | null
+    deleted_at: string | null
+    location_id?: string
+    stock_locations?:
+      | { id: string; branch_id: string; location_type: string; deleted_at: string | null }
+      | { id: string; branch_id: string; location_type: string; deleted_at: string | null }[]
+      | null
+  }
+
+  const items = ((data ?? []) as unknown as Array<VariantListItem & { inventory_balances?: BalRow[] }>).map(
+    (row) => {
+      const stockQty = (row.inventory_balances ?? [])
+        .filter((b) => {
+          if (b.deleted_at) return false
+          const loc = Array.isArray(b.stock_locations) ? b.stock_locations[0] : b.stock_locations
+          if (!loc || loc.deleted_at) return false
+          if (loc.location_type !== 'saleable') return false
+          if (branchId && loc.branch_id !== branchId) return false
+          return true
+        })
+        .reduce((sum, b) => {
+          const available = Math.max(Number(b.quantity ?? 0) - Number(b.qty_reserved ?? 0), 0)
+          return sum + available
+        }, 0)
+      const { inventory_balances: _, ...rest } = row
+      return { ...rest, stockQty }
+    },
+  )
 
   return { items, total: count ?? 0, page, pageSize }
 }
@@ -1590,7 +1697,7 @@ export async function listProductsWithInventorySummary(
         variantCount: p.variant_count,
         categories: p.category_name ? { id: p.category_id ?? '', name: p.category_name } : null,
         brands: p.brand_name ? { id: p.brand_id ?? '', name: p.brand_name } : null,
-        coverUrl: await resolveStorageUrl(p.cover_path),
+        coverUrl: await resolveStorageUrl(p.cover_path, 'thumb'),
       })),
     )) as unknown as ProductListItem[]
     return {
@@ -1688,6 +1795,8 @@ export const catalogRepository = {
   clearVariantImage,
   validateProductImageFile,
   resolveStorageUrl,
+  resolveProductImageUrl,
+  resolveProductImageSrcSet,
   createProductAtomic,
   allocateInternalBarcode,
   duplicateProduct,

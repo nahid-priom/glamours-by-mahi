@@ -9,6 +9,8 @@ type ObjectFit = 'cover' | 'contain' | 'fill'
 
 interface AppImageProps {
   src?: string | null
+  /** Responsive candidates from Supabase transform presets. */
+  srcSet?: string | null
   fallbackSrc?: string
   alt: string
   className?: string
@@ -34,6 +36,7 @@ const aspectClasses: Record<AspectRatio, string> = {
  */
 export function AppImage({
   src,
+  srcSet,
   fallbackSrc = getFallbackImage(),
   alt,
   className,
@@ -48,6 +51,7 @@ export function AppImage({
     fallbackSrc,
     PRODUCT_PLACEHOLDER,
   ])
+  const usingFallback = Boolean(currentSrc && src && currentSrc !== src)
 
   return (
     <div
@@ -72,6 +76,7 @@ export function AppImage({
         <img
           ref={imgRef}
           src={currentSrc}
+          srcSet={!usingFallback && srcSet ? srcSet : undefined}
           alt={alt}
           loading={loading}
           decoding="async"

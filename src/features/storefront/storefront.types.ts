@@ -11,8 +11,14 @@ export interface StorefrontProduct extends Product {
   style: StyleTag
   description: string
   image: string
+  /** Responsive transform candidates for cover (thumb/card/premium). */
+  imageSrcSet?: string | null
+  /** Premium-width cover for PDP main view. */
+  imagePremium?: string | null
   hoverImage: string
   gallery: string[]
+  /** Premium-width gallery (same order as gallery) for PDP. */
+  galleryPremium?: string[]
   alt: string
   isNew: boolean
   isTrending: boolean

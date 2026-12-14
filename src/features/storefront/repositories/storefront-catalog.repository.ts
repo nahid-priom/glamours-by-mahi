@@ -1,6 +1,10 @@
 import { supabase } from '@/lib/supabase/client'
 import { STOREFRONT_ORG_SLUG } from '@/config/catalog'
-import { resolveStorageUrl } from '@/features/products/repositories/catalog.repository'
+import {
+  resolveProductImageSrcSet,
+  resolveStorageUrl,
+  type ProductImagePreset,
+} from '@/features/products/repositories/catalog.repository'
 import {
   buildBranchPriceIndex,
   resolvePriceFromIndex,
@@ -417,12 +421,18 @@ export async function fetchPublishedProductsByIds(ids: string[]): Promise<Catalo
 /** In-memory signed URL cache — bucket is private, public URLs 403. */
 const signedUrlCache = new Map<string, { url: string; expiresAt: number }>()
 
+function cacheKey(path: string, preset: ProductImagePreset): string {
+  return preset === 'original' ? path : `${path}::${preset}`
+}
+
 /**
  * Resolve a storefront image path via signed URL (cached ~50 min).
+ * Default preset `card` keeps grid/list payloads small via Storage transforms.
  * Do not use getPublicUrl — product-images is private.
  */
 export async function resolveStorefrontImageUrl(
   path: string | null | undefined,
+  preset: ProductImagePreset = 'card',
 ): Promise<string | null> {
   if (!path) return null
   if (path.startsWith('/')) return path
@@ -434,12 +444,13 @@ export async function resolveStorefrontImageUrl(
     return path
   }
 
-  const cached = signedUrlCache.get(path)
+  const key = cacheKey(path, preset)
+  const cached = signedUrlCache.get(key)
   if (cached && cached.expiresAt > Date.now()) return cached.url
 
-  const url = await resolveStorageUrl(path)
+  const url = await resolveStorageUrl(path, preset)
   if (url) {
-    signedUrlCache.set(path, { url, expiresAt: Date.now() + 50 * 60 * 1000 })
+    signedUrlCache.set(key, { url, expiresAt: Date.now() + 50 * 60 * 1000 })
   }
   return url
 }
@@ -447,16 +458,49 @@ export async function resolveStorefrontImageUrl(
 /** Batch-resolve unique paths in parallel (shared cache). */
 export async function resolveStorefrontImageUrlMap(
   paths: string[],
+  preset: ProductImagePreset = 'card',
 ): Promise<Map<string, string>> {
   const unique = [...new Set(paths.map((p) => p.trim()).filter(Boolean))]
   const map = new Map<string, string>()
   await Promise.all(
     unique.map(async (path) => {
-      const url = await resolveStorefrontImageUrl(path)
+      const url = await resolveStorefrontImageUrl(path, preset)
       if (url) map.set(path, url)
     }),
   )
   return map
+}
+
+/** Card URL + responsive srcset + premium URL for PDP. */
+export async function resolveStorefrontCoverMedia(
+  path: string | null | undefined,
+): Promise<{ card: string | null; srcSet: string | null; premium: string | null }> {
+  if (!path?.trim()) return { card: null, srcSet: null, premium: null }
+  const trimmed = path.trim()
+  if (
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('blob:')
+  ) {
+    return { card: trimmed, srcSet: null, premium: trimmed }
+  }
+
+  const srcSetKey = `${trimmed}::srcset`
+  const cachedSrcSet = signedUrlCache.get(srcSetKey)
+  const card = await resolveStorefrontImageUrl(trimmed, 'card')
+  const premium = await resolveStorefrontImageUrl(trimmed, 'premium')
+  let srcSet: string | null = null
+  if (cachedSrcSet && cachedSrcSet.expiresAt > Date.now()) {
+    srcSet = cachedSrcSet.url
+  } else {
+    const built = await resolveProductImageSrcSet(trimmed, 'card')
+    srcSet = built.srcSet
+    if (srcSet) {
+      signedUrlCache.set(srcSetKey, { url: srcSet, expiresAt: Date.now() + 50 * 60 * 1000 })
+    }
+  }
+  return { card, srcSet, premium }
 }
 
 export async function resolveCatalogImageUrls(paths: string[]): Promise<string[]> {

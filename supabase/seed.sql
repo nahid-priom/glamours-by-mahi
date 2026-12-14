@@ -13,11 +13,11 @@ on conflict (id) do nothing;
 
 insert into public.branches (id, organization_id, code, name, address, phone, is_central, is_active)
 values
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'HQ', 'Head Office / Central Warehouse', 'Dhaka', '01700000000', true, true),
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'BNG', 'Bashundhara City', 'Dhaka', '01700000001', false, true),
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb3', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'JAM', 'Jamuna Future Park', 'Dhaka', '01700000002', false, true),
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb4', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'GP', 'Gulshan Pink City', 'Dhaka', '01700000003', false, true),
-  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb5', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'MTJ', 'Mirpur Taj Tower', 'Dhaka', '01700000004', false, true)
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'HQ', 'Head Office', 'Dhaka', '01700000000', true, true),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'BNG', 'Showroom 01', 'Bashundhara City Shopping Mall, Level 3, Block B, Shop No 38', '01901384372, 01901384373', false, true),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb3', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'JAM', 'Showroom 02', 'Bashundhara City Shopping Mall, Level 5, Block D, Shop No 4, 5, 16', '01901384374, 01901384375', false, true),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb4', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'GP', 'Showroom 03', 'Jamuna Future Park, Level 1, Block B, Shop 035A (1B-035A)', '01901384379', false, true),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb5', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'MTJ', 'Showroom 04', 'Centre Point, Level: 2, Shop: A08 & B09 (Beside of Crown Plaza), Uttara, Dhaka (Near Airport)', '01901384370', false, true)
 on conflict (id) do nothing;
 
 insert into public.roles (id, organization_id, name, description, is_system)

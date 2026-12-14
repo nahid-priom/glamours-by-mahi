@@ -3,6 +3,8 @@ import { ImagePlus, Loader2, Replace, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AppImage } from '@/components/common/AppImage'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/features/auth/auth-session'
+import { AIImageGenerator } from '@/features/ai-studio/components/AIImageGenerator'
 import { invalidateStorefrontCache } from '@/features/storefront/storefront.service'
 import {
   PRODUCT_IMAGE_ACCEPT,
@@ -45,8 +47,10 @@ export function VariantImageUploader({
   compact = false,
   label = 'Variant image',
 }: Props) {
+  const { can } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<string | null>(null)
+  const [storagePath, setStoragePath] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -75,6 +79,7 @@ export function VariantImageUploader({
         if (!cancelled) setPreview(currentPathOrUrl)
         return
       }
+      if (!cancelled) setStoragePath(currentPathOrUrl)
       const url = await resolveStorageUrl(currentPathOrUrl)
       if (!cancelled) setPreview(url)
     }
@@ -116,6 +121,7 @@ export function VariantImageUploader({
       })
       setProgress(100)
       setPreview(row.url)
+      setStoragePath(row.storage_path)
       invalidateStorefrontCache()
       onUploaded?.(row.url)
     } catch (e) {
@@ -145,6 +151,7 @@ export function VariantImageUploader({
     try {
       await clearVariantImage(variantId!)
       setPreview(null)
+      setStoragePath(null)
       invalidateStorefrontCache()
       onUploaded?.(null)
       onCleared?.()
@@ -200,6 +207,18 @@ export function VariantImageUploader({
           className="hidden"
           onChange={(e) => void onFile(e.target.files?.[0] ?? null)}
         />
+        {can('ai.generate') && productId && preview && storagePath ? (
+          <AIImageGenerator
+            orgId={orgId!}
+            productId={productId}
+            variantId={variantId}
+            sourcePreviewUrl={preview}
+            sourceStoragePath={storagePath}
+            sourceBucket="product-images"
+            onPublished={() => onUploaded?.(preview)}
+            className="mt-2 max-w-xs"
+          />
+        ) : null}
       </div>
     )
   }
@@ -285,6 +304,17 @@ export function VariantImageUploader({
         className="hidden"
         onChange={(e) => void onFile(e.target.files?.[0] ?? null)}
       />
+      {can('ai.generate') && productId && preview && storagePath ? (
+        <AIImageGenerator
+          orgId={orgId!}
+          productId={productId}
+          variantId={variantId}
+          sourcePreviewUrl={preview}
+          sourceStoragePath={storagePath}
+          sourceBucket="product-images"
+          onPublished={() => onUploaded?.(preview)}
+        />
+      ) : null}
     </div>
   )
 }

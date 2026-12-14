@@ -23,13 +23,14 @@ interface AuthContextValue {
   permissions: string[]
   branchIds: string[]
   /**
-   * Selected branch scope for filters/reports.
-   * `null` = explicit All Branches (org-wide). Never silently coerced to default.
+   * Selected Amar branch scope for filters/reports/POS.
+   * Prefer a concrete HQ / Showroom UUID. Legacy `__ALL__` may still read as
+   * `null` until BranchSwitcher coerces to Head Office.
    */
   activeBranchId: string | null
   /**
    * Branch required for posting (POS, transfers, etc.).
-   * Falls back to profile.default_branch_id when All Branches is selected.
+   * Falls back to profile.default_branch_id (then HQ) when unset.
    */
   operationalBranchId: string | null
   setActiveBranchId: (id: string | null) => void

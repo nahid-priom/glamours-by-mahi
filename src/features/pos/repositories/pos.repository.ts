@@ -56,7 +56,8 @@ async function resolveThumbnail(
 ): Promise<string | null> {
   const raw = imagePath || coverPath || null
   if (!raw) return null
-  return resolveStorageUrl(raw)
+  // POS grid cards — card-sized transform (falls back to original if transforms off).
+  return resolveStorageUrl(raw, 'card')
 }
 
 function mapVariantRow(

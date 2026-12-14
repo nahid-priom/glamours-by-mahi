@@ -66,8 +66,9 @@ export function StockOverviewPage() {
   const setFilters = useCallback(
     (patch: Partial<InventoryPageFilters>) => {
       const next = { ...filters, ...patch }
-      if ('branchId' in patch) {
-        setActiveBranchId(patch.branchId ?? null)
+      if ('branchId' in patch && patch.branchId) {
+        // Never clear header to All Branches — Amar switcher requires a concrete branch.
+        setActiveBranchId(patch.branchId)
       }
       setSearchParams(filtersToSearchParams(next), { replace: true })
     },

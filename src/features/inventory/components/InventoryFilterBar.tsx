@@ -38,9 +38,12 @@ type Props = {
 }
 
 function branchSelectValue(filters: InventoryPageFilters, headOfficeId: string | null) {
-  if (!filters.branchId) return 'all'
-  if (headOfficeId && filters.branchId === headOfficeId) return 'ho'
-  return filters.branchId
+  // Header BranchSwitcher is SSOT — never offer org-wide "All Branches".
+  if (filters.branchId) {
+    if (headOfficeId && filters.branchId === headOfficeId) return 'ho'
+    return filters.branchId
+  }
+  return headOfficeId ? 'ho' : ''
 }
 
 export function InventoryFilterBar({
@@ -70,9 +73,8 @@ export function InventoryFilterBar({
   }, [searchDraft, filters.search, onChange])
 
   const setBranch = (value: string) => {
-    if (value === 'all') onChange({ branchId: null, page: 1 })
-    else if (value === 'ho' && headOfficeId) onChange({ branchId: headOfficeId, page: 1 })
-    else onChange({ branchId: value, page: 1 })
+    if (value === 'ho' && headOfficeId) onChange({ branchId: headOfficeId, page: 1 })
+    else if (value) onChange({ branchId: value, page: 1 })
   }
 
   const statusOptions = statusOptionsForView(filters.view)
@@ -86,14 +88,15 @@ export function InventoryFilterBar({
           <SelectValue placeholder="Branch" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="all">All Accessible Branches</SelectItem>
           {headOfficeId ? <SelectItem value="ho">Head Office</SelectItem> : null}
-          {branches.map((b) => (
-            <SelectItem key={b.id} value={b.id}>
-              {b.name}
-              {b.code ? ` (${b.code})` : ''}
-            </SelectItem>
-          ))}
+          {branches
+            .filter((b) => !headOfficeId || b.id !== headOfficeId)
+            .map((b) => (
+              <SelectItem key={b.id} value={b.id}>
+                {b.name}
+                {b.code ? ` (${b.code})` : ''}
+              </SelectItem>
+            ))}
         </SelectContent>
       </Select>
 

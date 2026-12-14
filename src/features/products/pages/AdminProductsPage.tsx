@@ -297,7 +297,7 @@ export function AdminProductsPage() {
       <p className="text-xs text-[#6B7280]">
         {activeBranchId
           ? 'Stock badges show quantities for the active branch selected in the header.'
-          : 'All Branches selected — stock badges show organization-wide totals (reporting only).'}
+          : 'Select Head Office or a showroom in the header to scope stock badges.'}
       </p>
 
       <ProductKpiCards

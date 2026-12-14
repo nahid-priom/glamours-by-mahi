@@ -4,13 +4,14 @@
 
 | Concept | Meaning |
 |---------|---------|
-| `activeBranchId` | Selected filter scope. `null` = explicit **All Branches**. Never silently replaced by `default_branch_id`. |
-| `operationalBranchId` | Posting fallback when All Branches is selected (`default_branch_id`). Used only where a concrete branch is required and the surface allows fallback. |
-| Persistence | `localStorage` key `glamourous_active_branch`; All Branches stored as `__ALL__`. |
+| `activeBranchId` | Selected Amar branch UUID. Header switcher never offers **All Branches**; coerces unset/`__ALL__` to Head Office (or grant fallback). |
+| `operationalBranchId` | Same as `activeBranchId`, else `default_branch_id` / HQ. |
+| Persistence | `localStorage` key `glamourous_active_branch`. Legacy `__ALL__` is cleared by `BranchSwitcher`. |
+| Order / labels | Amar 1–5 from `src/config/amar-branches.ts`: Head Office → Showroom 01–04. IDs: 942/969/1150/1530/1893 → `bbbb…b1`–`bbbb…b5`. |
 
 ## Consumers
 
 - Header `BranchSwitcher` writes SSOT and `removeQueries` on switch.
-- POS uses **`activeBranchId` only** — refuses to sell when All Branches (no silent HQ).
+- POS uses **`activeBranchId` only** — requires a concrete Amar branch.
 - Dashboard, directories, reports, staff pages filter by `activeBranchId`.
-- Unauthorized URL `branch_id` must not stick; resolve names from DB (MTJ = Mirpur Taj Tower).
+- Unauthorized URL `branch_id` must not stick; resolve labels from Amar SSOT / DB.

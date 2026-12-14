@@ -135,6 +135,16 @@ export const PERMISSIONS = [
   'ratings.override',
   'reports.export',
   'reports.print',
+  'ai.access',
+  'ai.generate',
+  'ai.view_own',
+  'ai.view_all',
+  'ai.approve',
+  'ai.publish',
+  'ai.manage_prompts',
+  'ai.manage_models',
+  'ai.manage_settings',
+  'ai.view_usage',
 ] as const
 
 export type Permission = (typeof PERMISSIONS)[number]
@@ -213,6 +223,18 @@ export const MODULE_PERMISSIONS: Record<string, Permission[]> = {
     'website.hero.publish',
     'website.hero.delete',
     'settings.manage',
+  ],
+  ai: [
+    'ai.access',
+    'ai.generate',
+    'ai.view_own',
+    'ai.view_all',
+    'ai.approve',
+    'ai.publish',
+    'ai.manage_prompts',
+    'ai.manage_models',
+    'ai.manage_settings',
+    'ai.view_usage',
   ],
 }
 
