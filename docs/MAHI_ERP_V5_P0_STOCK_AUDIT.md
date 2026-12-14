@@ -12,7 +12,7 @@ Never oversell **available** stock (`quantity − qty_reserved` on saleable loca
 
 | Path | Behavior | Gap |
 |------|----------|-----|
-| `complete_pos_sale` / `_complete_pos_sale_core` | Checks `inventory_balances.quantity >= qty` under `FOR UPDATE` | Does **not** subtract `qty_reserved` — can consume reserved online stock |
+| `complete_pos_sale` / `_complete_pos_sale_core` | **Updated** (`20261215000021_pos_available_stock_guard.sql`): checks `quantity - qty_reserved >= qty` before sale + before adjust | Historical negatives unchanged; no CHECK constraint |
 | Online `place_online_order` / reserve helpers (`20260315000034_…`) | Reserves against **available** (`qty − reserved`) | Correct Mode B semantics for ecommerce |
 | Transfers / adjustments | Separate RPCs; can create negatives via receive/adjust if misused | Need staging cases before CHECK |
 | Dashboard V5 `negativeStockCount` | Counts variants with available &lt; 0 as-of | Live signal for gate |

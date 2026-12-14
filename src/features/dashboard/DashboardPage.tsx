@@ -505,34 +505,43 @@ export function DashboardPage() {
           filterSuffix={filterSuffix}
         />
         <CourierStatusCard
-          statuses={
-            data?.orderStatuses ?? {
-              pending: 0,
-              readyToShip: 0,
-              courierBooked: 0,
-              inTransit: 0,
-              deliveredToday: 0,
-              returnedToday: 0,
-            }
-          }
-        />
-      </div>
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        <FlashSaleOverviewCard
-          overview={
-            data?.flashSaleOverview ?? {
-              available: false,
-              reason: 'Awaiting overview payload',
-              activeCampaigns: 0,
-              unitsSold: 0,
-              revenue: 0,
-            }
-          }
+          statuses={{
+            pending: data?.orderStatuses.pending ?? 0,
+            readyToShip: data?.orderStatuses.readyToShip ?? 0,
+            courierBooked: data?.orderStatuses.courierBooked ?? 0,
+            inTransit: data?.orderStatuses.inTransit ?? 0,
+            deliveredToday: data?.orderStatuses.deliveredToday ?? 0,
+            returnedToday: data?.orderStatuses.returnedToday ?? 0,
+            failed: data?.orderStatuses.failed ?? 0,
+            codPending: data?.orderStatuses.codPending ?? null,
+            codReceived: data?.orderStatuses.codReceived ?? null,
+            courierCharges: data?.orderStatuses.courierCharges ?? null,
+            parcelsSent: data?.orderStatuses.parcelsSent ?? data?.kpis.parcelsSent ?? 0,
+          }}
           loading={isLoading}
           error={panelError && !data}
           onRetry={retry}
         />
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        {data || isLoading || panelError ? (
+          <FlashSaleOverviewCard
+            overview={
+              data?.flashSaleOverview ?? {
+                available: false,
+                metricsAvailable: false,
+                reason: panelError ? 'Overview query failed' : 'Loading flash configuration…',
+                activeCampaigns: 0,
+                unitsSold: null,
+                revenue: null,
+              }
+            }
+            loading={isLoading}
+            error={panelError && !data}
+            onRetry={retry}
+          />
+        ) : null}
         <AiBriefPanel
           data={data}
           loading={isLoading}

@@ -61,7 +61,16 @@
     "db:types": "npx supabase gen types --lang=typescript > src/types/database.ts",
     "db:types:linked": "npx supabase gen types --lang=typescript --remote > src/types/database.ts",
     "rpc:check": "node scripts/check-rpc-alignment.mjs",
-    "rpc:smoke": "node scripts/check-rpc-alignment.mjs --smoke"
+    "rpc:smoke": "node scripts/check-rpc-alignment.mjs --smoke",
+    "ai:public50:select": "node scripts/ai-public-50/select.mjs",
+    "ai:public50:verify-gemini": "node scripts/ai-public-50/verify-gemini.mjs",
+    "ai:public50:seed-prompts": "node scripts/ai-public-50/seed-category-prompts.mjs",
+    "ai:public50:generate": "node scripts/ai-public-50/generate.mjs",
+    "ai:public50:publish": "node scripts/ai-public-50/publish.mjs",
+    "ai:public50:visibility": "node scripts/ai-public-50/visibility.mjs",
+    "ai:public50:verify": "node scripts/ai-public-50/verify.mjs",
+    "ai:public50:rollback-visibility": "node scripts/ai-public-50/rollback-visibility.mjs",
+    "ai:public50:rollback-images": "node scripts/ai-public-50/rollback-images.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

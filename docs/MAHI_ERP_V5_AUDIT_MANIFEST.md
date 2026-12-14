@@ -32,11 +32,13 @@ Charts: salesOverview, salesByCategory (mapper keys fixed), recentActivity, lowS
 
 ## Blockers / notes
 
-- Slim migration zeroed several widgets — restore via extended overview (no duplicate RPCs).
+- Extended overview + enrichment migrations restore panels (no duplicate RPCs).
 - Net sales must subtract returns; parcels = dispatch ≠ booking.
 - Negative stock = as-of available &lt; 0; never fake green zero before load.
-- P0 oversell: audit only until historical negatives reviewed; no silent zeroing.
+- P0: POS available-stock guard migration written (`…000021`); linked DB verified; production apply gated.
+- Flash units/revenue UNAVAILABLE (homepage countdown only). See `docs/MAHI_ERP_V5_FINAL_REAL_DATA_REPORT.md`.
 - Production migrations require explicit approval before apply.
+- Mock `dashboard.data.ts` / `dashboard.service.ts` deleted from production path.
 
 ## Permission keys (quick actions)
 

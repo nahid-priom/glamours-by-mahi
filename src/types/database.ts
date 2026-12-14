@@ -8700,6 +8700,7 @@ export type Database = {
           importer: string | null
           ingredients: string | null
           is_active: boolean
+          is_public_visible: boolean
           manufacturer: string | null
           name: string
           organization_id: string
@@ -8748,6 +8749,7 @@ export type Database = {
           importer?: string | null
           ingredients?: string | null
           is_active?: boolean
+          is_public_visible?: boolean
           manufacturer?: string | null
           name: string
           organization_id: string
@@ -8795,6 +8797,7 @@ export type Database = {
           importer?: string | null
           ingredients?: string | null
           is_active?: boolean
+          is_public_visible?: boolean
           manufacturer?: string | null
           name?: string
           organization_id?: string

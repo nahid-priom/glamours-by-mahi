@@ -195,7 +195,7 @@ async function resolveMapsForRows(rows: CatalogProductRow[]) {
         row.galleryPaths[0] ||
         null
       if (!coverPath || coverSrcSets.has(row.id)) return
-      const media = await resolveStorefrontCoverMedia(coverPath)
+      const media = await resolveStorefrontCoverMedia(coverPath, row.coverDerivatives)
       coverSrcSets.set(row.id, media.srcSet)
     }),
   )

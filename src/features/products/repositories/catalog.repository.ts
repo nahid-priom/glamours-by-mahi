@@ -88,7 +88,9 @@ export async function resolveStorageUrl(
     return path
   }
 
-  const transform = transformOptionsForPreset(preset)
+  // Prebuilt AVIF derivatives are already sized — do not re-transform.
+  const isAvif = path.toLowerCase().endsWith('.avif')
+  const transform = isAvif ? undefined : transformOptionsForPreset(preset)
   if (transform) {
     const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SEC, {
       transform: {

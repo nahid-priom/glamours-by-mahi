@@ -6,6 +6,7 @@ import {
   BookImage,
   Cpu,
   LayoutDashboard,
+  Rocket,
   Settings2,
   Sparkles,
   Wand2,
@@ -35,6 +36,12 @@ export function AILayout() {
         label: 'Library',
         icon: BookImage,
         show: perms.canViewJobs,
+      },
+      {
+        to: '/ai/public-50',
+        label: 'Public 50',
+        icon: Rocket,
+        show: perms.canGenerate || perms.canPublish,
       },
       {
         to: '/ai/training',

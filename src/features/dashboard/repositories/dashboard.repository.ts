@@ -63,11 +63,17 @@ export type DashboardOverview = {
     inTransit: number
     deliveredToday: number
     returnedToday: number
+    failed?: number
+    codPending?: number | null
+    codReceived?: number | null
+    courierCharges?: number | null
+    parcelsSent?: number
   }
   topProducts: Array<{
     rank: number
     productId: string
     name: string
+    sku?: string
     qty: number
     revenue: number
     image: string
@@ -79,6 +85,8 @@ export type DashboardOverview = {
     qty: number
     revenue: number
     image: string
+    lastSaleAt?: string | null
+    daysWithoutSale?: number | null
   }>
   variantPerformance: Array<{
     variantId: string
@@ -87,15 +95,21 @@ export type DashboardOverview = {
     variantName: string
     qty: number
     revenue: number
+    stock?: number
     image: string
   }>
   businessAlerts: DashboardAlert[]
   flashSaleOverview: {
     available: boolean
+    metricsAvailable?: boolean
     reason?: string
+    enabled?: boolean
+    title?: string
+    endsAt?: string | null
+    linkUrl?: string
     activeCampaigns: number
-    unitsSold: number
-    revenue: number
+    unitsSold: number | null
+    revenue: number | null
   }
   branchPerformance: Array<{
     id: string
@@ -226,12 +240,23 @@ function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
         netCashFlow: numOrNull(trends.netCashFlow),
       },
     },
-    salesOverview: ((raw.salesOverview ?? []) as Array<Record<string, unknown>>).map((d) => ({
-      date: String(d.date ?? ''),
-      label: String(d.label ?? ''),
-      sales: num(d.sales),
-      collection: num(d.collection),
-    })),
+    salesOverview: ((raw.salesOverview ?? []) as Array<Record<string, unknown>>).map((d) => {
+      const date = String(d.date ?? '')
+      const label =
+        String(d.label ?? '').trim() ||
+        (date
+          ? new Date(`${date.slice(0, 10)}T12:00:00+06:00`).toLocaleDateString('en-GB', {
+              weekday: 'short',
+              timeZone: 'Asia/Dhaka',
+            })
+          : '')
+      return {
+        date,
+        label,
+        sales: num(d.sales),
+        collection: num(d.collection),
+      }
+    }),
     salesByCategory: categoryRows.map((c) => ({
       category: String(c.category ?? c.name ?? 'Uncategorized'),
       sales: num(c.sales ?? c.amount),
@@ -245,18 +270,27 @@ function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
       count: num(c.count),
     })),
     channelTotal: num(raw.channelTotal),
-    orderStatuses: {
-      pending: num((raw.orderStatuses as Record<string, unknown> | undefined)?.pending),
-      readyToShip: num((raw.orderStatuses as Record<string, unknown> | undefined)?.readyToShip),
-      courierBooked: num((raw.orderStatuses as Record<string, unknown> | undefined)?.courierBooked),
-      inTransit: num((raw.orderStatuses as Record<string, unknown> | undefined)?.inTransit),
-      deliveredToday: num((raw.orderStatuses as Record<string, unknown> | undefined)?.deliveredToday),
-      returnedToday: num((raw.orderStatuses as Record<string, unknown> | undefined)?.returnedToday),
-    },
+    orderStatuses: (() => {
+      const os = (raw.orderStatuses ?? {}) as Record<string, unknown>
+      return {
+        pending: num(os.pending),
+        readyToShip: num(os.readyToShip),
+        courierBooked: num(os.courierBooked),
+        inTransit: num(os.inTransit),
+        deliveredToday: num(os.deliveredToday),
+        returnedToday: num(os.returnedToday),
+        failed: num(os.failed),
+        codPending: os.codPending == null ? null : num(os.codPending),
+        codReceived: os.codReceived == null ? null : num(os.codReceived),
+        courierCharges: os.courierCharges == null ? null : num(os.courierCharges),
+        parcelsSent: num(os.parcelsSent),
+      }
+    })(),
     topProducts: ((raw.topProducts ?? []) as Array<Record<string, unknown>>).map((p) => ({
       rank: num(p.rank),
       productId: String(p.productId ?? ''),
       name: String(p.name ?? ''),
+      sku: p.sku != null ? String(p.sku) : undefined,
       qty: num(p.qty),
       revenue: num(p.revenue),
       image: String(p.image ?? ''),
@@ -268,6 +302,8 @@ function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
       qty: num(p.qty),
       revenue: num(p.revenue),
       image: String(p.image ?? ''),
+      lastSaleAt: p.lastSaleAt != null ? String(p.lastSaleAt) : null,
+      daysWithoutSale: p.daysWithoutSale == null ? null : num(p.daysWithoutSale),
     })),
     variantPerformance: ((raw.variantPerformance ?? []) as Array<Record<string, unknown>>).map((p) => ({
       variantId: String(p.variantId ?? ''),
@@ -276,15 +312,22 @@ function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
       variantName: String(p.variantName ?? ''),
       qty: num(p.qty),
       revenue: num(p.revenue),
+      stock: p.stock == null ? undefined : num(p.stock),
       image: String(p.image ?? ''),
     })),
     businessAlerts: ((raw.businessAlerts ?? []) as Array<Record<string, unknown>>).map(mapAlert),
     flashSaleOverview: {
       available: Boolean(flash.available),
+      metricsAvailable: flash.metricsAvailable === true,
       reason: flash.reason != null ? String(flash.reason) : undefined,
+      enabled: flash.enabled === true,
+      title: flash.title != null ? String(flash.title) : undefined,
+      endsAt: flash.endsAt != null ? String(flash.endsAt) : null,
+      linkUrl: flash.linkUrl != null ? String(flash.linkUrl) : undefined,
       activeCampaigns: num(flash.activeCampaigns),
-      unitsSold: num(flash.unitsSold),
-      revenue: num(flash.revenue),
+      // null when campaign ledger missing — never coerce unavailable metrics to 0
+      unitsSold: flash.unitsSold == null || flash.unitsSold === '' ? null : num(flash.unitsSold),
+      revenue: flash.revenue == null || flash.revenue === '' ? null : num(flash.revenue),
     },
     branchPerformance: ((raw.branchPerformance ?? []) as Array<Record<string, unknown>>).map((b) => ({
       id: String(b.id ?? ''),

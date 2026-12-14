@@ -218,6 +218,15 @@ export async function publishApprovedImage(params: {
     ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg'
   const file = new File([blob], `ai-generated.${ext}`, { type: mime })
 
+  const { data: priorCover } = await db
+    .from('product_images')
+    .select('id, storage_path')
+    .eq('product_id', params.productId)
+    .is('deleted_at', null)
+    .is('variant_id', null)
+    .eq('is_cover', true)
+    .maybeSingle()
+
   const uploaded = await uploadProductImage(params.orgId, params.productId, file, {
     isCover: !params.variantId,
     variantId: params.variantId ?? null,
@@ -229,12 +238,21 @@ export async function publishApprovedImage(params: {
   invalidateStorefrontCache()
 
   const now = new Date().toISOString()
+  const usageMetadata = {
+    ...((job.usage_metadata as Record<string, unknown> | null) ?? {}),
+    publish_rollback: {
+      prior_cover_id: priorCover?.id ?? null,
+      prior_cover_path: priorCover?.storage_path ?? null,
+      published_at: now,
+    },
+  }
   const { data, error } = await db
     .from('ai_generation_jobs')
     .update({
       status: 'published' satisfies JobStatus,
       published_product_image_id: uploaded.id,
       published_at: now,
+      usage_metadata: usageMetadata,
     })
     .eq('id', params.jobId)
     .select('*')

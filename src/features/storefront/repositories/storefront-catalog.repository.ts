@@ -41,6 +41,7 @@ export type CatalogProductRow = {
   has_variants: boolean
   product_type: string
   is_active: boolean
+  is_public_visible: boolean
   published_at: string | null
   created_at: string
   updated_at: string
@@ -48,6 +49,12 @@ export type CatalogProductRow = {
   brand: { id: string; name: string; code: string | null } | null
   subcategory: { id: string; name: string } | null
   coverPath: string | null
+  /** Pre-generated AVIF derivative storage paths when published via AI Public 50. */
+  coverDerivatives?: {
+    thumb?: string
+    card?: string
+    detail?: string
+  } | null
   galleryPaths: string[]
   /** Product-level images only (variant_id is null) */
   productImagePaths: string[]
@@ -145,6 +152,7 @@ type RawProduct = {
   has_variants: boolean
   product_type: string
   is_active: boolean
+  is_public_visible?: boolean
   published_at: string | null
   created_at: string
   updated_at: string
@@ -157,6 +165,7 @@ type RawProduct = {
     deleted_at: string | null
     sort_order: number
     variant_id: string | null
+    metadata?: Record<string, unknown> | null
   }> | null
   product_variants: Array<{
     id: string
@@ -192,13 +201,14 @@ const PRODUCT_SELECT = `
   has_variants,
   product_type,
   is_active,
+  is_public_visible,
   published_at,
   created_at,
   updated_at,
   categories(id, name, code),
   brands(id, name, code),
   subcategories(id, name),
-  product_images(storage_path, is_cover, deleted_at, sort_order, variant_id),
+  product_images(storage_path, is_cover, deleted_at, sort_order, variant_id, metadata),
   product_variants(
     id, sku, barcode, name, selling_price, is_active, deleted_at, image_path,
     variant_option_values(
@@ -301,6 +311,7 @@ async function mapRawProduct(
     has_variants: row.has_variants,
     product_type: row.product_type,
     is_active: row.is_active,
+    is_public_visible: row.is_public_visible !== false,
     published_at: row.published_at,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -308,6 +319,16 @@ async function mapRawProduct(
     brand: row.brands,
     subcategory: row.subcategories,
     coverPath: cover?.storage_path ?? null,
+    coverDerivatives: (() => {
+      const raw = cover?.metadata?.derivatives
+      if (!raw || typeof raw !== 'object') return null
+      const d = raw as Record<string, unknown>
+      return {
+        thumb: typeof d.thumb === 'string' ? d.thumb : undefined,
+        card: typeof d.card === 'string' ? d.card : undefined,
+        detail: typeof d.detail === 'string' ? d.detail : undefined,
+      }
+    })(),
     galleryPaths: productImagePaths.length
       ? productImagePaths
       : cover?.storage_path
@@ -334,6 +355,7 @@ export async function fetchPublishedCatalog(): Promise<CatalogProductRow[]> {
       .eq('organization_id', orgId)
       .is('deleted_at', null)
       .eq('is_active', true)
+      .eq('is_public_visible', true)
       .order('created_at', { ascending: false })
       .range(from, from + pageSize - 1)
 
@@ -370,6 +392,7 @@ export async function fetchPublishedCatalogSlice(params: {
     .eq('organization_id', orgId)
     .is('deleted_at', null)
     .eq('is_active', true)
+    .eq('is_public_visible', true)
 
   const categoryId = params.categoryId?.trim()
   if (categoryId) query = query.eq('category_id', categoryId)
@@ -409,6 +432,7 @@ export async function fetchPublishedProductsByIds(ids: string[]): Promise<Catalo
     .in('id', uniqueIds)
     .is('deleted_at', null)
     .eq('is_active', true)
+    .eq('is_public_visible', true)
 
   if (error) throw error
   const mapped = await Promise.all(
@@ -471,12 +495,21 @@ export async function resolveStorefrontImageUrlMap(
   return map
 }
 
-/** Card URL + responsive srcset + premium URL for PDP. */
+export type CoverDerivatives = {
+  thumb?: string
+  card?: string
+  detail?: string
+}
+
+/** Card URL + responsive srcset + premium URL for PDP. Prefers prebuilt AVIF derivatives when present. */
 export async function resolveStorefrontCoverMedia(
   path: string | null | undefined,
+  derivatives?: CoverDerivatives | null,
 ): Promise<{ card: string | null; srcSet: string | null; premium: string | null }> {
-  if (!path?.trim()) return { card: null, srcSet: null, premium: null }
-  const trimmed = path.trim()
+  if (!path?.trim() && !derivatives?.card && !derivatives?.detail) {
+    return { card: null, srcSet: null, premium: null }
+  }
+  const trimmed = path?.trim() ?? ''
   if (
     trimmed.startsWith('/') ||
     trimmed.startsWith('http://') ||
@@ -484,6 +517,28 @@ export async function resolveStorefrontCoverMedia(
     trimmed.startsWith('blob:')
   ) {
     return { card: trimmed, srcSet: null, premium: trimmed }
+  }
+
+  const cardPath = derivatives?.card || trimmed
+  const premiumPath = derivatives?.detail || derivatives?.card || trimmed
+  const thumbPath = derivatives?.thumb || derivatives?.card || trimmed
+
+  // Prebuilt AVIF: sign without Storage image transforms (original preset).
+  if (derivatives?.card || derivatives?.detail || derivatives?.thumb) {
+    const [card, premium, thumb] = await Promise.all([
+      resolveStorefrontImageUrl(cardPath, 'original'),
+      resolveStorefrontImageUrl(premiumPath, 'original'),
+      resolveStorefrontImageUrl(thumbPath, 'original'),
+    ])
+    const parts: string[] = []
+    if (thumb) parts.push(`${thumb} 320w`)
+    if (card) parts.push(`${card} 640w`)
+    if (premium) parts.push(`${premium} 1200w`)
+    return {
+      card: card ?? premium,
+      srcSet: parts.length > 1 ? parts.join(', ') : null,
+      premium: premium ?? card,
+    }
   }
 
   const srcSetKey = `${trimmed}::srcset`

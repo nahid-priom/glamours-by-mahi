@@ -596,6 +596,9 @@ export const AIUsagePage = lazy(() =>
 export const AISettingsPage = lazy(() =>
   import('@/features/ai-studio/pages/AISettingsPage').then((m) => ({ default: m.AISettingsPage })),
 )
+export const AIPublic50Page = lazy(() =>
+  import('@/features/ai-studio/pages/AIPublic50Page').then((m) => ({ default: m.AIPublic50Page })),
+)
 export const PrintExchangeReceiptPage = lazy(() =>
   import('@/features/print/PrintExchangeReceipt').then((m) => ({
     default: m.PrintExchangeReceiptPage,
