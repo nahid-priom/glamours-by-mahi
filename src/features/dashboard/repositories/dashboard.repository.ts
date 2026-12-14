@@ -9,9 +9,20 @@ function numOrNull(v: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+export type DashboardAlert = {
+  id: string
+  severity: 'critical' | 'warning' | 'info'
+  title: string
+  detail: string
+  href: string
+  count: number
+}
+
 export type DashboardOverview = {
   kpis: {
     todaySales: number
+    grossSales?: number
+    returnAmount?: number
     todayCollection: number
     todayExpenses: number
     netCashFlow: number
@@ -21,6 +32,9 @@ export type DashboardOverview = {
     supplierAdvance?: number
     dueScope?: 'organization' | 'branch'
     lowStockCount: number
+    negativeStockCount?: number
+    parcelsSent?: number
+    productsSold?: number
     stockValuation: number | null
     stockCost: number | null
     onlineOrders?: number
@@ -58,6 +72,31 @@ export type DashboardOverview = {
     revenue: number
     image: string
   }>
+  slowMovingProducts: Array<{
+    productId: string
+    name: string
+    stock: number
+    qty: number
+    revenue: number
+    image: string
+  }>
+  variantPerformance: Array<{
+    variantId: string
+    productId: string
+    productName: string
+    variantName: string
+    qty: number
+    revenue: number
+    image: string
+  }>
+  businessAlerts: DashboardAlert[]
+  flashSaleOverview: {
+    available: boolean
+    reason?: string
+    activeCampaigns: number
+    unitsSold: number
+    revenue: number
+  }
   branchPerformance: Array<{
     id: string
     name: string
@@ -133,12 +172,32 @@ function num(v: unknown): number {
   return Number.isFinite(n) ? n : 0
 }
 
+function mapAlert(a: Record<string, unknown>): DashboardAlert {
+  const sev = String(a.severity ?? 'info')
+  return {
+    id: String(a.id ?? ''),
+    severity: sev === 'critical' || sev === 'warning' ? sev : 'info',
+    title: String(a.title ?? ''),
+    detail: String(a.detail ?? ''),
+    href: String(a.href ?? '/dashboard'),
+    count: num(a.count),
+  }
+}
+
 function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
   const kpis = (raw.kpis ?? {}) as Record<string, unknown>
   const trends = (kpis.trends ?? {}) as Record<string, unknown>
+  const flash = (raw.flashSaleOverview ?? {}) as Record<string, unknown>
+
+  // Tolerate legacy RPC keys (name/amount) until migration is applied.
+  const categoryRows = (raw.salesByCategory ?? []) as Array<Record<string, unknown>>
+  const lowStockRows = (raw.lowStockProducts ?? []) as Array<Record<string, unknown>>
+
   return {
     kpis: {
       todaySales: num(kpis.todaySales),
+      grossSales: numOrNull(kpis.grossSales) ?? undefined,
+      returnAmount: numOrNull(kpis.returnAmount) ?? undefined,
       todayCollection: num(kpis.todayCollection),
       todayExpenses: num(kpis.todayExpenses),
       netCashFlow: num(kpis.netCashFlow),
@@ -148,6 +207,9 @@ function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
       supplierAdvance: num(kpis.supplierAdvance),
       dueScope: kpis.dueScope === 'branch' ? 'branch' : 'organization',
       lowStockCount: num(kpis.lowStockCount),
+      negativeStockCount: num(kpis.negativeStockCount),
+      parcelsSent: num(kpis.parcelsSent),
+      productsSold: num(kpis.productsSold),
       stockValuation: kpis.stockValuation == null ? null : num(kpis.stockValuation),
       stockCost: kpis.stockCost == null ? null : num(kpis.stockCost),
       onlineOrders: num(kpis.onlineOrders),
@@ -170,9 +232,9 @@ function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
       sales: num(d.sales),
       collection: num(d.collection),
     })),
-    salesByCategory: ((raw.salesByCategory ?? []) as Array<Record<string, unknown>>).map((c) => ({
-      category: String(c.category ?? 'Uncategorized'),
-      sales: num(c.sales),
+    salesByCategory: categoryRows.map((c) => ({
+      category: String(c.category ?? c.name ?? 'Uncategorized'),
+      sales: num(c.sales ?? c.amount),
       count: num(c.count),
       percent: num(c.percent),
     })),
@@ -199,6 +261,31 @@ function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
       revenue: num(p.revenue),
       image: String(p.image ?? ''),
     })),
+    slowMovingProducts: ((raw.slowMovingProducts ?? []) as Array<Record<string, unknown>>).map((p) => ({
+      productId: String(p.productId ?? ''),
+      name: String(p.name ?? ''),
+      stock: num(p.stock),
+      qty: num(p.qty),
+      revenue: num(p.revenue),
+      image: String(p.image ?? ''),
+    })),
+    variantPerformance: ((raw.variantPerformance ?? []) as Array<Record<string, unknown>>).map((p) => ({
+      variantId: String(p.variantId ?? ''),
+      productId: String(p.productId ?? ''),
+      productName: String(p.productName ?? ''),
+      variantName: String(p.variantName ?? ''),
+      qty: num(p.qty),
+      revenue: num(p.revenue),
+      image: String(p.image ?? ''),
+    })),
+    businessAlerts: ((raw.businessAlerts ?? []) as Array<Record<string, unknown>>).map(mapAlert),
+    flashSaleOverview: {
+      available: Boolean(flash.available),
+      reason: flash.reason != null ? String(flash.reason) : undefined,
+      activeCampaigns: num(flash.activeCampaigns),
+      unitsSold: num(flash.unitsSold),
+      revenue: num(flash.revenue),
+    },
     branchPerformance: ((raw.branchPerformance ?? []) as Array<Record<string, unknown>>).map((b) => ({
       id: String(b.id ?? ''),
       name: String(b.name ?? ''),
@@ -206,11 +293,11 @@ function mapRpcOverview(raw: Record<string, unknown>): DashboardOverview {
       collection: num(b.collection),
       profit: num(b.profit),
     })),
-    lowStockProducts: ((raw.lowStockProducts ?? []) as Array<Record<string, unknown>>).map((p) => ({
-      productId: String(p.productId ?? ''),
-      productName: String(p.productName ?? ''),
+    lowStockProducts: lowStockRows.map((p) => ({
+      productId: String(p.productId ?? p.id ?? ''),
+      productName: String(p.productName ?? p.name ?? ''),
       branchName: String(p.branchName ?? ''),
-      qty: num(p.qty),
+      qty: num(p.qty ?? p.quantity),
       image: String(p.image ?? ''),
     })),
     cashFlowTrend: ((raw.cashFlowTrend ?? []) as Array<Record<string, unknown>>).map((d) => ({

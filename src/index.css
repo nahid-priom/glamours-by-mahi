@@ -36,6 +36,25 @@
 :root {
   --pwa-install-bar-height: 0px;
   --app-header-height: 4rem;
+  /* Mahi ERP V5 — dashboard-scoped tokens (do not override global ERP chrome) */
+  --dash-navy: #11182b;
+  --dash-canvas: #f8f5f7;
+  --dash-surface: #ffffff;
+  --dash-text: #172033;
+  --dash-muted: #5d687a;
+  --dash-border: #e7e2e8;
+  --dash-brand: #a80e49;
+  --dash-brand-strong: #890c3a;
+  --dash-green: #087b5d;
+  --dash-amber: #996000;
+  --dash-red: #bd2546;
+  --dash-blue: #175cc4;
+  --dash-teal: #087c87;
+  --dash-purple: #6835c4;
+  --dash-radius-card: 14px;
+  --dash-radius-control: 10px;
+  --dash-gap: 16px;
+  --dash-max-content: 1800px;
   /* GGBM Luxury Commerce V4.0 — storefront tokens */
   --sf-primary: #490e1b;
   --sf-primary-hover: #701b30;

@@ -1,3 +1,7 @@
+/**
+ * @deprecated QUARANTINED — mock/demo constants. Do not ship on /dashboard.
+ * Live overview: get_dashboard_overview → dashboard.repository.ts
+ */
 import type {
   ChartDataPoint,
   CourierPerformanceRow,

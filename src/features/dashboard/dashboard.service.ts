@@ -1,3 +1,7 @@
+/**
+ * @deprecated QUARANTINED — mock/demo service. Do not import from DashboardPage or production routes.
+ * Live data: get_dashboard_overview via dashboard.repository.ts
+ */
 import {
   ANALYTICS_CARDS,
   BALANCE_CARDS,

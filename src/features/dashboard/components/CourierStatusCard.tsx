@@ -8,7 +8,7 @@ import {
   Warehouse,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { DashboardSectionCard } from './DashboardSectionCard'
+import { DashboardPanel } from './DashboardPanel'
 
 interface CourierStatusCardProps {
   statuses: {
@@ -40,27 +40,31 @@ const tones = {
 
 export function CourierStatusCard({ statuses }: CourierStatusCardProps) {
   return (
-    <DashboardSectionCard title="Courier Status" action={{ label: 'View all', to: '/couriers/tracking' }}>
+    <DashboardPanel
+      title="Courier Overview"
+      scope="Booking ≠ dispatch"
+      action={{ label: 'View all', to: '/couriers/tracking' }}
+    >
       <ul className="space-y-2">
         {ROWS.map(({ key, label, icon: Icon, tone, to }) => (
           <li key={key}>
             <Link
               to={to}
-              className="flex items-center justify-between rounded-xl px-2 py-2 transition hover:bg-[#F8F6F2]"
+              className="flex items-center justify-between rounded-[var(--dash-radius-control)] px-2 py-2 transition hover:bg-[var(--dash-canvas)]"
             >
-              <span className="flex items-center gap-2.5 text-sm text-[#111111]">
+              <span className="flex items-center gap-2.5 text-sm text-[var(--dash-text)]">
                 <span className={cn('inline-flex rounded-lg p-1.5', tones[tone])}>
                   <Icon className="h-3.5 w-3.5" />
                 </span>
                 {label}
               </span>
-              <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-semibold">
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold">
                 {statuses[key]}
               </span>
             </Link>
           </li>
         ))}
       </ul>
-    </DashboardSectionCard>
+    </DashboardPanel>
   )
 }
