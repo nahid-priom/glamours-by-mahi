@@ -72,7 +72,10 @@ export function BeautyGuideFields({
     setUploadError(null)
     setUploading(true)
     try {
-      const path = await homepageService.uploadBeautyGuideImage(file, guide.id)
+      const { optimizePublicImageFile } = await import('@/lib/images/optimize-public-image')
+      const optimized = await optimizePublicImageFile(file, 'collection')
+      const path = await homepageService.uploadBeautyGuideImage(optimized.file, guide.id)
+      URL.revokeObjectURL(optimized.previewUrl)
       if (guide.imagePath) {
         try {
           await homepageService.removeBeautyGuideImage(guide.imagePath)

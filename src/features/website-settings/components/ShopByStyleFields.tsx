@@ -127,7 +127,10 @@ export function ShopByStyleFields({
     setUploadError(null)
     setUploading(true)
     try {
-      const path = await homepageService.uploadShopByStyleImage(file, style.id)
+      const { optimizePublicImageFile } = await import('@/lib/images/optimize-public-image')
+      const optimized = await optimizePublicImageFile(file, 'collection')
+      const path = await homepageService.uploadShopByStyleImage(optimized.file, style.id)
+      URL.revokeObjectURL(optimized.previewUrl)
       if (style.imagePath) {
         try {
           await homepageService.removeShopByStyleImage(style.imagePath)

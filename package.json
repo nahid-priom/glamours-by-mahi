@@ -61,10 +61,18 @@
     "db:types": "npx supabase gen types --lang=typescript > src/types/database.ts",
     "db:types:linked": "npx supabase gen types --lang=typescript --remote > src/types/database.ts",
     "rpc:check": "node scripts/check-rpc-alignment.mjs",
-    "rpc:smoke": "node scripts/check-rpc-alignment.mjs --smoke"
+    "rpc:smoke": "node scripts/check-rpc-alignment.mjs --smoke",
+    "media:optimize-local": "node scripts/commerce-v4/optimize-local-assets.mjs --write-avif-copies",
+    "media:migrate": "node scripts/commerce-v4/migrate-storefront-images.mjs",
+    "media:migrate:website": "node scripts/commerce-v4/migrate-storefront-images.mjs --website-only",
+    "media:migrate:products": "node scripts/commerce-v4/migrate-storefront-images.mjs --products-only --concurrency=6",
+    "media:budget-gate": "node scripts/commerce-v4/check-public-image-budget.mjs",
+    "lhci": "lhci autorun --config=lighthouserc.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
+    "@jsquash/avif": "^2.1.1",
+    "@jsquash/resize": "^2.1.1",
     "@radix-ui/react-avatar": "^1.2.2",
     "@radix-ui/react-checkbox": "^1.3.7",
     "@radix-ui/react-dialog": "^1.1.19",

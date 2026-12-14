@@ -169,6 +169,10 @@ export default defineConfig({
       '@mahi-assets': path.resolve(__dirname, './Assets'),
     },
   },
+  assetsInclude: ['**/*.avif'],
+  worker: {
+    format: 'es',
+  },
   server: {
     fs: {
       allow: [path.resolve(__dirname), path.resolve(__dirname, './Assets')],
@@ -195,6 +199,11 @@ export default defineConfig({
             {
               name: 'vendor-recharts',
               test: /node_modules[\\/](recharts|d3-[^/]+|internmap|victory-vendor)[\\/]/,
+            },
+            {
+              // Keep AVIF WASM encoder out of the public storefront shell.
+              name: 'vendor-image-optimize',
+              test: /node_modules[\\/]@jsquash[\\/]/,
             },
           ],
         },

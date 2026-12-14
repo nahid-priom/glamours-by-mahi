@@ -419,7 +419,7 @@ export async function uploadHeroImage(
   const path = `${orgId}/hero/${slideId}/${kind}-${Date.now()}.${ext}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600',
+    cacheControl: '31536000',
     upsert: false,
     contentType: file.type,
   })

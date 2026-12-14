@@ -1,5 +1,12 @@
 import { supabase } from '@/lib/supabase/client'
 import { isUniqueViolation } from '@/lib/errors/unique-violation'
+import {
+  PUBLIC_IMAGE_ACCEPT,
+  PUBLIC_IMAGE_MAX_BYTES,
+  PUBLIC_IMAGE_SOURCE_MAX_BYTES,
+  validateOptimizedPublicImage,
+  validatePublicImageSource,
+} from '@/lib/images/public-image-policy'
 import type { Tables, TablesInsert, TablesUpdate } from '@/types/database'
 import type { EntityOption } from '@/components/entity-combobox'
 
@@ -1160,18 +1167,14 @@ export async function softDeleteVariant(id: string) {
 
 /* ── Product images ─────────────────────────────────────────── */
 
-export const PRODUCT_IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp'
-export const PRODUCT_IMAGE_MAX_BYTES = 2 * 1024 * 1024
-const PRODUCT_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+/** Accept sources for file inputs; uploads are compressed to AVIF ≤50KB first. */
+export const PRODUCT_IMAGE_ACCEPT = PUBLIC_IMAGE_ACCEPT
+export const PRODUCT_IMAGE_MAX_BYTES = PUBLIC_IMAGE_MAX_BYTES
+export const PRODUCT_IMAGE_SOURCE_MAX_BYTES = PUBLIC_IMAGE_SOURCE_MAX_BYTES
 
 export function validateProductImageFile(file: File): string | null {
-  if (!PRODUCT_IMAGE_TYPES.has(file.type)) {
-    return 'Use a JPEG, PNG, or WebP image.'
-  }
-  if (file.size > PRODUCT_IMAGE_MAX_BYTES) {
-    return 'Image must be 2 MB or smaller.'
-  }
-  return null
+  // Allow large sources; uploadProductImage compresses to ≤50KB AVIF/WebP.
+  return validatePublicImageSource(file)
 }
 
 export async function uploadProductImage(
@@ -1180,10 +1183,24 @@ export async function uploadProductImage(
   file: File,
   options?: { isCover?: boolean; variantId?: string | null },
 ) {
-  const validationError = validateProductImageFile(file)
-  if (validationError) throw new Error(validationError)
+  const sourceError = validateProductImageFile(file)
+  if (sourceError) throw new Error(sourceError)
 
-  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+  // Single choke point: always store ≤50KB AVIF/WebP for public product media.
+  const { optimizePublicImageFile } = await import('@/lib/images/optimize-public-image')
+  const optimized = await optimizePublicImageFile(file, 'productCard')
+  const uploadFile = optimized.file
+  URL.revokeObjectURL(optimized.previewUrl)
+
+  const optimizedError = validateOptimizedPublicImage(uploadFile)
+  if (optimizedError) throw new Error(optimizedError)
+
+  const ext =
+    uploadFile.type === 'image/avif'
+      ? 'avif'
+      : uploadFile.type === 'image/webp'
+        ? 'webp'
+        : 'jpg'
   const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
   const variantId = options?.variantId ?? null
   const storagePath = variantId
@@ -1191,10 +1208,10 @@ export async function uploadProductImage(
     : `${orgId}/products/${productId}/${safeName}`
   const isCover = variantId ? false : options?.isCover !== false
 
-  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, file, {
-    cacheControl: '3600',
+  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, uploadFile, {
+    cacheControl: '31536000',
     upsert: false,
-    contentType: file.type || 'image/jpeg',
+    contentType: uploadFile.type || 'image/avif',
   })
   if (uploadError) throw uploadError
 
@@ -1224,7 +1241,13 @@ export async function uploadProductImage(
       variant_id: variantId,
       storage_path: storagePath,
       is_cover: isCover,
-      metadata: { original_name: file.name, size: file.size, type: file.type },
+      metadata: {
+        original_name: file.name,
+        original_size: file.size,
+        original_type: file.type,
+        size: uploadFile.size,
+        type: uploadFile.type,
+      },
     })
     .select()
     .single()

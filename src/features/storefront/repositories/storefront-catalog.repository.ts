@@ -392,6 +392,86 @@ export async function fetchPublishedProductById(id: string): Promise<CatalogProd
   return rows[0] ?? null
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+/** Resolve one published product without loading the full catalog. */
+export async function fetchPublishedProductBySlugHint(
+  slug: string,
+): Promise<CatalogProductRow | null> {
+  const trimmed = slug.trim()
+  if (!trimmed) return null
+  if (UUID_RE.test(trimmed)) {
+    return fetchPublishedProductById(trimmed)
+  }
+
+  const orgId = await resolveStorefrontOrgId()
+  const fulfillment = await resolveStorefrontFulfillmentContext(orgId)
+
+  // Prefer SKU suffix match (slug is created as normalize(name-sku)).
+  const segments = trimmed.split('-').filter(Boolean)
+  for (let i = Math.max(1, segments.length - 4); i < segments.length; i++) {
+    const skuCandidate = segments.slice(i).join('-')
+    if (skuCandidate.length < 2) continue
+    const { data, error } = await supabase
+      .from('products')
+      .select(PRODUCT_SELECT)
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .eq('is_active', true)
+      .ilike('base_sku', skuCandidate)
+      .limit(5)
+    if (error) throw error
+    if (data?.length) {
+      const mapped = await Promise.all(
+        (data as unknown as RawProduct[]).map((row) => mapRawProduct(row, fulfillment)),
+      )
+      return mapped[0] ?? null
+    }
+  }
+
+  // Search RPC page — small bounded set, then match computed slug client-side.
+  const search = trimmed.replace(/-/g, ' ')
+  try {
+    const page = await fetchStorefrontCatalogPage({
+      search,
+      page: 1,
+      pageSize: 24,
+    })
+    if (page.items.length > 0) {
+      const ids = page.items
+        .map((item) => item.productId || (item as { product_id?: string }).product_id)
+        .filter((id): id is string => Boolean(id))
+      const rows = await fetchPublishedProductsByIds(ids)
+      // Prefer exact slug match among candidates once mapped by caller
+      return rows[0] ?? null
+    }
+  } catch {
+    /* fall through */
+  }
+
+  // Name prefix heuristic from leading slug tokens
+  const nameHint = segments.slice(0, Math.min(4, segments.length)).join(' ')
+  if (nameHint.length >= 3) {
+    const { data, error } = await supabase
+      .from('products')
+      .select(PRODUCT_SELECT)
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .eq('is_active', true)
+      .ilike('name', `%${nameHint}%`)
+      .limit(8)
+    if (!error && data?.length) {
+      const mapped = await Promise.all(
+        (data as unknown as RawProduct[]).map((row) => mapRawProduct(row, fulfillment)),
+      )
+      return mapped[0] ?? null
+    }
+  }
+
+  return null
+}
+
 export async function fetchPublishedProductsByIds(ids: string[]): Promise<CatalogProductRow[]> {
   const uniqueIds = [...new Set(ids.map((id) => id.trim()).filter(Boolean))]
   if (uniqueIds.length === 0) return []

@@ -575,7 +575,7 @@ export async function uploadShopByStyleImage(
   const path = `${orgId}/shop-by-style/${safeId}/${Date.now()}.${ext}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600',
+    cacheControl: '31536000',
     upsert: false,
     contentType: file.type,
   })
@@ -601,7 +601,7 @@ export async function uploadBeautyGuideImage(
   const path = `${orgId}/beauty-guide/${safeId}/${Date.now()}.${ext}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600',
+    cacheControl: '31536000',
     upsert: false,
     contentType: file.type,
   })
@@ -628,7 +628,7 @@ export async function uploadPromoBannerImage(
   const path = `${orgId}/promo-banner/${safeId}/${kind}-${Date.now()}.${ext}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600',
+    cacheControl: '31536000',
     upsert: false,
     contentType: file.type,
   })

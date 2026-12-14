@@ -17,6 +17,8 @@ const AUTOPLAY_MS = 6500
 const LUXURY_FALLBACK: HeroSlideViewModel = {
   id: 'luxury-1',
   src: mahiBanners.heroSlideLuxury,
+  mobileSrc: mahiBanners.heroMobile,
+  tabletSrc: null,
   alt: 'Glamorous Gallery by Mahi luxury beauty collection',
   position: 'center center',
   eyebrow: 'Glamorous Gallery By',

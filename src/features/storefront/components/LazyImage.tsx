@@ -37,6 +37,8 @@ export function LazyImage({
         alt={alt}
         loading="lazy"
         decoding="async"
+        width={480}
+        height={640}
         sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
         onLoad={handleLoad}
         onError={handleError}

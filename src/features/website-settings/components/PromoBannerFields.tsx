@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { optimizePublicImageFile } from '@/lib/images/optimize-public-image'
+import { PUBLIC_IMAGE_ACCEPT } from '@/lib/images/public-image-policy'
 import { homepageService } from '../services/homepage.service'
 import { ShowHideButton } from './ShowHideButton'
 import {
@@ -42,7 +44,12 @@ function BannerImageField({
     setError(null)
     setUploading(true)
     try {
-      const nextPath = await homepageService.uploadPromoBanner(file, kind, bannerId)
+      const optimized = await optimizePublicImageFile(
+        file,
+        kind === 'mobile' ? 'mobileHero' : 'promoBanner',
+      )
+      const nextPath = await homepageService.uploadPromoBanner(optimized.file, kind, bannerId)
+      URL.revokeObjectURL(optimized.previewUrl)
       if (path) {
         try {
           await homepageService.removePromoBanner(path)
@@ -89,7 +96,7 @@ function BannerImageField({
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/avif"
+        accept={PUBLIC_IMAGE_ACCEPT}
         className="hidden"
         onChange={(e) => void handleFile(e.target.files?.[0])}
       />

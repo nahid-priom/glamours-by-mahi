@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /sales
+Disallow: /products
+Disallow: /inventory
+Disallow: /purchases
+Disallow: /suppliers
+Disallow: /customers
+Disallow: /accounts
+Disallow: /couriers
+Disallow: /hr
+Disallow: /reports
+Disallow: /administration
+Disallow: /staff
+Disallow: /moderator
+Disallow: /settings
+Disallow: /print
+Disallow: /stores
+
+Sitemap: /sitemap.xml

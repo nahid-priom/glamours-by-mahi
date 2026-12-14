@@ -3,6 +3,7 @@ import {
   fetchPublishedCatalog,
   fetchPublishedCatalogSlice,
   fetchPublishedProductById,
+  fetchPublishedProductBySlugHint,
   fetchPublishedProductsByIds,
   fetchStorefrontCatalogPage,
   invalidateStorefrontOrgCache,
@@ -307,14 +308,12 @@ async function listShopProductsViaSlice(
 }
 
 function needsFullCatalogScan(filters?: StorefrontFilters): boolean {
+  // Prefer RPC/slice for price + popular sorts (RPC supports sort). Full scan
+  // only for filters the RPC cannot express by ID.
   if (filters?.categorySlugs?.length && !filters?.categoryId?.trim()) return true
   if (filters?.onSale) return true
   if (filters?.style && filters.style !== 'all') return true
   if (filters?.brand?.trim()) return true
-  if (filters?.minPrice != null || filters?.maxPrice != null) return true
-  // Price sort needs consistent pricing across the set — slice uses created_at only.
-  if (filters?.sort === 'price-asc' || filters?.sort === 'price-desc') return true
-  if (filters?.sort === 'popular') return true
   return false
 }
 
@@ -453,20 +452,54 @@ export const storefrontService = {
   },
 
   async getProductBySlug(slug: string): Promise<StorefrontProduct | null> {
-    await delay(40)
     const trimmed = slug?.trim()
     if (!trimmed) return null
 
-    const all = await loadCatalog()
-    const direct = all.find((p) => p.slug === trimmed || matchesProductSlug(p.slug, trimmed))
-    const found = direct ?? all.find((p) => p.id === trimmed) ?? null
+    // Fast path: never pull the full catalog for a single PDP.
+    try {
+      const row = await fetchPublishedProductBySlugHint(trimmed)
+      if (row) {
+        const mapped = await mapCatalogToStorefront(row)
+        if (
+          matchesProductSlug(mapped.slug, trimmed) ||
+          mapped.id === trimmed ||
+          mapped.sku.toLowerCase() === trimmed.toLowerCase()
+        ) {
+          const [enriched] = await enrichProductsWithReviewRatings([mapped])
+          return enriched
+        }
+      }
+    } catch {
+      /* fall through to cached catalog */
+    }
+
+    // Rare fallback for odd slug shapes: scan in-memory cache only if already warm.
+    if (cachedCatalog) {
+      const direct = cachedCatalog.find(
+        (p) => p.slug === trimmed || matchesProductSlug(p.slug, trimmed) || p.id === trimmed,
+      )
+      if (direct) {
+        const [enriched] = await enrichProductsWithReviewRatings([direct])
+        return enriched
+      }
+    }
+
+    // Last resort: bounded search page via shop filters (still not full catalog).
+    const searchResult = await this.getShopProducts({
+      search: trimmed.replace(/-/g, ' '),
+      page: 1,
+      pageSize: 24,
+    })
+    const found =
+      searchResult.products.find(
+        (p) => matchesProductSlug(p.slug, trimmed) || p.id === trimmed,
+      ) ?? null
     if (!found) return null
     const [enriched] = await enrichProductsWithReviewRatings([found])
     return enriched
   },
 
   async getProductById(id: string): Promise<StorefrontProduct | null> {
-    await delay(40)
     const row = await fetchPublishedProductById(id)
     if (!row) return null
     const [enriched] = await enrichProductsWithReviewRatings([

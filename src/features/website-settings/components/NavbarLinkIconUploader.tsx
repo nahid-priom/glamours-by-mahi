@@ -47,18 +47,19 @@ export function NavbarLinkIconUploader({
     }
 
     setBusy(true)
-    const local = URL.createObjectURL(file)
-    setPreview(local)
     try {
-      const uploaded = await navbarService.uploadLinkIcon(linkId, file)
+      const { optimizePublicImageFile } = await import('@/lib/images/optimize-public-image')
+      const optimized = await optimizePublicImageFile(file, 'logo')
+      setPreview(optimized.previewUrl)
+      const uploaded = await navbarService.uploadLinkIcon(linkId, optimized.file)
       setPreview(uploaded.url)
       onUploaded({ url: uploaded.url, path: uploaded.path })
+      URL.revokeObjectURL(optimized.previewUrl)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed')
       setPreview(currentUrl ?? null)
     } finally {
       setBusy(false)
-      URL.revokeObjectURL(local)
       if (inputRef.current) inputRef.current.value = ''
     }
   }

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { AppImage } from '@/components/common/AppImage'
 import { cn } from '@/lib/utils'
 import { invalidateStorefrontCache } from '@/features/storefront/storefront.service'
+import { optimizePublicImageFile, revokeOptimizedPreview } from '@/lib/images/optimize-public-image'
 import {
   PRODUCT_IMAGE_ACCEPT,
   clearProductCover,
@@ -34,6 +35,7 @@ export function ProductImageUploader({
   const [preview, setPreview] = useState<string | null>(currentUrl ?? null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [sizeNote, setSizeNote] = useState<string | null>(null)
 
   useEffect(() => {
     setPreview(currentUrl ?? null)
@@ -42,6 +44,7 @@ export function ProductImageUploader({
   async function onFile(file: File | null) {
     if (!file || disabled) return
     setError(null)
+    setSizeNote(null)
 
     const validationError = validateProductImageFile(file)
     if (validationError) {
@@ -50,20 +53,26 @@ export function ProductImageUploader({
     }
 
     setBusy(true)
-    const local = URL.createObjectURL(file)
-    setPreview(local)
+    let optimizedPreview: string | null = null
     try {
-      const row = await uploadProductImage(orgId, productId, file, { isCover: true })
+      const optimized = await optimizePublicImageFile(file, 'productCard')
+      optimizedPreview = optimized.previewUrl
+      setPreview(optimized.previewUrl)
+      setSizeNote(
+        `${(file.size / 1024).toFixed(0)} KB → ${(optimized.bytes / 1024).toFixed(1)} KB (${optimized.mime})`,
+      )
+      const row = await uploadProductImage(orgId, productId, optimized.file, { isCover: true })
       setPreview(row.url)
       invalidateStorefrontCache()
       await qc.invalidateQueries({ queryKey: ['products'] })
       onUploaded?.(row.url)
+      revokeOptimizedPreview(optimized)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed')
       setPreview(currentUrl ?? null)
     } finally {
       setBusy(false)
-      URL.revokeObjectURL(local)
+      if (optimizedPreview) URL.revokeObjectURL(optimizedPreview)
       if (inputRef.current) inputRef.current.value = ''
     }
   }
@@ -105,6 +114,7 @@ export function ProductImageUploader({
                 try {
                   await clearProductCover(productId)
                   setPreview(null)
+                  setSizeNote(null)
                   invalidateStorefrontCache()
                   await qc.invalidateQueries({ queryKey: ['products'] })
                   onUploaded?.(null)
@@ -121,6 +131,7 @@ export function ProductImageUploader({
           </Button>
         ) : null}
       </div>
+      {sizeNote ? <p className="text-[11px] text-slate-500">{sizeNote}</p> : null}
       {error ? <p className="text-xs text-[#E11D48]">{error}</p> : null}
       <input
         ref={inputRef}

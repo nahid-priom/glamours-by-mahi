@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, Loader2 } from 'lucide-react'
+import { optimizePublicImageFile } from '@/lib/images/optimize-public-image'
+import { PUBLIC_IMAGE_ACCEPT } from '@/lib/images/public-image-policy'
 import { heroService } from '../services/hero.service'
 import { cn } from '@/lib/utils'
 
@@ -38,7 +40,11 @@ export function HeroImageUploader({
 
     setUploading(true)
     try {
-      const nextPath = await heroService.uploadImage(slideId, file, kind)
+      const profile =
+        kind === 'mobile' ? 'mobileHero' : kind === 'tablet' ? 'promoBanner' : 'desktopHero'
+      const optimized = await optimizePublicImageFile(file, profile)
+      const nextPath = await heroService.uploadImage(slideId, optimized.file, kind)
+      URL.revokeObjectURL(optimized.previewUrl)
       if (path) {
         try {
           await heroService.removeImage(path)
@@ -85,7 +91,7 @@ export function HeroImageUploader({
       <input
         ref={inputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/avif"
+        accept={PUBLIC_IMAGE_ACCEPT}
         className="hidden"
         onChange={(e) => void handleFile(e.target.files?.[0])}
       />

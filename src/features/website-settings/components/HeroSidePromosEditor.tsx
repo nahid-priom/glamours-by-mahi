@@ -123,7 +123,13 @@ function PromoImageField({
     setError(null)
     setUploading(true)
     try {
-      const next = await heroSideService.uploadImage(promoId, file, kind)
+      const { optimizePublicImageFile } = await import('@/lib/images/optimize-public-image')
+      const optimized = await optimizePublicImageFile(
+        file,
+        kind === 'mobile' ? 'mobileHero' : 'promoBanner',
+      )
+      const next = await heroSideService.uploadImage(promoId, optimized.file, kind)
+      URL.revokeObjectURL(optimized.previewUrl)
       onUploaded(next)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed')

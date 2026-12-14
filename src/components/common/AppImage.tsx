@@ -18,6 +18,9 @@ interface AppImageProps {
   loading?: 'lazy' | 'eager'
   fetchPriority?: 'high' | 'low' | 'auto'
   sizes?: string
+  width?: number
+  height?: number
+  srcSet?: string
 }
 
 const aspectClasses: Record<AspectRatio, string> = {
@@ -43,6 +46,9 @@ export function AppImage({
   loading = 'lazy',
   fetchPriority,
   sizes,
+  width,
+  height,
+  srcSet,
 }: AppImageProps) {
   const { imgRef, currentSrc, status, handleLoad, handleError } = useReliableImage(src, [
     fallbackSrc,
@@ -77,6 +83,9 @@ export function AppImage({
           decoding="async"
           fetchPriority={fetchPriority}
           sizes={sizes}
+          srcSet={srcSet}
+          width={width}
+          height={height}
           onLoad={handleLoad}
           onError={handleError}
           className={cn(
