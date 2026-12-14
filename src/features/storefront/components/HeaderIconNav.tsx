@@ -1,12 +1,9 @@
 import type { RefObject } from 'react'
 import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, LayoutGrid } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { HEADER_FIXED_NAV_PATHS, HEADER_NAV_LINKS } from '../lib/mahi-assets'
-import { navbarService } from '@/features/website-settings/services/navbar.service'
-import { getDefaultNavbarNavLinks } from '@/features/website-settings/lib/default-nav-links'
+import { useStorefrontNavLinks } from '../hooks/useStorefrontNavLinks'
 
 type Props = {
   onOpenCategories?: () => void
@@ -15,16 +12,6 @@ type Props = {
   categoriesControlsId?: string
   showCategoriesButton?: boolean
 }
-
-const FIXED_PATHS = new Set<string>(HEADER_FIXED_NAV_PATHS)
-const FIXED_LINKS = HEADER_NAV_LINKS.filter((l) =>
-  FIXED_PATHS.has(l.to),
-).map((l) => ({
-  label: l.label,
-  to: l.to,
-  icon: l.icon,
-  fixed: true as const,
-}))
 
 /** Query keys that mean a more specific Shop view than bare `/shop`. */
 const SHOP_VIEW_PARAMS = [
@@ -80,38 +67,7 @@ export function HeaderIconNav({
   showCategoriesButton = true,
 }: Props) {
   const location = useLocation()
-  const { data: navbar } = useQuery({
-    queryKey: ['storefront', 'public-navbar'],
-    queryFn: () => navbarService.fetchPublic(),
-    staleTime: 5 * 60 * 1000,
-  })
-
-  const links = useMemo(() => {
-    const custom =
-      navbar?.navLinks && navbar.navLinks.length > 0
-        ? navbar.navLinks
-        : getDefaultNavbarNavLinks()
-
-    return [
-      ...FIXED_LINKS,
-      ...custom
-        .filter((l) => {
-          const href = l.href.trim()
-          const path = (href.split('?')[0] ?? href).replace(/\/$/, '') || '/'
-          const hasQuery = href.includes('?')
-          // Skip only bare fixed routes; keep `/shop?collection=…` etc.
-          if (path === '/') return false
-          if (path === '/shop' && !hasQuery) return false
-          return true
-        })
-        .map((l) => ({
-          label: l.label,
-          to: l.href,
-          icon: l.iconUrl,
-          fixed: false as const,
-        })),
-    ]
-  }, [navbar])
+  const { links } = useStorefrontNavLinks()
 
   const activeTo = useMemo(() => {
     const matches = links.filter((item) =>

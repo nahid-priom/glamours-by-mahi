@@ -1,15 +1,15 @@
 import { NavLink } from 'react-router-dom'
-import { Home, LayoutGrid, Heart, Search, ShoppingBag } from 'lucide-react'
+import { Heart, Home, Search, ShoppingCart, Store } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useCart } from '../cart.context'
 import { useStorefrontUI } from '../storefront-ui.context'
 
 const items = [
   { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/shop', label: 'Categories', icon: LayoutGrid, end: false },
+  { to: '/shop', label: 'Shop', icon: Store, end: false },
   { to: '/search', label: 'Search', icon: Search, end: false, isSearch: true },
   { to: '/account/wishlist', label: 'Wishlist', icon: Heart, end: false },
-  { to: '/cart', label: 'Bag', icon: ShoppingBag, end: false, isCart: true },
+  { to: '/cart', label: 'Cart', icon: ShoppingCart, end: false, isCart: true },
 ]
 
 export function MobileBottomNav() {

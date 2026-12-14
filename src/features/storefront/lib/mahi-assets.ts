@@ -25,7 +25,6 @@ import newArrivalsIcon from '@mahi-assets/icons/category/new-arrivals.png'
 import bestSellingIcon from '@mahi-assets/icons/category/best-selling.png'
 import customerTalk from '@mahi-assets/icons/category/customer-talk.png'
 import homeIcon from '@mahi-assets/icons/ui/home.svg'
-import shopIcon from '@mahi-assets/icons/ui/cart.svg'
 
 import goldCrown from '@mahi-assets/decorative/gold-crown.png'
 import goldRibbon from '@mahi-assets/decorative/gold-ribbon.png'
@@ -76,13 +75,12 @@ export const mahiDecor = {
   royalBurgundyBg,
 } as const
 
-/** Fixed links always shown before custom POS navbar links */
-export const HEADER_FIXED_NAV_PATHS = ['/', '/shop'] as const
+/** Fixed links always shown before custom POS navbar links (Home only; Shop lives in header actions) */
+export const HEADER_FIXED_NAV_PATHS = ['/'] as const
 
 /** Top icon navigation under header — matches desktop reference */
 export const HEADER_NAV_LINKS = [
   { label: 'Home', to: '/', icon: homeIcon },
-  { label: 'Shop', to: '/shop', icon: shopIcon },
   { label: 'Derma Care', to: '/shop?q=derma', icon: dermaCare },
   { label: 'Stone Consult', to: '/shop?q=stone', icon: stoneConsult },
   { label: 'Wholesale', to: '/shop?q=wholesale', icon: wholesale },

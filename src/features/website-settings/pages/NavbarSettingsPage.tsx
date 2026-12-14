@@ -41,7 +41,7 @@ export function NavbarSettingsPage() {
             .filter((c) => (c as { show_in_menu?: boolean | null }).show_in_menu !== false)
             .map((c) => c.id)
 
-    // Only strip bare fixed routes (Home `/`, Shop `/shop`).
+    // Strip Home `/` and bare Shop `/shop` (Shop is a header action, not icon-nav).
     // Keep `/shop?…` custom links — those are valid nav items.
     const navLinks = (settings.navLinks ?? []).filter((l) => {
       const href = l.href.trim()
@@ -101,7 +101,7 @@ export function NavbarSettingsPage() {
         {
           id,
           label: 'New link',
-          // Not bare `/shop` — that path is reserved for the fixed Shop link.
+          // Prefer a specific shop view — bare `/shop` is the header Shop action.
           href: '/shop?collection=new-arrivals',
           iconUrl: mahiCategoryIcons.specialOffer,
           iconPath: null,
@@ -198,7 +198,8 @@ export function NavbarSettingsPage() {
               <div>
                 <h2 className="font-serif text-xl text-[var(--sf-ink)]">3rd section — Nav links</h2>
                 <p className="mt-1 text-sm text-[var(--sf-muted)]">
-                  Home and Shop are fixed. Customize the links after them (name, image, URL).
+                  Home is fixed in the icon nav. Shop lives with Wishlist / Cart in the header.
+                  Customize the links after Home (name, image, URL).
                 </p>
               </div>
               <button
@@ -210,7 +211,7 @@ export function NavbarSettingsPage() {
               </button>
             </div>
 
-            {/* Fixed Home + Shop */}
+            {/* Fixed Home only */}
             <div className="mt-4 space-y-2 rounded-xl border border-dashed border-[var(--sf-border)] bg-[#FFF8FA] px-4 py-3">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--sf-muted)]">
                 Fixed
@@ -219,11 +220,6 @@ export function NavbarSettingsPage() {
                 <span className="font-bold text-[var(--sf-ink)]">Home</span>
                 <span className="text-[var(--sf-muted)]">→ always goes to</span>
                 <code className="rounded bg-white px-2 py-0.5 text-xs">/</code>
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-sm">
-                <span className="font-bold text-[var(--sf-ink)]">Shop</span>
-                <span className="text-[var(--sf-muted)]">→ always goes to</span>
-                <code className="rounded bg-white px-2 py-0.5 text-xs">/shop</code>
               </div>
             </div>
 
