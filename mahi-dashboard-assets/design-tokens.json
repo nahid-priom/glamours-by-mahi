@@ -1,0 +1,48 @@
+{
+  "color": {
+    "navy": "#11182B",
+    "navy-raised": "#1B253B",
+    "canvas": "#F8F5F7",
+    "surface": "#FFFFFF",
+    "text": "#172033",
+    "muted": "#5D687A",
+    "border": "#E7E2E8",
+    "brand": "#A80E49",
+    "brand-strong": "#890C3A",
+    "pink": "#D91C62",
+    "blue": "#175CC4",
+    "green": "#087B5D",
+    "amber": "#996000",
+    "purple": "#6835C4",
+    "teal": "#087C87",
+    "red": "#BD2546"
+  },
+  "radius": {
+    "card": "14px",
+    "button": "10px",
+    "small": "8px"
+  },
+  "space": {
+    "1": "4px",
+    "2": "8px",
+    "3": "12px",
+    "4": "16px",
+    "5": "20px",
+    "6": "24px",
+    "8": "32px"
+  },
+  "font": {
+    "family": "Inter, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+    "page": "26px",
+    "section": "16px",
+    "body": "14px",
+    "small": "12px",
+    "kpi": "28px"
+  },
+  "layout": {
+    "sidebar": "224px",
+    "header": "64px",
+    "max-content": "1800px",
+    "gap": "16px"
+  }
+}

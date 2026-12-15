@@ -2,7 +2,10 @@ import type { StorefrontCategorySlug } from '@/lib/constants'
 import { ECOMMERCE_STORE_ID, ECOMMERCE_STORE_NAME } from '@/lib/constants'
 import { PRODUCT_PLACEHOLDER } from '@/lib/images/image-utils'
 import type { CatalogProductRow } from '../repositories/storefront-catalog.repository'
-import { resolveStorefrontImageUrlMap } from '../repositories/storefront-catalog.repository'
+import {
+  resolveStorefrontCoverMedia,
+  resolveStorefrontImageUrlMap,
+} from '../repositories/storefront-catalog.repository'
 import type { StorefrontProduct } from '../storefront.types'
 import { createProductSlug } from './product-slug'
 
@@ -57,6 +60,10 @@ function collectVariantMeta(
       sku: v.sku,
       label: v.name ?? v.sku,
       sellingPrice: v.selling_price,
+      compareAtPrice:
+        v.compare_at_price != null && Number(v.compare_at_price) > Number(v.selling_price)
+          ? Number(v.compare_at_price)
+          : null,
       stock: v.stockQty,
       optionValues: v.optionValues,
       image: v.imagePath ? imageUrlByPath.get(v.imagePath) ?? null : null,
@@ -90,14 +97,26 @@ function pathsForRow(row: CatalogProductRow): string[] {
 function mapRowWithUrls(
   row: CatalogProductRow,
   imageUrlByPath: Map<string, string>,
+  premiumByPath: Map<string, string>,
+  coverSrcSet: string | null,
 ): StorefrontProduct {
   const sku = row.base_sku ?? row.variants[0]?.sku ?? row.id.slice(0, 8)
   const slug = createProductSlug(row.name, sku)
   const category = resolveCategorySlug(row)
   const stock = row.totalStock
-  const sellingPrice = row.has_variants
-    ? row.variants[0]?.selling_price ?? row.selling_price
-    : row.selling_price
+  const pricedVariants = [...row.variants].sort(
+    (a, b) => Number(a.selling_price) - Number(b.selling_price),
+  )
+  const primaryVariant = pricedVariants[0]
+  const sellingPrice = primaryVariant?.selling_price ?? row.selling_price
+  const compareAt =
+    primaryVariant?.compare_at_price != null &&
+    Number(primaryVariant.compare_at_price) > Number(sellingPrice)
+      ? Number(primaryVariant.compare_at_price)
+      : row.compare_at_price != null && Number(row.compare_at_price) > Number(sellingPrice)
+        ? Number(row.compare_at_price)
+        : null
+  const onSale = compareAt != null && compareAt > Number(sellingPrice)
 
   const productPaths = row.productImagePaths.length
     ? row.productImagePaths
@@ -110,10 +129,14 @@ function mapRowWithUrls(
   const imageUrls = productPaths
     .map((path) => imageUrlByPath.get(path))
     .filter((url): url is string => Boolean(url))
+  const premiumUrls = productPaths
+    .map((path) => premiumByPath.get(path) ?? imageUrlByPath.get(path))
+    .filter((url): url is string => Boolean(url))
 
   const coverImage = imageUrls[0] ?? PRODUCT_PLACEHOLDER
   const hoverImage = imageUrls[1] ?? coverImage
   const gallery = imageUrls.length > 0 ? imageUrls : [PRODUCT_PLACEHOLDER]
+  const galleryPremium = premiumUrls.length > 0 ? premiumUrls : gallery
   const variantMeta = collectVariantMeta(row, imageUrlByPath)
   const createdAt = row.created_at
   const isRecent =
@@ -123,11 +146,14 @@ function mapRowWithUrls(
     id: row.id,
     name: row.name,
     sku,
-    price: sellingPrice,
+    price: onSale && compareAt != null ? compareAt : Number(sellingPrice),
     stock,
     store_id: ECOMMERCE_STORE_ID,
     store_name: ECOMMERCE_STORE_NAME,
     status: !row.is_active ? 'inactive' : stock > 0 ? 'active' : 'out_of_stock',
+    lifecycleStatus: row.status ?? 'active',
+    isPublicVisible: row.is_public_visible !== false,
+    publishedAt: row.published_at,
     created_at: createdAt,
     updated_at: row.updated_at,
     deleted_at: null,
@@ -148,16 +174,20 @@ function mapRowWithUrls(
     style: 'casual' as const,
     description: row.description?.trim() || '',
     image: coverImage,
+    imageSrcSet: coverSrcSet,
+    imagePremium: galleryPremium[0] ?? coverImage,
     hoverImage,
     gallery,
+    galleryPremium,
     alt: row.name,
     isNew: isRecent,
     isTrending: false,
     isFeatured: row.published_at != null,
     isBestSeller: false,
     isLimited: false,
-    onSale: false,
-    displayPrice: sellingPrice,
+    onSale,
+    salePrice: onSale ? Number(sellingPrice) : undefined,
+    displayPrice: Number(sellingPrice),
     rating: 0,
     reviewCount: 0,
     unit: row.unit,
@@ -168,17 +198,41 @@ function mapRowWithUrls(
   }
 }
 
+async function resolveMapsForRows(rows: CatalogProductRow[]) {
+  const allPaths = rows.flatMap(pathsForRow)
+  const [cardMap, premiumMap] = await Promise.all([
+    resolveStorefrontImageUrlMap(allPaths, 'card'),
+    resolveStorefrontImageUrlMap(allPaths, 'premium'),
+  ])
+  const coverSrcSets = new Map<string, string | null>()
+  await Promise.all(
+    rows.map(async (row) => {
+      const coverPath =
+        row.coverPath ||
+        row.productImagePaths[0] ||
+        row.galleryPaths[0] ||
+        null
+      if (!coverPath || coverSrcSets.has(row.id)) return
+      const media = await resolveStorefrontCoverMedia(coverPath, row.coverDerivatives)
+      coverSrcSets.set(row.id, media.srcSet)
+    }),
+  )
+  return { cardMap, premiumMap, coverSrcSets }
+}
+
 export async function mapCatalogToStorefront(
   row: CatalogProductRow,
 ): Promise<StorefrontProduct> {
-  const urlMap = await resolveStorefrontImageUrlMap(pathsForRow(row))
-  return mapRowWithUrls(row, urlMap)
+  const { cardMap, premiumMap, coverSrcSets } = await resolveMapsForRows([row])
+  return mapRowWithUrls(row, cardMap, premiumMap, coverSrcSets.get(row.id) ?? null)
 }
 
 /** Map many rows with one batched signed-URL resolve (cached ~50 min). */
 export async function mapCatalogRowsToStorefront(
   rows: CatalogProductRow[],
 ): Promise<StorefrontProduct[]> {
-  const urlMap = await resolveStorefrontImageUrlMap(rows.flatMap(pathsForRow))
-  return rows.map((row) => mapRowWithUrls(row, urlMap))
+  const { cardMap, premiumMap, coverSrcSets } = await resolveMapsForRows(rows)
+  return rows.map((row) =>
+    mapRowWithUrls(row, cardMap, premiumMap, coverSrcSets.get(row.id) ?? null),
+  )
 }

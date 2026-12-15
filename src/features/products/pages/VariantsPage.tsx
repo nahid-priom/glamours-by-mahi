@@ -48,7 +48,7 @@ const emptyCreateForm = (): CreateForm => ({
 })
 
 export function VariantsPage() {
-  const { profile } = useAuth()
+  const { profile, activeBranchId, operationalBranchId } = useAuth()
   const { toast } = useToast()
   const qc = useQueryClient()
   const [search, setSearch] = useState('')
@@ -61,10 +61,12 @@ export function VariantsPage() {
 
   const onSearchProducts = useCallback((q: string) => searchProducts(q), [])
 
-  const filters = { search, productId, page, pageSize: 50 }
+  const branchId = activeBranchId ?? operationalBranchId ?? null
+  const filters = { search, productId, page, pageSize: 50, branchId }
   const { data, isLoading, error } = useQuery({
     queryKey: queryKeys.variants(filters),
     queryFn: () => listVariants(filters),
+    enabled: Boolean(branchId),
   })
 
   const saveMutation = useMutation({

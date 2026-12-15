@@ -11,6 +11,8 @@ import { HomeCategoriesStrip } from './components/HomeCategoriesStrip'
 import { ShopByStyle } from './components/ShopByStyle'
 import { HomeBeautyGuide } from './components/HomeBeautyGuide'
 import { NewsletterSection } from './components/NewsletterSection'
+import { NearViewport } from './components/NearViewport'
+import { trimProductIds, trendingIdsFromSettings } from './lib/home-section-ids'
 import { Skeleton } from '@/components/ui/skeleton'
 
 function SectionSkeleton() {
@@ -32,45 +34,77 @@ export function HomePage() {
       )
       return homepageService.fetchPublic()
     },
-    staleTime: 60 * 1000,
+    staleTime: 5 * 60_000,
   })
-  const selectedBestSellerIds = homepageSettings?.bestSellingProductIds ?? []
-  const selectedNewArrivalIds = homepageSettings?.newArrivalsProductIds ?? []
-  const selectedTrendingIds = homepageSettings?.trendingProductIds ?? []
-  const selectedFeaturedIds = homepageSettings?.featuredProductIds ?? []
-  const settingsReady = !homepageSettingsLoading && homepageSettings != null
+  const selectedBestSellerIds = trimProductIds(homepageSettings?.bestSellingProductIds)
+  const selectedNewArrivalIds = trimProductIds(homepageSettings?.newArrivalsProductIds)
+  const selectedTrendingIds = trendingIdsFromSettings(homepageSettings)
+  const selectedFeaturedIds = trimProductIds(homepageSettings?.featuredProductIds)
+  // Settings are required for manual pin IDs + section enable flags (no wrong defaults flash).
+  // Prefetch/bootstrap usually hydrate this cache before HomePage mounts.
+  const settingsReady = !homepageSettingsLoading
 
-  const { data: limited } = useQuery({
-    queryKey: ['storefront', 'limited'],
-    queryFn: () => storefrontService.getLimited(6),
-    staleTime: 60_000,
-  })
-  const { data: bestSellers, isLoading: l3 } = useQuery({
+  // Use isPending (not isLoading): while enabled:false during settings load, v5 reports
+  // isLoading=false but isPending=true — that was causing blank carousels with no skeleton.
+  const {
+    data: bestSellers,
+    isPending: bestSellersPending,
+    isError: bestSellersError,
+    refetch: refetchBestSellers,
+  } = useQuery({
     queryKey: ['storefront', 'best-sellers', selectedBestSellerIds],
     queryFn: () => storefrontService.getBestSellers(10, selectedBestSellerIds),
     enabled: settingsReady,
     staleTime: 60_000,
   })
-  const { data: newArrivals, isLoading: l1 } = useQuery({
+  const {
+    data: newArrivals,
+    isPending: newArrivalsPending,
+    isError: newArrivalsError,
+    refetch: refetchNewArrivals,
+  } = useQuery({
     queryKey: ['storefront', 'new-arrivals', selectedNewArrivalIds],
     queryFn: () => storefrontService.getNewArrivals(10, selectedNewArrivalIds),
     enabled: settingsReady,
     staleTime: 60_000,
   })
-  const { data: trending, isLoading: l2 } = useQuery({
+  const {
+    data: trending,
+    isPending: trendingPending,
+    isError: trendingError,
+    refetch: refetchTrending,
+  } = useQuery({
     queryKey: ['storefront', 'trending', selectedTrendingIds],
     queryFn: () => storefrontService.getTrending(12, selectedTrendingIds),
     enabled: settingsReady,
     staleTime: 60_000,
   })
-  const { data: featured } = useQuery({
+  const { data: featured, isPending: featuredPending } = useQuery({
     queryKey: ['storefront', 'featured', selectedFeaturedIds],
     queryFn: () => storefrontService.getFeatured(4, selectedFeaturedIds),
     enabled: settingsReady,
     staleTime: 60_000,
   })
 
+  // Only fetch limited fallback after featured resolves empty — avoid competing with critical carousels.
+  const needLimitedFallback =
+    settingsReady &&
+    !featuredPending &&
+    (featured?.length ?? 0) === 0 &&
+    homepageSettings?.featuredEnabled !== false
+
+  const { data: limited, isPending: limitedPending } = useQuery({
+    queryKey: ['storefront', 'limited'],
+    queryFn: () => storefrontService.getLimited(6),
+    enabled: needLimitedFallback,
+    staleTime: 60_000,
+  })
+
   const featuredEdit = (featured ?? limited ?? trending ?? []).slice(0, 4)
+  const featuredSectionPending =
+    !settingsReady ||
+    featuredPending ||
+    (needLimitedFallback && limitedPending && !featured?.length && !trending?.length)
 
   const flashEndsAt = homepageSettings?.flashEndsAt
   const flashLive =
@@ -104,7 +138,9 @@ export function HomePage() {
           to="/shop?collection=best-selling"
           linkLabel="View All"
           products={bestSellers ?? []}
-          loading={l3}
+          loading={!settingsReady || bestSellersPending}
+          error={bestSellersError}
+          onRetry={() => void refetchBestSellers()}
           skeleton={<SectionSkeleton />}
         />
       ) : null}
@@ -119,7 +155,9 @@ export function HomePage() {
           to="/shop?collection=new-arrivals"
           linkLabel="View All"
           products={newArrivals ?? []}
-          loading={l1}
+          loading={!settingsReady || newArrivalsPending}
+          error={newArrivalsError}
+          onRetry={() => void refetchNewArrivals()}
           skeleton={<SectionSkeleton />}
         />
       ) : null}
@@ -132,21 +170,32 @@ export function HomePage() {
           to="/shop?collection=trending"
           linkLabel="View All"
           products={trending ?? []}
-          loading={l2}
+          loading={!settingsReady || trendingPending}
+          error={trendingError}
+          onRetry={() => void refetchTrending()}
           skeleton={<SectionSkeleton />}
           autoScroll
         />
       ) : null}
 
-      {homepageSettings?.featuredEnabled !== false && featuredEdit.length > 0 ? (
-        <FeaturedItemsEdit
-          products={featuredEdit}
-          title={homepageSettings?.featuredTitle || "This week's edit"}
-          description={
-            homepageSettings?.featuredDescription ||
-            'Four handpicked pieces, refreshed every week.'
-          }
-        />
+      {homepageSettings?.featuredEnabled !== false &&
+      (featuredSectionPending || featuredEdit.length > 0) ? (
+        featuredSectionPending ? (
+          <section className="bg-[#FFF5F8] py-8 sm:py-10 lg:py-12">
+            <div className="sf-container max-w-[1440px]">
+              <SectionSkeleton />
+            </div>
+          </section>
+        ) : (
+          <FeaturedItemsEdit
+            products={featuredEdit}
+            title={homepageSettings?.featuredTitle || "This week's edit"}
+            description={
+              homepageSettings?.featuredDescription ||
+              'Four handpicked pieces, refreshed every week.'
+            }
+          />
+        )
       ) : null}
 
       {homepageSettings?.promoBannerEnabled !== false ? (
@@ -155,9 +204,15 @@ export function HomePage() {
 
       <HomeCustomSections sections={homepageSettings?.customSections ?? []} />
 
-      <ShopByStyle />
-      <HomeBeautyGuide />
-      <NewsletterSection />
+      <NearViewport rootMargin="360px" minHeight={280}>
+        <ShopByStyle />
+      </NearViewport>
+      <NearViewport rootMargin="360px" minHeight={320}>
+        <HomeBeautyGuide />
+      </NearViewport>
+      <NearViewport rootMargin="400px" minHeight={220}>
+        <NewsletterSection />
+      </NearViewport>
       <BenefitStrip />
     </div>
   )

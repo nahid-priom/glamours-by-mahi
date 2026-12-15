@@ -235,9 +235,8 @@ export async function listAccessibleBranches(): Promise<AccessibleBranch[]> {
     .select('id, name, code, is_central')
     .eq('is_active', true)
     .is('deleted_at', null)
-    .order('is_central', { ascending: false })
-    .order('name')
   if (error) throw error
+  // Amar 1–5 order (Head Office → Showroom 01–04).
   return filterAmarBranches(data ?? []).map((b) => ({
     id: b.id,
     name: b.name,

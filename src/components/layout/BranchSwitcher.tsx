@@ -1,7 +1,11 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
-import { filterAmarBranches } from '@/config/amar-branches'
+import {
+  AMAR_HEAD_OFFICE_BRANCH_ID,
+  amarBranchSwitcherLabel,
+  filterAmarBranches,
+} from '@/config/amar-branches'
 import { useAuth } from '@/features/auth/auth-session'
 import { listDashboardBranches } from '@/features/dashboard/repositories/dashboard.repository'
 import { queryKeys } from '@/lib/query/keys'
@@ -9,7 +13,10 @@ import { cn } from '@/lib/utils'
 
 interface BranchSwitcherProps {
   className?: string
-  /** When true, include an "All Branches" option (clears active branch). */
+  /**
+   * @deprecated All Branches is removed from the Amar switcher.
+   * Kept optional for call-site compatibility; ignored.
+   */
   allowAll?: boolean
   size?: 'sm' | 'md'
 }
@@ -53,7 +60,11 @@ function invalidateBranchScopedQueries(qc: ReturnType<typeof useQueryClient>) {
   }
 }
 
-export function BranchSwitcher({ className, allowAll = true, size = 'sm' }: BranchSwitcherProps) {
+/**
+ * Amar Solutions branch switcher (exact 1–5 IDs).
+ * Head Office first, then Showroom 01–04. No "All Branches".
+ */
+export function BranchSwitcher({ className, size = 'sm' }: BranchSwitcherProps) {
   const { activeBranchId, setActiveBranchId, branchIds, profile, can } = useAuth()
   const qc = useQueryClient()
   // Super Admin/Owner sessions include '*' in permissions; hasPermission treats that as all keys.
@@ -66,9 +77,10 @@ export function BranchSwitcher({ className, allowAll = true, size = 'sm' }: Bran
     staleTime: 60_000,
   })
 
-  // Explicit grants are the UI SSOT; settings.manage may list all org branches.
+  // Explicit grants are the UI SSOT; settings.manage may list all Amar branches.
   // Empty grants for non-settings users must NOT fall back to every branch.
   // Always restrict to AmarSolution cutover branches (never legacy GGM/ZT).
+  // Order is Amar 1–5 (HQ → Showroom 01–04) via filterAmarBranches.
   const amarBranches = filterAmarBranches(branches)
   const allowed = canSeeAllBranches
     ? amarBranches
@@ -84,19 +96,23 @@ export function BranchSwitcher({ className, allowAll = true, size = 'sm' }: Bran
     .join(',')
   const allowedIds = new Set(allowed.map((b) => b.id))
 
-  // Active branch is UI context only — never keep a revoked/unauthorized/legacy selection.
+  // Always require a concrete Amar branch — never keep All Branches / revoked / legacy.
   useEffect(() => {
-    if (!activeBranchId) return
-    if (allowedIds.has(activeBranchId)) return
+    if (!allowed.length) return
 
-    const fallback =
+    if (activeBranchId && allowedIds.has(activeBranchId)) return
+
+    const preferredFallback =
       (profile?.default_branch_id && allowedIds.has(profile.default_branch_id)
         ? profile.default_branch_id
         : null) ??
-      (allowed[0]?.id ?? null)
+      (allowedIds.has(AMAR_HEAD_OFFICE_BRANCH_ID) ? AMAR_HEAD_OFFICE_BRANCH_ID : null) ??
+      allowed[0]!.id
 
-    setActiveBranchId(fallback)
+    setActiveBranchId(preferredFallback)
     invalidateBranchScopedQueries(qc)
+    // allowedIds / allowed derived from allowedKey + grantKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional key-based deps
   }, [
     activeBranchId,
     allowedKey,
@@ -106,7 +122,12 @@ export function BranchSwitcher({ className, allowAll = true, size = 'sm' }: Bran
     setActiveBranchId,
   ])
 
-  const value = activeBranchId && allowedIds.has(activeBranchId) ? activeBranchId : ''
+  const value =
+    activeBranchId && allowedIds.has(activeBranchId)
+      ? activeBranchId
+      : allowedIds.has(AMAR_HEAD_OFFICE_BRANCH_ID)
+        ? AMAR_HEAD_OFFICE_BRANCH_ID
+        : (allowed[0]?.id ?? '')
 
   return (
     <label
@@ -120,21 +141,21 @@ export function BranchSwitcher({ className, allowAll = true, size = 'sm' }: Bran
       <span className="sr-only">Branch</span>
       <select
         className={cn(
-          'max-w-[160px] bg-transparent text-xs font-medium text-[#111111] outline-none',
-          size === 'md' && 'max-w-[200px] text-sm',
+          'max-w-[180px] bg-transparent text-xs font-medium text-[#111111] outline-none',
+          size === 'md' && 'max-w-[220px] text-sm',
         )}
         value={value}
         onChange={(e) => {
-          const next = e.target.value || null
+          const next = e.target.value
+          if (!next || !allowedIds.has(next)) return
           setActiveBranchId(next)
           invalidateBranchScopedQueries(qc)
         }}
         aria-label="Select branch"
       >
-        {allowAll ? <option value="">All Branches</option> : null}
         {allowed.map((b) => (
           <option key={b.id} value={b.id}>
-            {b.name}
+            {amarBranchSwitcherLabel(b)}
           </option>
         ))}
       </select>

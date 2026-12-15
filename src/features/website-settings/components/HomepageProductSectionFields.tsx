@@ -16,7 +16,15 @@ type ProductRow = {
   base_sku?: string | null
   sku?: string | null
   totalStock?: number | null
+  status?: string | null
+  is_active?: boolean | null
   categories?: { name?: string | null } | null
+}
+
+function publicationStatusLabel(product: ProductRow): string {
+  const stock = product.totalStock ?? 0
+  const stockLabel = stock > 0 ? 'In Stock' : 'Out of Stock'
+  return `Active · ${stockLabel}`
 }
 
 type ProductIdsKey =
@@ -207,12 +215,12 @@ export function HomepageProductSectionFields({
         </div>
         <p className="mt-1 text-[11px] text-[var(--sf-muted)]">
           {productIdsKey === 'newArrivalsProductIds'
-            ? 'Newest / new-batch products listed first. Empty = auto newest on website.'
+            ? 'List shows HQ in-stock website products only. Selected = manual priority; HQ OOS hides on site but stays saved. Empty = full auto New Arrivals.'
             : productIdsKey === 'trendingProductIds'
-              ? 'HOT products preferred. Empty = auto HOT on website.'
+              ? 'List shows HQ in-stock website products only. Selected = manual priority; HQ OOS hides on site but stays saved. Empty = auto 7-day sales momentum.'
               : productIdsKey === 'featuredProductIds'
-                ? `Pick up to ${maxProducts ?? 4} products. Card label shows that product's category (e.g. 02 — SKIN CARE).`
-                : 'Real POS products. Empty = auto. Selected order = homepage order.'}
+                ? `HQ in-stock website products only. Pick up to ${maxProducts ?? 4}. Card label shows that product's category (e.g. 02 — SKIN CARE).`
+                : 'Best Selling: Active website products selectable even with HQ stock 0. Selected pins still show on site as Currently Unavailable. Empty slots auto-fill from ranking (HQ stock).'}
         </p>
         <Input
           className="mt-2 max-w-md"
@@ -227,7 +235,7 @@ export function HomepageProductSectionFields({
           <div className="mt-3 max-h-80 space-y-1.5 overflow-y-auto rounded-xl border border-[var(--sf-border)] p-2">
             {productOptions.length === 0 ? (
               <p className="p-3 text-sm text-[var(--sf-muted)]">
-                No products found in inventory.
+                No HQ in-stock website products found.
               </p>
             ) : (
               productOptions.map((product) => {
@@ -282,10 +290,11 @@ export function HomepageProductSectionFields({
                         'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold',
                         stock > 0
                           ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-rose-50 text-rose-700',
+                          : 'bg-amber-50 text-amber-800',
                       )}
+                      title="HQ saleable stock only"
                     >
-                      Stock {stock}
+                      {publicationStatusLabel(product)}
                     </span>
                   </button>
                 )
@@ -299,9 +308,11 @@ export function HomepageProductSectionFields({
         <div className="space-y-4">
           <SectionBadgeLibrary form={form} setForm={setForm} />
           <div>
-            <Label>Display order & badges ({selectedIds.length})</Label>
+            <Label>Manual priority order & badges ({selectedIds.length})</Label>
             <p className="mt-0.5 text-[11px] text-[var(--sf-muted)]">
-              Pick HOT / NEW / custom badges on each selected product here.
+              {productIdsKey === 'bestSellingProductIds'
+                ? 'Manual pins appear first (stock ছাড়াও সাইটে দেখাবে). Remaining slots auto-fill without duplicates. Badges are labels only.'
+                : 'Manual pins appear first when HQ stock is available. HQ OOS pins stay saved but hide on the website. Remaining slots auto-fill without duplicates. Badges are labels only.'}
             </p>
             <div className="mt-2 space-y-2">
               {selectedIds.map((id, index) => {
@@ -326,11 +337,20 @@ export function HomepageProductSectionFields({
                         )}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-[var(--sf-ink)]">
-                          {product?.name ?? id}
+                        <span className="flex items-center gap-2">
+                          <span className="block truncate text-sm font-medium text-[var(--sf-ink)]">
+                            {product?.name ?? id}
+                          </span>
+                          {productIdsKey !== 'featuredProductIds' ? (
+                            <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                              Manual
+                            </span>
+                          ) : null}
                         </span>
                         <span className="block text-[11px] text-[var(--sf-muted)]">
-                          Stock {product?.totalStock ?? 0}
+                          {product
+                            ? publicationStatusLabel(product)
+                            : 'Saved selection (may be hidden on storefront)'}
                         </span>
                       </span>
                       <button

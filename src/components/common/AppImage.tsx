@@ -9,6 +9,8 @@ type ObjectFit = 'cover' | 'contain' | 'fill'
 
 interface AppImageProps {
   src?: string | null
+  /** Responsive candidates from Supabase transform presets. */
+  srcSet?: string | null
   fallbackSrc?: string
   alt: string
   className?: string
@@ -20,7 +22,6 @@ interface AppImageProps {
   sizes?: string
   width?: number
   height?: number
-  srcSet?: string
 }
 
 const aspectClasses: Record<AspectRatio, string> = {
@@ -37,6 +38,7 @@ const aspectClasses: Record<AspectRatio, string> = {
  */
 export function AppImage({
   src,
+  srcSet,
   fallbackSrc = getFallbackImage(),
   alt,
   className,
@@ -48,12 +50,15 @@ export function AppImage({
   sizes,
   width,
   height,
-  srcSet,
 }: AppImageProps) {
   const { imgRef, currentSrc, status, handleLoad, handleError } = useReliableImage(src, [
     fallbackSrc,
     PRODUCT_PLACEHOLDER,
   ])
+  const usingFallback = Boolean(currentSrc && src && currentSrc !== src)
+  // Opacity fade delays LCP/paint for critical images — skip for eager/high.
+  const prioritizePaint = loading === 'eager' || fetchPriority === 'high'
+  const showSkeleton = status === 'loading' && !prioritizePaint
 
   return (
     <div
@@ -63,7 +68,7 @@ export function AppImage({
         className,
       )}
     >
-      {status === 'loading' && <Skeleton className="absolute inset-0 z-10 rounded-none" />}
+      {showSkeleton && <Skeleton className="absolute inset-0 z-10 rounded-none" />}
 
       {status === 'error' ? (
         <div
@@ -78,22 +83,23 @@ export function AppImage({
         <img
           ref={imgRef}
           src={currentSrc}
+          srcSet={!usingFallback && srcSet ? srcSet : undefined}
           alt={alt}
           loading={loading}
-          decoding="async"
+          decoding={prioritizePaint ? 'sync' : 'async'}
           fetchPriority={fetchPriority}
           sizes={sizes}
-          srcSet={srcSet}
           width={width}
           height={height}
           onLoad={handleLoad}
           onError={handleError}
           className={cn(
-            'h-full w-full transition-opacity duration-300',
+            'h-full w-full',
+            !prioritizePaint && 'transition-opacity duration-300',
             objectFit === 'cover' && 'object-cover',
             objectFit === 'contain' && 'object-contain',
             objectFit === 'fill' && 'object-fill',
-            status === 'loaded' ? 'opacity-100' : 'opacity-0',
+            prioritizePaint || status === 'loaded' ? 'opacity-100' : 'opacity-0',
             imgClassName,
           )}
         />

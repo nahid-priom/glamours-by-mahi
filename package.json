@@ -67,7 +67,22 @@
     "media:migrate:website": "node scripts/commerce-v4/migrate-storefront-images.mjs --website-only",
     "media:migrate:products": "node scripts/commerce-v4/migrate-storefront-images.mjs --products-only --concurrency=6",
     "media:budget-gate": "node scripts/commerce-v4/check-public-image-budget.mjs",
-    "lhci": "lhci autorun --config=lighthouserc.cjs"
+    "lhci": "lhci autorun --config=lighthouserc.cjs",
+    "perf:cold-lcp": "node scripts/qa/cold-cache-lcp.mjs",
+    "perf:cold-lcp:mobile": "node scripts/qa/cold-cache-lcp.mjs --formFactor=mobile --runs=5",
+    "perf:cold-lcp:desktop": "node scripts/qa/cold-cache-lcp.mjs --formFactor=desktop --runs=5",
+    "perf:cold-content": "node scripts/qa/cold-cache-content.mjs",
+    "perf:cold-content:desktop": "node scripts/qa/cold-cache-content.mjs --formFactor=desktop --runs=3",
+    "perf:cold-content:mobile": "node scripts/qa/cold-cache-content.mjs --formFactor=mobile --runs=3",
+    "ai:public50:select": "node scripts/ai-public-50/select.mjs",
+    "ai:public50:verify-gemini": "node scripts/ai-public-50/verify-gemini.mjs",
+    "ai:public50:seed-prompts": "node scripts/ai-public-50/seed-category-prompts.mjs",
+    "ai:public50:generate": "node scripts/ai-public-50/generate.mjs",
+    "ai:public50:publish": "node scripts/ai-public-50/publish.mjs",
+    "ai:public50:visibility": "node scripts/ai-public-50/visibility.mjs",
+    "ai:public50:verify": "node scripts/ai-public-50/verify.mjs",
+    "ai:public50:rollback-visibility": "node scripts/ai-public-50/rollback-visibility.mjs",
+    "ai:public50:rollback-images": "node scripts/ai-public-50/rollback-images.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase/client'
+import { storefrontSupabase, supabase } from '@/lib/supabase/client'
 import { resolveStorefrontOrgId } from '@/features/storefront/repositories/storefront-catalog.repository'
 import { CURRENT_HERO_SIDE_PROMOS } from '../lib/default-hero-content'
 import type {
@@ -235,9 +235,10 @@ export async function uploadHeroSideImage(
 }
 
 export async function fetchPublicHeroSideSettings(): Promise<PublicHeroSideSettings> {
+  const publicDb = storefrontSupabase as typeof db
   try {
     const orgId = await resolveStorefrontOrgId()
-    const { data, error } = await db
+    const { data, error } = await publicDb
       .from('website_hero_side_settings')
       .select('promos, organization_id')
       .eq('organization_id', orgId)

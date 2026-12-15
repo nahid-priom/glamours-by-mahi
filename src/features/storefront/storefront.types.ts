@@ -7,12 +7,24 @@ export interface StorefrontProduct extends Product {
   slug: string
   category: StorefrontCategorySlug
   catalogCategory: string
+  /** DB products.status (draft/active/inactive). UI `status` remains availability. */
+  lifecycleStatus?: string | null
+  /** DB products.is_public_visible — undefined means treated as visible. */
+  isPublicVisible?: boolean
+  /** DB products.published_at — null means not publication-eligible. */
+  publishedAt?: string | null
   tags: string[]
   style: StyleTag
   description: string
   image: string
+  /** Responsive transform candidates for cover (thumb/card/premium). */
+  imageSrcSet?: string | null
+  /** Premium-width cover for PDP main view. */
+  imagePremium?: string | null
   hoverImage: string
   gallery: string[]
+  /** Premium-width gallery (same order as gallery) for PDP. */
+  galleryPremium?: string[]
   alt: string
   isNew: boolean
   isTrending: boolean
@@ -34,6 +46,8 @@ export interface StorefrontProduct extends Product {
     sku: string
     label: string
     sellingPrice: number
+    /** Regular/list price when this variant is on website sale. */
+    compareAtPrice?: number | null
     stock: number
     optionValues: Array<{ option: string; value: string }>
     /** Resolved variant-specific image URL when available */

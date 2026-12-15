@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button'
 import { AppImage } from '@/components/common/AppImage'
 import { cn } from '@/lib/utils'
 import { invalidateStorefrontCache } from '@/features/storefront/storefront.service'
+import { useAuth } from '@/features/auth/auth-session'
+import { AIImageGenerator } from '@/features/ai-studio/components/AIImageGenerator'
 import { optimizePublicImageFile, revokeOptimizedPreview } from '@/lib/images/optimize-public-image'
 import {
   PRODUCT_IMAGE_ACCEPT,
@@ -31,8 +33,10 @@ export function ProductImageUploader({
   disabled,
 }: Props) {
   const qc = useQueryClient()
+  const { can } = useAuth()
   const inputRef = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<string | null>(currentUrl ?? null)
+  const [storagePath, setStoragePath] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sizeNote, setSizeNote] = useState<string | null>(null)
@@ -63,6 +67,7 @@ export function ProductImageUploader({
       )
       const row = await uploadProductImage(orgId, productId, optimized.file, { isCover: true })
       setPreview(row.url)
+      setStoragePath(row.storage_path)
       invalidateStorefrontCache()
       await qc.invalidateQueries({ queryKey: ['products'] })
       onUploaded?.(row.url)
@@ -115,6 +120,7 @@ export function ProductImageUploader({
                   await clearProductCover(productId)
                   setPreview(null)
                   setSizeNote(null)
+                  setStoragePath(null)
                   invalidateStorefrontCache()
                   await qc.invalidateQueries({ queryKey: ['products'] })
                   onUploaded?.(null)
@@ -140,6 +146,19 @@ export function ProductImageUploader({
         className="hidden"
         onChange={(e) => void onFile(e.target.files?.[0] ?? null)}
       />
+      {can('ai.generate') && productId && preview ? (
+        <AIImageGenerator
+          orgId={orgId}
+          productId={productId}
+          sourcePreviewUrl={preview}
+          sourceStoragePath={storagePath ?? undefined}
+          sourceBucket="product-images"
+          onPublished={() => {
+            void qc.invalidateQueries({ queryKey: ['products'] })
+            onUploaded?.(preview)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

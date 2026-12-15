@@ -23,6 +23,7 @@ interface CategoryFilterBarProps {
   page: number
   viewMode: GridViewMode
   onViewModeChange: (mode: GridViewMode) => void
+  loading?: boolean
 }
 
 const SORT_OPTIONS: { value: NonNullable<StorefrontFilters['sort']>; label: string }[] = [
@@ -53,6 +54,7 @@ export function CategoryFilterBar({
   page,
   viewMode,
   onViewModeChange,
+  loading = false,
 }: CategoryFilterBarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [searchInput, setSearchInput] = useState(filters.search ?? '')
@@ -181,7 +183,7 @@ export function CategoryFilterBar({
       {/* Results row */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-[var(--sf-muted)] sm:text-sm">
-          {formatShowingRange(page, pageSize, total, loaded)}
+          {formatShowingRange(page, pageSize, total, loaded, { loading })}
         </p>
         <div className="flex items-center rounded-full border border-[var(--sf-border)] bg-white p-1">
           <button

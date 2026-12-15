@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase/client'
+import { storefrontSupabase, supabase } from '@/lib/supabase/client'
 import type {
   ProductReview,
   ProductReviewSummary,
@@ -10,7 +10,8 @@ type UntypedRpc = (
   args?: Record<string, unknown>,
 ) => PromiseLike<{ data: unknown; error: { message?: string } | null }>
 
-const untypedRpc = supabase.rpc.bind(supabase) as unknown as UntypedRpc
+/** Storefront / customer Auth for public reads + submit. */
+const storefrontRpc = storefrontSupabase.rpc.bind(storefrontSupabase) as unknown as UntypedRpc
 
 function mapReview(raw: Record<string, unknown>): ProductReview {
   return {
@@ -46,7 +47,7 @@ export async function fetchProductRatingSummaries(
   const ids = [...new Set(productIds.map((id) => id.trim()).filter(Boolean))]
   if (ids.length === 0) return {}
 
-  const { data, error } = await untypedRpc('get_product_rating_summaries', {
+  const { data, error } = await storefrontRpc('get_product_rating_summaries', {
     p_product_ids: ids,
   })
   if (error) {
@@ -72,7 +73,7 @@ export async function listProductReviewsPublic(
   productId: string,
   limit = 40,
 ): Promise<ProductReviewSummary> {
-  const { data, error } = await untypedRpc('list_product_reviews_public', {
+  const { data, error } = await storefrontRpc('list_product_reviews_public', {
     p_product_id: productId,
     p_limit: limit,
   })
@@ -92,7 +93,7 @@ export async function listProductReviewsPublic(
 export async function submitProductReview(
   input: SubmitProductReviewInput,
 ): Promise<ProductReview> {
-  const { data, error } = await untypedRpc('submit_product_review', {
+  const { data, error } = await storefrontRpc('submit_product_review', {
     p_product_id: input.productId,
     p_rating: input.rating,
     p_reviewer_name: input.reviewerName.trim(),

@@ -24,9 +24,11 @@ type FormValues = z.infer<typeof schema>
 function LoginForm() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { signIn, session, loading } = useAuth()
+  const { signIn, signOut, session, profile, loading } = useAuth()
   const [error, setError] = useState<string | null>(null)
-  const from = (location.state as { from?: string } | null)?.from ?? '/dashboard'
+  const state = location.state as { from?: string; reason?: string } | null
+  const from = state?.from ?? '/dashboard'
+  const reason = state?.reason
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -34,14 +36,30 @@ function LoginForm() {
   })
 
   useEffect(() => {
-    if (!loading && session) {
+    if (loading) return
+    // Staff JWT without an active profiles row must not bounce login ↔ ERP.
+    if (reason === 'no_staff_profile' || reason === 'inactive') {
+      if (session) void signOut()
+      return
+    }
+    if (session && profile?.is_active) {
       navigate(from, { replace: true })
     }
-  }, [loading, session, navigate, from])
+  }, [loading, session, profile, reason, navigate, from, signOut])
+
+  useEffect(() => {
+    if (reason === 'no_staff_profile') {
+      setError('Staff profile not found for this account. Contact an administrator.')
+    } else if (reason === 'inactive') {
+      setError('This staff account is inactive.')
+    }
+  }, [reason])
 
   if (loading) return <FullPageLoader label="Checking session…" />
 
-  if (session) return <FullPageLoader label="Redirecting…" />
+  if (session && profile?.is_active && reason !== 'no_staff_profile' && reason !== 'inactive') {
+    return <FullPageLoader label="Redirecting…" />
+  }
 
   const onSubmit = form.handleSubmit(async (values) => {
     setError(null)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Minus, Plus, ShoppingBag, X } from 'lucide-react'
+import { Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react'
 import { formatBDT } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
@@ -85,7 +85,7 @@ function QuickViewBody({
             ? 'Please select the available options.'
             : stock > 0
               ? 'In stock'
-              : 'Out of stock'}
+              : 'Currently Unavailable'}
         </p>
 
         {hasAttributes && (
@@ -292,9 +292,10 @@ export function CartDrawer() {
                         <button
                           type="button"
                           onClick={() => removeItem(item.productId, item.variantId)}
-                          className="ml-auto text-xs text-[var(--sf-muted)] hover:text-[var(--sf-primary)]"
+                          className="ml-auto flex h-7 w-7 items-center justify-center rounded-full text-[var(--sf-muted)] transition hover:bg-[var(--sf-primary)]/10 hover:text-[var(--sf-primary)]"
+                          aria-label="Remove item"
                         >
-                          Remove
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     )}

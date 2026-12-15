@@ -141,9 +141,15 @@ function MobileGallery({
 export function ProductGallery({ product, activeVariantImage, className }: ProductGalleryProps) {
   const cover = getDisplayImage(product)
   const gallery = getDisplayGallery(product)
+  const premiumGallery =
+    product.galleryPremium && product.galleryPremium.length > 0
+      ? product.galleryPremium
+      : gallery
+  const premiumCover = product.imagePremium?.trim() || cover
   const variantCover = activeVariantImage?.trim() || null
   // Real DB/storage images only — never local /products/*.png demos or padded placeholders.
-  const realImages = [
+  // Thumbs use card-sized URLs; main stage prefers premium transforms.
+  const thumbImages = [
     ...(variantCover ? [variantCover] : []),
     cover,
     ...gallery.filter((url) => url !== cover && url !== variantCover),
@@ -151,7 +157,16 @@ export function ProductGallery({ product, activeVariantImage, className }: Produ
     .filter(isRealCatalogImage)
     .filter((url, index, arr) => arr.indexOf(url) === index)
     .slice(0, 8)
-  const images = realImages.length > 0 ? realImages : [PRODUCT_PLACEHOLDER]
+  const mainImages = [
+    ...(variantCover ? [variantCover] : []),
+    premiumCover,
+    ...premiumGallery.filter((url) => url !== premiumCover && url !== variantCover),
+  ]
+    .filter(isRealCatalogImage)
+    .filter((url, index, arr) => arr.indexOf(url) === index)
+    .slice(0, 8)
+  const images = mainImages.length > 0 ? mainImages : [PRODUCT_PLACEHOLDER]
+  const thumbs = thumbImages.length > 0 ? thumbImages : images
   const alt = getDisplayAlt(product)
   const [activeIndex, setActiveIndex] = useState(0)
   const [zoomed, setZoomed] = useState(false)
@@ -187,11 +202,13 @@ export function ProductGallery({ product, activeVariantImage, className }: Produ
             className="w-full"
             loading="eager"
             objectFit="cover"
+            sizePreset="premium"
+            srcSet={activeIndex === 0 ? product.imageSrcSet : undefined}
             imgClassName={cn('transition-transform duration-500', zoomed && 'scale-110')}
           />
         </div>
         <ThumbnailStrip
-          images={images}
+          images={thumbs}
           alt={alt}
           productId={product.id}
           activeIndex={activeIndex}

@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Check, Loader2, Save } from 'lucide-react'
+import { Check, Loader2, Save } from 'lucide-react'
 import { ShowHideButton } from '../components/ShowHideButton'
+import { listCategories } from '@/features/products/repositories/catalog.repository'
 import {
-  listCategories,
-  listNewestProductIds,
-  listProducts,
-  listProductsByIds,
-} from '@/features/products/repositories/catalog.repository'
-import { cn } from '@/lib/utils'
+  listHomepageSelectableNewestIds,
+  listHomepageSelectableProducts,
+  listHomepageSelectedProductsByIds,
+} from '../repositories/homepage-selectable-products'
 import { homepageService } from '../services/homepage.service'
 import { HomepageProductSectionFields } from '../components/HomepageProductSectionFields'
 import { PromoBannerFields } from '../components/PromoBannerFields'
@@ -121,7 +120,7 @@ export function HomepageSectionsPage() {
     queryKey: ['website', 'homepage-settings'],
     queryFn: () => homepageService.get(),
   })
-  const { data: categoriesPage, isLoading: catsLoading } = useQuery({
+  const { data: categoriesPage } = useQuery({
     queryKey: ['website', 'homepage-categories'],
     queryFn: () => listCategories({ pageSize: 200, activeOnly: true }),
   })
@@ -135,18 +134,11 @@ export function HomepageSectionsPage() {
   const [featuredSearch, setFeaturedSearch] = useState('')
   const [selectingNewest, setSelectingNewest] = useState(false)
   const [selectingHot, setSelectingHot] = useState(false)
-  const [autoNewestTried, setAutoNewestTried] = useState(false)
-  const [autoHotTried, setAutoHotTried] = useState(false)
 
   const categories = useMemo(() => {
     const items = categoriesPage?.items ?? []
     return [...items].sort((a, b) => a.name.localeCompare(b.name))
   }, [categoriesPage])
-
-  const categoryById = useMemo(() => {
-    const map = new Map(categories.map((c) => [c.id, c]))
-    return map
-  }, [categories])
 
   const activeProductSearch =
     openSection === 'new-arrivals'
@@ -157,20 +149,24 @@ export function HomepageSectionsPage() {
           ? featuredSearch
           : bestSellingSearch
 
+  const requireHqStockForPicker = openSection !== 'best-selling'
+
   const { data: productsPage, isLoading: productsLoading } = useQuery({
     queryKey: [
       'website',
       'homepage-section-products',
       openSection,
       activeProductSearch,
-      openSection === 'new-arrivals' ? 'recently_added' : 'name',
+      openSection === 'new-arrivals' ? 'new_arrivals' : 'name',
+      requireHqStockForPicker ? 'hq-stock' : 'allow-oos',
     ],
     queryFn: () =>
-      listProducts({
+      listHomepageSelectableProducts({
         pageSize: 80,
-        activeOnly: true,
         search: activeProductSearch.trim() || undefined,
-        sort: openSection === 'new-arrivals' ? 'recently_added' : undefined,
+        sort: openSection === 'new-arrivals' ? 'new_arrivals' : 'name',
+        // Best Selling manual picker: website-eligible even when HQ stock is 0.
+        requireHqStock: requireHqStockForPicker,
       }),
     enabled:
       openSection === 'best-selling' ||
@@ -195,7 +191,7 @@ export function HomepageSectionsPage() {
 
   const { data: selectedProducts = [] } = useQuery({
     queryKey: ['website', 'homepage-section-selected', selectedIdsForLookup],
-    queryFn: () => listProductsByIds(selectedIdsForLookup),
+    queryFn: () => listHomepageSelectedProductsByIds(selectedIdsForLookup),
     enabled: selectedIdsForLookup.length > 0,
   })
 
@@ -264,47 +260,39 @@ export function HomepageSectionsPage() {
       productBadgeDefinitions: settings.productBadgeDefinitions ?? [],
       productBadgeAssignments: settings.productBadgeAssignments ?? {},
     })
-    setAutoNewestTried(false)
-    setAutoHotTried(false)
   }, [settings, categories])
 
-  const selectNewestNewArrivals = async (opts?: { silent?: boolean }) => {
+  const selectNewestNewArrivals = async () => {
     setSelectingNewest(true)
     try {
-      const ids = await listNewestProductIds(10)
+      const ids = await listHomepageSelectableNewestIds(10)
       setForm((prev) => (prev ? { ...prev, newArrivalsProductIds: ids } : prev))
-      if (!opts?.silent) {
-        if (ids.length > 0) {
-          toast(`Selected ${ids.length} newest / new-batch products`, 'success')
-        } else {
-          toast('No newest products found', 'error')
-        }
+      if (ids.length > 0) {
+        toast(`Pinned ${ids.length} products as manual New Arrivals priority`, 'success')
+      } else {
+        toast('No HQ in-stock newest products found', 'error')
       }
     } catch (e) {
-      if (!opts?.silent) toastRpcError(toast, e, 'Could not load newest products')
+      toastRpcError(toast, e, 'Could not load newest products')
     } finally {
       setSelectingNewest(false)
     }
   }
 
-  // First open of New Arrivals with empty selection → pre-select newest batches.
-  useEffect(() => {
-    if (openSection !== 'new-arrivals' || !form || autoNewestTried) return
-    if (form.newArrivalsProductIds.length > 0) {
-      setAutoNewestTried(true)
-      return
-    }
-    setAutoNewestTried(true)
-    void selectNewestNewArrivals({ silent: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per empty open
-  }, [openSection, form, autoNewestTried])
-
-  const selectHotTrending = async (opts?: { silent?: boolean }) => {
+  const selectHotTrending = async () => {
     setSelectingHot(true)
     try {
-      let ids = productIdsWithHotBadge(form?.productBadgeAssignments ?? {}).slice(0, 10)
+      const hotCandidates = productIdsWithHotBadge(form?.productBadgeAssignments ?? {})
+      let ids: string[] = []
+      if (hotCandidates.length > 0) {
+        const hqRows = await listHomepageSelectedProductsByIds(hotCandidates)
+        ids = hqRows
+          .filter((p) => Number(p.totalStock ?? 0) > 0)
+          .map((p) => p.id)
+          .slice(0, 10)
+      }
       if (ids.length === 0) {
-        ids = await listNewestProductIds(10)
+        ids = await listHomepageSelectableNewestIds(10)
       }
       setForm((prev) => {
         if (!prev) return prev
@@ -317,37 +305,27 @@ export function HomepageSectionsPage() {
           ),
         }
       })
-      if (!opts?.silent) {
-        if (ids.length > 0) {
-          toast(`Selected ${ids.length} HOT products for Trending`, 'success')
-        } else {
-          toast('No HOT products found', 'error')
-        }
+      if (ids.length > 0) {
+        toast(`Pinned ${ids.length} products as manual Trending priority`, 'success')
+      } else {
+        toast('No HQ in-stock HOT products found', 'error')
       }
     } catch (e) {
-      if (!opts?.silent) toastRpcError(toast, e, 'Could not load HOT products')
+      toastRpcError(toast, e, 'Could not load HOT products')
     } finally {
       setSelectingHot(false)
     }
   }
 
-  // First open of Trending with empty selection → pre-select HOT products.
-  useEffect(() => {
-    if (openSection !== 'trending' || !form || autoHotTried) return
-    if (form.trendingProductIds.length > 0) {
-      setAutoHotTried(true)
-      return
-    }
-    setAutoHotTried(true)
-    void selectHotTrending({ silent: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per empty open
-  }, [openSection, form, autoHotTried])
-
   const saveMut = useMutation({
     mutationFn: (input: HomepageSettingsInput) => homepageService.save(input),
     onSuccess: async () => {
+      const { invalidateHomepageAutoRankCache } = await import(
+        '@/features/storefront/storefront.service'
+      )
+      invalidateHomepageAutoRankCache()
       await qc.invalidateQueries({ queryKey: ['website', 'homepage-settings'] })
-      await qc.invalidateQueries({ queryKey: ['storefront', 'home-category-circles'] })
+      await qc.invalidateQueries({ queryKey: ['storefront', 'shop-filter-categories'] })
       await qc.invalidateQueries({ queryKey: ['storefront', 'public-homepage'] })
       await qc.invalidateQueries({ queryKey: ['storefront', 'best-sellers'] })
       await qc.invalidateQueries({ queryKey: ['storefront', 'new-arrivals'] })
@@ -362,55 +340,33 @@ export function HomepageSectionsPage() {
     onError: (e) => toastRpcError(toast, e, 'Save failed'),
   })
 
-  const toggleCategory = (id: string) => {
-    if (!form) return
-    const exists = form.categoryIds.includes(id)
-    setForm({
-      ...form,
-      categoryIds: exists
-        ? form.categoryIds.filter((x) => x !== id)
-        : [...form.categoryIds, id],
-    })
-  }
-
-  const moveCategories = (index: number, direction: -1 | 1) => {
-    if (!form) return
-    const next = [...form.categoryIds]
-    const target = index + direction
-    if (target < 0 || target >= next.length) return
-    ;[next[index], next[target]] = [next[target], next[index]]
-    setForm({ ...form, categoryIds: next })
-  }
-
   const categoriesSummary = form
     ? form.categoriesEnabled
-      ? form.categoryIds.length > 0
-        ? `${form.categoryIds.length} selected · circle strip`
-        : 'Auto categories · circle strip'
+      ? 'Auto · all public categories'
       : 'Hidden on homepage'
     : undefined
 
   const bestSellingSummary = form
     ? form.bestSellingEnabled
       ? form.bestSellingProductIds.length > 0
-        ? `${form.bestSellingProductIds.length} products selected`
-        : 'Auto products'
+        ? `${form.bestSellingProductIds.length} manual + auto fill`
+        : 'Auto · net sales 30d'
       : 'Hidden on homepage'
     : undefined
 
   const newArrivalsSummary = form
     ? form.newArrivalsEnabled
       ? form.newArrivalsProductIds.length > 0
-        ? `${form.newArrivalsProductIds.length} products selected`
-        : 'Auto products'
+        ? `${form.newArrivalsProductIds.length} manual + auto fill`
+        : 'Auto · published 30d'
       : 'Hidden on homepage'
     : undefined
 
   const trendingSummary = form
     ? form.trendingEnabled
       ? form.trendingProductIds.length > 0
-        ? `${form.trendingProductIds.length} HOT products selected`
-        : 'Auto HOT products'
+        ? `${form.trendingProductIds.length} manual + auto fill`
+        : 'Auto · sales momentum 7d'
       : 'Hidden on homepage'
     : undefined
 
@@ -526,7 +482,8 @@ export function HomepageSectionsPage() {
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-[var(--sf-muted)]">
-                Circular category row under the hero.
+                Homepage category carousel — auto-filled from all public storefront
+                categories (independent of Navbar selection).
               </p>
               <ShowHideButton
                 showing={form.categoriesEnabled}
@@ -548,126 +505,11 @@ export function HomepageSectionsPage() {
               />
             </div>
 
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label>Select categories</Label>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    className="text-xs font-semibold text-[var(--sf-primary)] hover:underline"
-                    onClick={() =>
-                      setForm({ ...form, categoryIds: categories.map((c) => c.id) })
-                    }
-                  >
-                    Select all
-                  </button>
-                  <button
-                    type="button"
-                    className="text-xs font-semibold text-[var(--sf-muted)] hover:underline"
-                    onClick={() => setForm({ ...form, categoryIds: [] })}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-              <p className="mt-1 text-xs font-medium text-[var(--sf-primary)]">
-                Select at least 10
-              </p>
-              <p className="mt-0.5 text-[11px] text-[var(--sf-muted)]">
-                Empty = auto. Order below controls circle order on the site.
-              </p>
-
-              {catsLoading ? (
-                <p className="mt-4 text-sm text-[var(--sf-muted)]">Loading categories…</p>
-              ) : categories.length === 0 ? (
-                <p className="mt-4 text-sm text-[var(--sf-muted)]">No active categories found.</p>
-              ) : (
-                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {categories.map((cat) => {
-                    const checked = form.categoryIds.includes(cat.id)
-                    return (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        onClick={() => toggleCategory(cat.id)}
-                        className={cn(
-                          'flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm transition',
-                          checked
-                            ? 'border-[var(--sf-primary)] bg-[var(--sf-primary-soft)]/50'
-                            : 'border-[var(--sf-border)] bg-white hover:border-[var(--sf-primary)]/40',
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border',
-                            checked
-                              ? 'border-[var(--sf-primary)] bg-[var(--sf-primary)] text-white'
-                              : 'border-[var(--sf-border)]',
-                          )}
-                        >
-                          {checked ? <Check className="h-3 w-3" /> : null}
-                        </span>
-                        <span className="min-w-0 truncate font-medium text-[var(--sf-ink)]">
-                          {cat.name}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
+            <div className="rounded-xl border border-dashed border-[var(--sf-border)] bg-[#FFF5F8]/50 px-4 py-3 text-sm text-[var(--sf-muted)]">
+              Manual category selection was removed. The storefront shows every active
+              public category automatically — including empty or out-of-stock categories.
+              Navbar categories are still managed under Navbar Settings.
             </div>
-
-            {form.categoryIds.length > 0 ? (
-              <div>
-                <Label>Display order (circles)</Label>
-                <div className="mt-2 space-y-2">
-                  {form.categoryIds.map((id, index) => {
-                    const cat = categoryById.get(id)
-                    return (
-                      <div
-                        key={id}
-                        className="flex items-center gap-2 rounded-xl border border-[var(--sf-border)] bg-[#FFF5F8]/60 px-3 py-2"
-                      >
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#FFC6D8]">
-                          {cat?.image_url ? (
-                            <img
-                              src={cat.image_url}
-                              alt=""
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <span className="text-[10px] font-bold text-[#FF477E]">
-                              {(cat?.name ?? '?').slice(0, 1)}
-                            </span>
-                          )}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--sf-ink)]">
-                          {cat?.name ?? id}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label="Move up"
-                          disabled={index === 0}
-                          className="rounded-lg border border-[var(--sf-border)] p-1.5 disabled:opacity-40"
-                          onClick={() => moveCategories(index, -1)}
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Move down"
-                          disabled={index === form.categoryIds.length - 1}
-                          className="rounded-lg border border-[var(--sf-border)] p-1.5 disabled:opacity-40"
-                          onClick={() => moveCategories(index, 1)}
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            ) : null}
           </HomepageSectionAccordion>
 
           <HomepageSectionAccordion
@@ -693,7 +535,7 @@ export function HomepageSectionsPage() {
               }
               titlePlaceholder="Best Selling Products"
               descriptionPlaceholder="Customer Favorites, Trusted by Thousands."
-              hint="Homepage Best Selling Products carousel under Categories."
+              hint="Manual pins keep priority (stock ছাড়াও সাইটে দেখাবে — Currently Unavailable). Empty slots auto-fill from last-30-day net sales (HQ stock only)."
               productIdsKey="bestSellingProductIds"
               productSearch={bestSellingSearch}
               onProductSearchChange={setBestSellingSearch}
@@ -726,7 +568,7 @@ export function HomepageSectionsPage() {
               }
               titlePlaceholder="New Arrivals"
               descriptionPlaceholder="Fresh drops you will love."
-              hint="Homepage New Arrivals carousel under Best Selling — newest batches preferred."
+              hint="Manual pins keep priority. Empty slots auto-fill by first website publish date (30-day window). HQ stock required."
               productIdsKey="newArrivalsProductIds"
               productSearch={newArrivalsSearch}
               onProductSearchChange={setNewArrivalsSearch}
@@ -761,7 +603,7 @@ export function HomepageSectionsPage() {
               }
               titlePlaceholder="Trending Now"
               descriptionPlaceholder="Most loved this week"
-              hint="Homepage Trending Now carousel — HOT products preferred."
+              hint="Manual pins keep priority (not claimed as data-driven). Empty slots auto-fill from 7-day sales momentum. HQ stock required."
               productIdsKey="trendingProductIds"
               productSearch={trendingSearch}
               onProductSearchChange={setTrendingSearch}

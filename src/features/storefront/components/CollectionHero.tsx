@@ -8,6 +8,7 @@ interface CollectionHeroProps {
   loaded: number
   page: number
   pageSize: number
+  loading?: boolean
 }
 
 export function CollectionHero({
@@ -16,6 +17,7 @@ export function CollectionHero({
   loaded,
   page,
   pageSize,
+  loading = false,
 }: CollectionHeroProps) {
   return (
     <section className="shop-collection-hero relative overflow-hidden">
@@ -37,7 +39,7 @@ export function CollectionHero({
               <span className="font-medium text-[#22171C]">Shop</span>
             </nav>
             <p className="mt-2 text-xs text-[#6B7280] sm:text-sm">
-              {formatShowingRange(page, pageSize, total, loaded)}
+              {formatShowingRange(page, pageSize, total, loaded, { loading })}
             </p>
           </div>
         </div>

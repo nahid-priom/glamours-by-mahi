@@ -76,6 +76,8 @@ export function HomeFilteredProductSection({
   linkLabel,
   products,
   loading,
+  error = false,
+  onRetry,
   skeleton,
   autoScroll = false,
   className,
@@ -87,6 +89,9 @@ export function HomeFilteredProductSection({
   linkLabel: string
   products: StorefrontProduct[]
   loading?: boolean
+  /** True when the catalog query failed — never treat as a genuine empty catalog. */
+  error?: boolean
+  onRetry?: () => void
   skeleton: ReactNode
   autoScroll?: boolean
   className?: string
@@ -106,6 +111,10 @@ export function HomeFilteredProductSection({
     return products.filter((p) => getDisplayCategory(p) === activeCategory)
   }, [products, activeCategory])
 
+  // Genuine empty (success, no items): hide merchandising section.
+  // Errors must remain visible with retry — never silent null.
+  if (!loading && !error && products.length === 0) return null
+
   return (
     <section className={className}>
       <div className="sf-container max-w-[1440px]">
@@ -121,7 +130,30 @@ export function HomeFilteredProductSection({
           active={activeCategory}
           onChange={setActiveCategory}
         />
-        {loading ? skeleton : <ProductCarousel products={filtered} autoScroll={autoScroll} />}
+        {loading ? (
+          skeleton
+        ) : error ? (
+          <div className="rounded-2xl border border-dashed border-[#FFC6D8] bg-white/70 px-4 py-10 text-center">
+            <p className="text-sm text-[#71616A]">
+              Products couldn&apos;t load right now. This is not an empty catalog.
+            </p>
+            {onRetry ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="mt-3 inline-flex rounded-full border border-[#FF477E] bg-white px-4 py-2 text-sm font-semibold text-[#FF477E]"
+              >
+                Retry
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <ProductCarousel
+            products={filtered}
+            autoScroll={autoScroll}
+            eagerImageCount={2}
+          />
+        )}
         <div className="mt-6 text-center sm:hidden">
           <Link
             to={to}

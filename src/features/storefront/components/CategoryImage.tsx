@@ -9,6 +9,8 @@ type CategoryImageProps = {
   alt: string
   className?: string
   imgClassName?: string
+  /** First visible carousel circles should use eager; rest stay lazy. */
+  loading?: 'lazy' | 'eager'
 }
 
 /**
@@ -22,26 +24,32 @@ export function CategoryImage({
   alt,
   className,
   imgClassName,
+  loading = 'lazy',
 }: CategoryImageProps) {
   const { imgRef, currentSrc, status, handleLoad, handleError } = useReliableImage(src, [
     fallbackSrc,
     PRODUCT_PLACEHOLDER,
   ])
 
+  const skipFade = loading === 'eager'
+
   return (
     <div className={cn('relative aspect-square overflow-hidden bg-stone-100', className)}>
-      {status === 'loading' && <Skeleton className="absolute inset-0 z-10 rounded-none" />}
+      {status === 'loading' && !skipFade && (
+        <Skeleton className="absolute inset-0 z-10 rounded-none" />
+      )}
       <img
         ref={imgRef}
         src={currentSrc}
         alt={alt}
-        loading="lazy"
+        loading={loading}
         decoding="async"
         onLoad={handleLoad}
         onError={handleError}
         className={cn(
-          'h-full w-full object-cover object-center transition-opacity duration-300',
-          status === 'loaded' ? 'opacity-100' : 'opacity-0',
+          'h-full w-full object-cover object-center',
+          skipFade ? undefined : 'transition-opacity duration-300',
+          skipFade || status === 'loaded' ? 'opacity-100' : 'opacity-0',
           imgClassName,
         )}
       />

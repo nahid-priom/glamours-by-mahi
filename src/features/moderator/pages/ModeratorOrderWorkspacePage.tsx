@@ -28,10 +28,10 @@ type CartLine = {
 }
 
 export function ModeratorOrderWorkspacePage() {
-  const { profile, can } = useAuth()
+  const { profile, can, activeBranchId, operationalBranchId } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
-  const branchId = profile?.default_branch_id ?? ''
+  const branchId = activeBranchId ?? operationalBranchId ?? ''
   const [search, setSearch] = useState('')
   const [customerId, setCustomerId] = useState<string | null>(null)
   const [customerLabel, setCustomerLabel] = useState<string | null>(null)

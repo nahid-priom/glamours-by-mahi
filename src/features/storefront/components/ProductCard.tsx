@@ -1,5 +1,6 @@
-import { memo, useRef, useState } from 'react'
+import { memo, useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Check, Eye, Heart, ShoppingCart } from 'lucide-react'
 import { formatBDT } from '@/lib/format'
 import { ProductImage } from '@/components/common/ProductImage'
@@ -8,6 +9,8 @@ import { cn } from '@/lib/utils'
 import type { StorefrontProduct, ProductCardVariant } from '../storefront.types'
 import { useCart } from '../cart.context'
 import { useStorefrontUI } from '../storefront-ui.context'
+import { storefrontService } from '../storefront.service'
+import { canSpeculativePrefetch } from '../lib/can-prefetch'
 import { getDisplayStock } from '../utils/product-display'
 import {
   getAutoSelectableVariant,
@@ -28,17 +31,22 @@ interface ProductCardProps {
   product: StorefrontProduct
   variant?: ProductCardVariant
   className?: string
+  /** First above-the-fold cards should pass eager/high to protect LCP/INP. */
+  imageLoading?: 'lazy' | 'eager'
 }
 
 export const ProductCard = memo(function ProductCard({
   product,
   className,
+  imageLoading = 'lazy',
 }: ProductCardProps) {
+  const queryClient = useQueryClient()
   const { addItem, toggleWishlist, isWishlisted } = useCart()
   const { openQuickView, openVariantSelector } = useStorefrontUI()
   const [adding, setAdding] = useState(false)
   const [added, setAdded] = useState(false)
   const feedbackTimer = useRef<number | null>(null)
+  const prefetchArmed = useRef(false)
 
   const wishlisted = isWishlisted(product.id)
   const stock = getDisplayStock(product)
@@ -48,6 +56,16 @@ export const ProductCard = memo(function ProductCard({
   const badges = buildBadges(product, discount, assignedBadges)
   const needsOptions = requiresVariantSelection(product)
   const price = getCardPrice(product)
+
+  const prefetchProductDetails = useCallback(() => {
+    if (prefetchArmed.current || !product.slug || !canSpeculativePrefetch()) return
+    prefetchArmed.current = true
+    void queryClient.prefetchQuery({
+      queryKey: ['storefront', 'product', product.slug],
+      queryFn: () => storefrontService.getProductBySlug(product.slug),
+      staleTime: 60_000,
+    })
+  }, [product.slug, queryClient])
 
   const handleCta = () => {
     if (outOfStock || adding) return
@@ -77,12 +95,16 @@ export const ProductCard = memo(function ProductCard({
 
   return (
     <article
+      data-testid="product-card"
+      data-product-id={product.id}
       className={cn(
         'group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E8E0E4] bg-white',
         'transition-all duration-300 ease-out',
         'hover:-translate-y-1 hover:border-[#FFC6D8]',
         className,
       )}
+      onPointerEnter={prefetchProductDetails}
+      onFocus={prefetchProductDetails}
     >
       <div className="relative aspect-[4/5] shrink-0 overflow-hidden bg-[var(--sf-primary-soft)]">
         <button
@@ -97,7 +119,10 @@ export const ProductCard = memo(function ProductCard({
             className="h-full w-full"
             imgClassName="object-cover object-center transition-transform duration-700 ease-out group-hover:scale-110"
             objectFit="cover"
+            sizePreset="card"
+            srcSet={product.imageSrcSet}
             sizes="(min-width: 1280px) 20vw, (min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+            loading={imageLoading}
           />
         </button>
 
@@ -206,7 +231,7 @@ export const ProductCard = memo(function ProductCard({
         >
           {added ? <Check className="h-3.5 w-3.5" /> : <ShoppingCart className="h-3.5 w-3.5" strokeWidth={1.75} />}
           {outOfStock
-            ? 'Out of Stock'
+            ? 'Currently Unavailable'
             : added
               ? 'Added'
               : adding

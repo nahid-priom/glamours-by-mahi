@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -8,12 +8,20 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
+import { formatBDT } from '@/lib/format'
 import { useCart } from './cart.context'
-import { checkoutService } from './checkout.service'
+import {
+  checkoutService,
+  StorefrontPriceChangedError,
+} from './checkout.service'
 import { hasUnresolvedCartItems } from './utils/product-variants'
 import { CheckoutSummary } from './components/CheckoutSummary'
-import { getDefaultAddress, getSession, saveSession, syncProfile } from './account/account.service'
-import type { AccountSession } from './account/account.types'
+import {
+  fetchMyAccount,
+  getDefaultAddress,
+  getGuestPrefill,
+  saveGuestPrefill,
+} from './account/account.service'
 import { toastRpcError } from '@/lib/errors/rpc-error'
 
 const checkoutSchema = z.object({
@@ -32,6 +40,11 @@ export function CheckoutPage() {
   const navigate = useNavigate()
   const { items, subtotal, deliveryCharge, total, itemCount } = useCart()
   const { toast } = useToast()
+  const [priceChange, setPriceChange] = useState<{
+    previousTotal: number
+    newTotal: number
+    pending: CheckoutForm
+  } | null>(null)
 
   const form = useForm<CheckoutForm>({
     resolver: zodResolver(checkoutSchema),
@@ -47,38 +60,41 @@ export function CheckoutPage() {
   })
 
   useEffect(() => {
-    const session = getSession()
-    const defaultAddr = session ? getDefaultAddress(session.phone) : null
-    if (!session && !defaultAddr) return
+    let cancelled = false
+    ;(async () => {
+      const account = await fetchMyAccount().catch(() => null)
+      const defaultAddr = account ? await getDefaultAddress().catch(() => null) : null
+      const guest = getGuestPrefill()
+      if (cancelled) return
+      if (!account && !defaultAddr && !guest) return
 
-    form.reset({
-      customer_name: defaultAddr?.fullName || session?.name || '',
-      phone: session?.phone || defaultAddr?.phone || '',
-      email: session?.email || '',
-      address: defaultAddr?.address || session?.address || '',
-      district: defaultAddr?.district || session?.district || '',
-      delivery_area: defaultAddr?.area || session?.delivery_area || '',
-      notes: '',
-    })
+      form.reset({
+        customer_name: defaultAddr?.fullName || account?.name || guest?.name || '',
+        phone: account?.phone || defaultAddr?.phone || guest?.phone || '',
+        email: account?.email || guest?.email || '',
+        address: defaultAddr?.address || account?.address || guest?.address || '',
+        district: defaultAddr?.district || account?.district || guest?.district || '',
+        delivery_area: defaultAddr?.area || account?.delivery_area || guest?.delivery_area || '',
+        notes: '',
+      })
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [form])
 
   const mutation = useMutation({
     mutationFn: checkoutService.placeOrder,
     onSuccess: async (result, variables) => {
-      const session: AccountSession = {
+      setPriceChange(null)
+      saveGuestPrefill({
         phone: variables.phone,
         name: variables.customer_name,
         email: variables.email,
         address: variables.address,
         district: variables.district,
         delivery_area: variables.delivery_area,
-      }
-      saveSession(session)
-      try {
-        await syncProfile(session)
-      } catch {
-        /* profile sync is best-effort */
-      }
+      })
       sessionStorage.setItem(
         `order-success:${result.primaryOrderId}`,
         JSON.stringify({
@@ -92,7 +108,29 @@ export function CheckoutPage() {
       )
       navigate(`/order-success/${result.primaryOrderId}`)
     },
-    onError: (e: Error) => toastRpcError(toast, e),
+    onError: (e: Error, variables) => {
+      if (e instanceof StorefrontPriceChangedError) {
+        setPriceChange({
+          previousTotal: e.expectedGrandTotal ?? total,
+          newTotal: e.grandTotal,
+          pending: {
+            customer_name: variables.customer_name,
+            phone: variables.phone,
+            email: variables.email ?? '',
+            address: variables.address,
+            district: variables.district,
+            delivery_area: variables.delivery_area,
+            notes: variables.notes,
+          },
+        })
+        toast(
+          'Price updated — please review the new payable amount before confirming.',
+          'error',
+        )
+        return
+      }
+      toastRpcError(toast, e)
+    },
   })
 
   if (items.length === 0) {
@@ -131,11 +169,46 @@ export function CheckoutPage() {
         Cash on Delivery · Secure & distraction-free
       </p>
 
+      {priceChange ? (
+        <div className="mt-6 rounded-2xl border border-[#F3D6E0] bg-[#FFF8FA] p-4 text-sm text-[var(--sf-ink)]">
+          <p className="font-semibold">Price changed before checkout</p>
+          <p className="mt-1 text-[var(--sf-muted)]">
+            Previous cart total {formatBDT(priceChange.previousTotal)} → current payable{' '}
+            {formatBDT(priceChange.newTotal)}. Confirm to place the order at the updated price.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              disabled={mutation.isPending}
+              className="rounded-full bg-[var(--sf-primary)] hover:bg-[var(--sf-primary-hover)]"
+              onClick={() =>
+                mutation.mutate({
+                  ...priceChange.pending,
+                  email: priceChange.pending.email || undefined,
+                  confirmPriceChange: true,
+                })
+              }
+            >
+              Confirm updated price
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="rounded-full"
+              onClick={() => setPriceChange(null)}
+            >
+              Review cart
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <form
         onSubmit={form.handleSubmit((data) =>
           mutation.mutate({
             ...data,
             email: data.email || undefined,
+            confirmPriceChange: false,
           }),
         )}
         className="mt-8 grid gap-8 lg:grid-cols-5"

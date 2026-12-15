@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { storefrontService } from '../storefront.service'
 import type {
   StorefrontFilters,
@@ -33,7 +33,7 @@ export function shopCatalogQueryKey(filters: ShopCatalogFilters) {
 
 /**
  * Classic page pagination (Previous / Next) — one page of products at a time.
- * Uses TanStack Query + keepPreviousData like admin lists.
+ * Placeholder data is kept only across page changes within the same filter key.
  */
 export function useShopCatalogPage(
   filters: ShopCatalogFilters,
@@ -44,8 +44,10 @@ export function useShopCatalogPage(
   const enabled = options?.enabled ?? true
   const safePage = Math.max(1, page)
 
+  const filterKey = shopCatalogQueryKey(filters)
+
   const query = useQuery({
-    queryKey: [...shopCatalogQueryKey(filters), safePage],
+    queryKey: [...filterKey, safePage],
     queryFn: (): Promise<StorefrontListResult> =>
       storefrontService.getShopProducts({
         ...filters,
@@ -54,11 +56,28 @@ export function useShopCatalogPage(
       }),
     enabled,
     staleTime: 30_000,
-    placeholderData: keepPreviousData,
+    // Keep prior page only when filters (incl. category) are unchanged — never
+    // flash products from category A while category B is loading.
+    placeholderData: (previousData, previousQuery) => {
+      const prevKey = previousQuery?.queryKey
+      if (!prevKey || !Array.isArray(prevKey) || prevKey.length < 2) return undefined
+      const prevFilterKey = prevKey.slice(0, -1)
+      if (prevFilterKey.length !== filterKey.length) return undefined
+      for (let i = 0; i < filterKey.length; i++) {
+        if (prevFilterKey[i] !== filterKey[i]) return undefined
+      }
+      return previousData
+    },
   })
 
   const total = query.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / pageSize) || 1)
+  // Caller owns gated-off UX (category resolve / not-found). Cross-category
+  // placeholder is disabled above, so missing data here means a real load.
+  const hasCatalogData = query.data !== undefined
+  const isCatalogPending =
+    Boolean(enabled) &&
+    (query.isPending || (query.isFetching && !hasCatalogData))
 
   return {
     ...query,
@@ -69,6 +88,8 @@ export function useShopCatalogPage(
     totalPages,
     hasPrevPage: safePage > 1,
     hasNextPage: Boolean(query.data?.hasMore),
+    /** True until a successful response for the current key is available. */
+    isCatalogPending,
   }
 }
 

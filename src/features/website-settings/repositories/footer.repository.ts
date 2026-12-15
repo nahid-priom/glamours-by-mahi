@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase/client'
+import { storefrontSupabase, supabase } from '@/lib/supabase/client'
 import { resolveStorefrontOrgId } from '@/features/storefront/repositories/storefront-catalog.repository'
 import {
   getDefaultFooterColumns,
@@ -250,9 +250,10 @@ export async function saveFooterSettings(input: FooterSettingsInput): Promise<Fo
 }
 
 export async function fetchPublicFooterSettings(): Promise<PublicFooterSettings> {
+  const publicDb = storefrontSupabase as typeof db
   try {
     const orgId = await resolveStorefrontOrgId()
-    const full = await db
+    const full = await publicDb
       .from('website_footer_settings')
       .select(
         'about_text, address, phone, email, facebook_url, instagram_url, whatsapp, columns, showrooms',
@@ -266,7 +267,7 @@ export async function fetchPublicFooterSettings(): Promise<PublicFooterSettings>
       )
     }
 
-    const social = await db
+    const social = await publicDb
       .from('website_footer_settings')
       .select(
         'about_text, address, phone, email, facebook_url, instagram_url, whatsapp, columns',
@@ -280,7 +281,7 @@ export async function fetchPublicFooterSettings(): Promise<PublicFooterSettings>
       )
     }
 
-    const legacy = await db
+    const legacy = await publicDb
       .from('website_footer_settings')
       .select('about_text, address, phone, email, columns')
       .eq('organization_id', orgId)

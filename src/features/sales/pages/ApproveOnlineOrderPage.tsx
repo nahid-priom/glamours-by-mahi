@@ -33,8 +33,8 @@ export function ApproveOnlineOrderPage() {
   const navigate = useNavigate()
   const { toast } = useToast()
   const qc = useQueryClient()
-  const { profile } = useAuth()
-  const branchId = profile?.default_branch_id ?? ''
+  const { activeBranchId, operationalBranchId } = useAuth()
+  const branchId = activeBranchId ?? operationalBranchId ?? ''
 
   const [search, setSearch] = useState('')
   const [addLines, setAddLines] = useState<AddLine[]>([])
@@ -48,10 +48,11 @@ export function ApproveOnlineOrderPage() {
     enabled: Boolean(id),
   })
 
+  const catalogueBranchId = branchId || sale?.branch_id || ''
   const { data: catalogue } = useQuery({
-    queryKey: ['approve-catalogue', branchId || sale?.branch_id],
-    queryFn: () => listPosCatalogue({ branchId: branchId || sale!.branch_id, pageSize: 80 }),
-    enabled: Boolean(branchId || sale?.branch_id),
+    queryKey: ['approve-catalogue', catalogueBranchId],
+    queryFn: () => listPosCatalogue({ branchId: catalogueBranchId, pageSize: 80 }),
+    enabled: Boolean(catalogueBranchId),
     staleTime: 60_000,
   })
 

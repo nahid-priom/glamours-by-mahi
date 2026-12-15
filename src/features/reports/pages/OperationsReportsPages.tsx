@@ -155,8 +155,8 @@ export function InventoryReportPage() {
       title="Stock Balance"
       subtitle={
         canSeeCost
-          ? 'On-hand quantity with WAC cost (average_unit_cost). Totals span all matching rows, not only this page.'
-          : 'On-hand quantity. Cost valuation hidden — requires inventory/accounts cost permission.'
+          ? 'On-hand by location for the header branch (Amar switcher). WAC = average_unit_cost. Saleable available is on Inventory / POS.'
+          : 'On-hand by location for the header branch. Cost valuation hidden — requires inventory/accounts cost permission.'
       }
       showRange={false}
       onExport={() =>
@@ -196,7 +196,7 @@ export function InventoryReportPage() {
           className="max-w-xs"
         />
         <p className="flex items-center text-xs text-muted-foreground">
-          Branch: {branchId ? 'header selection' : 'All Branches'}
+          Branch: {branchId ? 'header Amar selection' : 'Select a branch in the header'}
         </p>
       </div>
       <ReportKPIGrid

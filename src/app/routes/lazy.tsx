@@ -88,6 +88,11 @@ export const AccountAddressesPage = lazy(() =>
     default: m.AccountAddressesPage,
   })),
 )
+export const AccountSecurityPage = lazy(() =>
+  import('@/features/storefront/account/AccountSecurityPage').then((m) => ({
+    default: m.AccountSecurityPage,
+  })),
+)
 export const SearchPage = lazy(() =>
   import('@/features/storefront/SearchPage').then((m) => ({ default: m.SearchPage })),
 )
@@ -570,6 +575,34 @@ export const PrintPartyLedgerPage = lazy(() =>
 )
 export const PublicInvoicePage = lazy(() =>
   import('@/features/print/PublicInvoicePage').then((m) => ({ default: m.PublicInvoicePage })),
+)
+
+export const AILayout = lazy(() =>
+  import('@/features/ai-studio/layout/AILayout').then((m) => ({ default: m.AILayout })),
+)
+export const AIDashboardPage = lazy(() =>
+  import('@/features/ai-studio/pages/AIDashboardPage').then((m) => ({ default: m.AIDashboardPage })),
+)
+export const AIStudioPage = lazy(() =>
+  import('@/features/ai-studio/pages/AIStudioPage').then((m) => ({ default: m.AIStudioPage })),
+)
+export const AILibraryPage = lazy(() =>
+  import('@/features/ai-studio/pages/AILibraryPage').then((m) => ({ default: m.AILibraryPage })),
+)
+export const AITrainingPage = lazy(() =>
+  import('@/features/ai-studio/pages/AITrainingPage').then((m) => ({ default: m.AITrainingPage })),
+)
+export const AIModelsPage = lazy(() =>
+  import('@/features/ai-studio/pages/AIModelsPage').then((m) => ({ default: m.AIModelsPage })),
+)
+export const AIUsagePage = lazy(() =>
+  import('@/features/ai-studio/pages/AIUsagePage').then((m) => ({ default: m.AIUsagePage })),
+)
+export const AISettingsPage = lazy(() =>
+  import('@/features/ai-studio/pages/AISettingsPage').then((m) => ({ default: m.AISettingsPage })),
+)
+export const AIPublic50Page = lazy(() =>
+  import('@/features/ai-studio/pages/AIPublic50Page').then((m) => ({ default: m.AIPublic50Page })),
 )
 export const PrintExchangeReceiptPage = lazy(() =>
   import('@/features/print/PrintExchangeReceipt').then((m) => ({

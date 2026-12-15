@@ -1,15 +1,33 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Calendar, Loader2 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import {
+  Calendar,
+  Loader2,
+  Package,
+  ShoppingBag,
+  Truck,
+  RotateCcw,
+  AlertOctagon,
+  Globe2,
+} from 'lucide-react'
 import { AppDateField } from '@/components/date-picker'
 import { useAuth } from '@/features/auth/auth.context'
-import { addDaysYmd, formatDisplayYmd, startOfMonthYmd, todayYmd } from '@/lib/datetime/bd'
+import { addDaysYmd, formatDisplayYmd, todayYmd } from '@/lib/datetime/bd'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import { DashboardKpiCard } from './components/DashboardKpiCard'
+import { listDashboardBranches } from './repositories/dashboard.repository'
+import { MetricCard } from './components/MetricCard'
 import { LowStockCard } from './components/LowStockCard'
 import { QuickActions } from './components/QuickActions'
 import { RecentSalesTable } from './components/RecentSalesTable'
+import { TopSellingProductsCard } from './components/TopSellingProductsCard'
+import { CourierStatusCard } from './components/CourierStatusCard'
+import { BusinessAlertsPanel } from './components/BusinessAlertsPanel'
+import { SlowMovingProductsCard } from './components/SlowMovingProductsCard'
+import { VariantPerformanceCard } from './components/VariantPerformanceCard'
+import { FlashSaleOverviewCard } from './components/FlashSaleOverviewCard'
+import { AiBriefPanel } from './components/AiBriefPanel'
 import { useDashboardOverview } from './hooks/use-dashboard-overview'
 
 const SalesOverviewChart = lazy(() =>
@@ -23,7 +41,7 @@ function ChartBlock({ children }: { children: React.ReactNode }) {
   return (
     <Suspense
       fallback={
-        <div className="flex h-[220px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
+        <div className="flex h-[220px] items-center justify-center rounded-[var(--dash-radius-card)] border border-[var(--dash-border)] bg-white">
           <Loader2 className="h-6 w-6 animate-spin text-slate-400" aria-hidden />
         </div>
       }
@@ -52,15 +70,19 @@ function buildFilterQuery(branchId: string, dateFrom: string | null, dateTo: str
 export function DashboardPage() {
   const { profile, activeBranchId, setActiveBranchId } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
+  const branchesQ = useQuery({
+    queryKey: ['dashboard-branches-label'],
+    queryFn: listDashboardBranches,
+    staleTime: 60_000,
+    enabled: Boolean(profile),
+  })
 
-  // Header BranchSwitcher is the single SSOT (auth + localStorage).
   const branchId = activeBranchId ?? ''
   const dateFrom = searchParams.get('date_from')
   const dateTo = searchParams.get('date_to')
   const [branchScopeReady, setBranchScopeReady] = useState(false)
   const deepLinkHandled = useRef(false)
 
-  // One-shot deep link: /dashboard?branch_id=… seeds the header SSOT once on mount.
   useEffect(() => {
     if (deepLinkHandled.current) return
     deepLinkHandled.current = true
@@ -69,11 +91,9 @@ export function DashboardPage() {
       setActiveBranchId(urlBranch)
     }
     setBranchScopeReady(true)
-    // Intentionally mount-only: header remains SSOT after hydrate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Keep shareable URL in sync with header SSOT (never let a stale URL override the header).
   useEffect(() => {
     if (!branchScopeReady) return
     const urlBranch = searchParams.get('branch_id') ?? ''
@@ -90,11 +110,8 @@ export function DashboardPage() {
     [branchId, dateFrom, dateTo],
   )
 
-  const { data, isLoading, error, refetch } = useDashboardOverview(branchId)
+  const { data, isLoading, error, refetch, isError } = useDashboardOverview(branchId)
   const [customPickerOpen, setCustomPickerOpen] = useState(false)
-
-  const salesSpark = data?.salesOverview.map((d) => d.sales) ?? []
-  const collectionSpark = data?.salesOverview.map((d) => d.collection) ?? []
 
   function onDateChange(key: 'date_from' | 'date_to', value: string) {
     const params = new URLSearchParams(searchParams)
@@ -109,10 +126,6 @@ export function DashboardPage() {
   const isSingleToday = effectiveFrom === todayYmd() && effectiveTo === todayYmd()
   const periodLabel =
     effectiveFrom === effectiveTo ? formatDisplayYmd(effectiveFrom) : `${effectiveFrom} → ${effectiveTo}`
-  const salesTitle = isSingleToday ? "Today's Sales" : `Sales (${periodLabel})`
-  const collectionTitle = isSingleToday ? 'Collection' : `Collection (${periodLabel})`
-  const expensesTitle = isSingleToday ? 'Expenses' : `Expenses (${periodLabel})`
-  const profitTitle = isSingleToday ? 'Net Profit' : `Net Profit (${periodLabel})`
 
   function applyPreset(from: string, to: string) {
     const params = new URLSearchParams(searchParams)
@@ -127,20 +140,13 @@ export function DashboardPage() {
   }
 
   const today = todayYmd()
-  const thisMonthFrom = startOfMonthYmd(today)
-  const lastMonthEnd = addDaysYmd(thisMonthFrom, -1)
-  const lastMonthFrom = startOfMonthYmd(lastMonthEnd)
-  // Previous calendar week (Mon–Sun) in business dates.
-  const jsDay = new Date(`${today}T12:00:00+06:00`).getDay()
-  const daysSinceMonday = (jsDay + 6) % 7
-  const thisMonday = addDaysYmd(today, -daysSinceMonday)
-  const lastWeekFrom = addDaysYmd(thisMonday, -7)
-  const lastWeekTo = addDaysYmd(thisMonday, -1)
+  const last7From = addDaysYmd(today, -6)
+  const last30From = addDaysYmd(today, -29)
 
   const presets: Array<{ id: string; label: string; from: string; to: string }> = [
     { id: 'today', label: 'Today', from: today, to: today },
-    { id: 'lastWeek', label: 'Last Week', from: lastWeekFrom, to: lastWeekTo },
-    { id: 'lastMonth', label: 'Last Month', from: lastMonthFrom, to: lastMonthEnd },
+    { id: 'last7', label: 'Last 7', from: last7From, to: today },
+    { id: 'last30', label: 'Last 30', from: last30From, to: today },
   ]
 
   const activePresetId =
@@ -156,270 +162,417 @@ export function DashboardPage() {
         ? periodLabel
         : presets.find((p) => p.id === activePresetId)?.label ?? periodLabel
 
+  const branchName =
+    branchesQ.data?.find((b) => b.id === branchId)?.name ??
+    (branchId ? 'Selected branch' : 'All accessible branches')
+
   if (!profile) {
     return (
-      <p className="p-4 text-sm text-slate-500">
+      <p className="p-4 text-sm text-[var(--dash-muted)]">
         Sign in to load live dashboard metrics from Supabase.
       </p>
     )
   }
 
-  const primaryKpis = data ? (
-    <>
-      <DashboardKpiCard
-        size="primary"
-        title={salesTitle}
-        value={data.kpis.todaySales}
-        tone="rose"
-        trend={meaningfulTrend(data.kpis.trends.sales, data.kpis.todaySales)}
-        sparkline={salesSpark}
-        to={`/sales${filterSuffix}`}
-      />
-      <DashboardKpiCard
-        size="primary"
-        title={collectionTitle}
-        value={data.kpis.todayCollection}
-        tone="green"
-        trend={meaningfulTrend(data.kpis.trends.collection, data.kpis.todayCollection)}
-        sparkline={collectionSpark}
-        to={`/sales/collections${filterSuffix}`}
-      />
-      <DashboardKpiCard
-        size="primary"
-        title={expensesTitle}
-        value={data.kpis.todayExpenses}
-        tone="amber"
-        trend={meaningfulTrend(data.kpis.trends.expenses, data.kpis.todayExpenses)}
-        to={`/accounts/expenses${filterSuffix}`}
-      />
-      <DashboardKpiCard
-        size="primary"
-        title={profitTitle}
-        value={data.kpis.profitToday ?? 0}
-        tone="blue"
-        trend={meaningfulTrend(data.kpis.trends.profit, data.kpis.profitToday ?? 0)}
-        to={`/reports/profit${filterSuffix}`}
-      />
-    </>
-  ) : null
-
-  const secondaryKpis = data ? (
-    <>
-      <DashboardKpiCard
-        title="Customer Due"
-        value={data.kpis.customerDue}
-        tone="violet"
-        trendLabel={data.kpis.dueScope === 'branch' ? 'branch balance' : 'org balance'}
-        to={`/customers?due=1${filterSuffix ? `&${filterSuffix.slice(1)}` : ''}`}
-      />
-      <DashboardKpiCard
-        title="Supplier Due"
-        value={data.kpis.supplierDue}
-        tone="slate"
-        trendLabel={data.kpis.dueScope === 'branch' ? 'branch balance' : 'org balance'}
-        to={`/suppliers?due=1${filterSuffix ? `&${filterSuffix.slice(1)}` : ''}`}
-      />
-      {(data.kpis.customerAdvance ?? 0) > 0 ? (
-        <DashboardKpiCard
-          title="Customer Advance"
-          value={data.kpis.customerAdvance ?? 0}
-          tone="green"
-          trendLabel="credit balance"
-          to={`/customers${filterSuffix}`}
-        />
-      ) : null}
-      {(data.kpis.supplierAdvance ?? 0) > 0 ? (
-        <DashboardKpiCard
-          title="Supplier Advance"
-          value={data.kpis.supplierAdvance ?? 0}
-          tone="green"
-          trendLabel="debit balance"
-          to={`/suppliers${filterSuffix}`}
-        />
-      ) : null}
-      <DashboardKpiCard
-        title="Low Stock"
-        value={data.kpis.lowStockCount}
-        tone="amber"
-        valueAsCount
-        trendLabel="current"
-        to={`/inventory/low-stock${filterSuffix}`}
-      />
-      <DashboardKpiCard
-        title="Online Orders"
-        value={data.kpis.onlineOrders ?? 0}
-        tone="violet"
-        valueAsCount
-        trendLabel="in range"
-        to={`/sales/online-orders${filterSuffix}`}
-      />
-      <DashboardKpiCard
-        title="Returns"
-        value={data.kpis.returnsToday ?? 0}
-        tone="rose"
-        valueAsCount
-        trendLabel="in range"
-        to={`/sales/returns${filterSuffix}`}
-      />
-      <DashboardKpiCard
-        title="Total Products"
-        value={data.kpis.totalProducts ?? 0}
-        tone="amber"
-        valueAsCount
-        trendLabel="active catalog"
-        to={`/products${filterSuffix}`}
-      />
-    </>
-  ) : null
+  const panelError = Boolean(isError)
+  const retry = () => void refetch()
 
   return (
-    <div className="mx-auto max-w-[1366px] space-y-4 pb-6 [--dash-pink:#E11D48]">
-      {/* Mobile period chip — branch scope is header BranchSwitcher only */}
+    <div className="dash-v5 mx-auto max-w-[var(--dash-max-content,1800px)] space-y-4 bg-[var(--dash-canvas)] pb-8 pt-1 sm:space-y-[var(--dash-gap,16px)]">
       <div className="lg:hidden">
-        <div className="flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-800 shadow-sm">
-          <Calendar className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+        <div className="flex h-11 items-center gap-2 rounded-[var(--dash-radius-control)] border border-[var(--dash-border)] bg-white px-3 text-sm font-medium text-[var(--dash-text)] shadow-sm">
+          <Calendar className="h-4 w-4 shrink-0 text-[var(--dash-muted)]" aria-hidden />
           <span className="truncate">{periodChipLabel}</span>
         </div>
       </div>
 
-      {/* Overview + single-row date bar: Today | Last Week | Last Month | Custom */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-lg font-semibold text-[var(--color-foreground,#30202A)] sm:text-xl">
-          Overview
-        </h1>
-        <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {presets.map((p) => (
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-[var(--dash-navy)] sm:text-2xl">
+            Smart Business Dashboard
+          </h1>
+          <p className="mt-0.5 text-sm text-[var(--dash-muted)]">
+            {branchName}
+            <span className="mx-1.5 text-[var(--dash-border)]">·</span>
+            {periodChipLabel}
+          </p>
+        </div>
+        <div className="flex max-w-full flex-col items-stretch gap-1.5 sm:items-end">
+          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {presets.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={cn(
+                  'h-9 shrink-0 rounded-[var(--dash-radius-control)] border px-3 text-xs font-semibold transition',
+                  activePresetId === p.id && !customPickerOpen
+                    ? 'border-[var(--dash-brand)] bg-[var(--dash-brand)] text-white shadow-sm'
+                    : 'border-[var(--dash-border)] bg-white text-[var(--dash-muted)] hover:border-[var(--dash-brand)]/40',
+                )}
+                onClick={() => applyPreset(p.from, p.to)}
+              >
+                {p.label}
+              </button>
+            ))}
             <button
-              key={p.id}
               type="button"
               className={cn(
-                'h-9 shrink-0 rounded-lg border px-3 text-xs font-semibold transition',
-                activePresetId === p.id && !customPickerOpen
-                  ? 'border-[var(--color-primary,#4B1022)] bg-[var(--color-primary,#4B1022)] text-white shadow-sm'
-                  : 'border-[var(--color-border,#EEDCE2)] bg-white text-[var(--color-secondary,#735C66)] hover:border-[var(--color-primary,#4B1022)]/40',
+                'inline-flex h-9 shrink-0 items-center gap-1 rounded-[var(--dash-radius-control)] border px-3 text-xs font-semibold transition',
+                showCustomDateFields
+                  ? 'border-[var(--dash-brand)] bg-[var(--dash-brand)] text-white shadow-sm'
+                  : 'border-[var(--dash-border)] bg-white text-[var(--dash-muted)] hover:border-[var(--dash-brand)]/40',
               )}
-              onClick={() => applyPreset(p.from, p.to)}
+              onClick={openCustomPicker}
+              aria-expanded={showCustomDateFields}
+              aria-controls="dashboard-custom-dates"
             >
-              {p.label}
+              <Calendar className="h-3 w-3" aria-hidden />
+              Custom
             </button>
-          ))}
-          <button
-            type="button"
-            className={cn(
-              'inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border px-3 text-xs font-semibold transition',
-              showCustomDateFields
-                ? 'border-[var(--color-primary,#4B1022)] bg-[var(--color-primary,#4B1022)] text-white shadow-sm'
-                : 'border-[var(--color-border,#EEDCE2)] bg-white text-[var(--color-secondary,#735C66)] hover:border-[var(--color-primary,#4B1022)]/40',
-            )}
-            onClick={openCustomPicker}
-            aria-expanded={showCustomDateFields}
-            aria-controls="dashboard-custom-dates"
-          >
-            <Calendar className="h-3 w-3" aria-hidden />
-            Custom
-          </button>
-        </div>
-
-        {showCustomDateFields ? (
-          <div
-            id="dashboard-custom-dates"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            <AppDateField
-              value={dateFrom ?? ''}
-              onChange={(v) => onDateChange('date_from', v)}
-              aria-label="Dashboard date from"
-            />
-            <span className="text-[11px] text-slate-400">→</span>
-            <AppDateField
-              value={dateTo ?? ''}
-              onChange={(v) => onDateChange('date_to', v)}
-              aria-label="Dashboard date to"
-            />
           </div>
-        ) : null}
+
+          {showCustomDateFields ? (
+            <div id="dashboard-custom-dates" className="flex flex-wrap items-center gap-1.5">
+              <AppDateField
+                value={dateFrom ?? ''}
+                onChange={(v) => onDateChange('date_from', v)}
+                aria-label="Dashboard date from"
+              />
+              <span className="text-[11px] text-slate-400">→</span>
+              <AppDateField
+                value={dateTo ?? ''}
+                onChange={(v) => onDateChange('date_to', v)}
+                aria-label="Dashboard date to"
+              />
+            </div>
+          ) : null}
+        </div>
       </div>
 
       {error ? (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        <div className="rounded-[var(--dash-radius-control)] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           Failed to load dashboard metrics.{' '}
-          <button type="button" className="font-semibold underline" onClick={() => void refetch()}>
+          <button type="button" className="font-semibold underline" onClick={retry}>
             Retry
           </button>
         </div>
       ) : null}
 
+      {/* 1. Quick actions */}
+      <QuickActions />
+
       {isLoading ? (
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-[88px] rounded-2xl" />
+              <Skeleton key={i} className="h-[104px] rounded-[var(--dash-radius-card)]" />
             ))}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-[72px] rounded-2xl" />
+              <Skeleton key={i} className="h-[88px] rounded-[var(--dash-radius-card)]" />
             ))}
           </div>
         </div>
       ) : null}
 
-      {data ? (
-        <>
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3 [&>*]:min-w-0">
-            {primaryKpis}
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 [&>*]:min-w-0">
-            {secondaryKpis}
-          </div>
+      {/* 2. Financial (4) — net sales */}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3 [&>*]:min-w-0">
+        <MetricCard
+          size="financial"
+          label={isSingleToday ? 'Net Sales' : `Net Sales (${periodLabel})`}
+          value={data?.kpis.todaySales}
+          tone="brand"
+          icon={ShoppingBag}
+          trend={meaningfulTrend(data?.kpis.trends.sales, data?.kpis.todaySales ?? 0)}
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/sales${filterSuffix}`}
+          scope="Posted − returns"
+        />
+        <MetricCard
+          size="financial"
+          label={isSingleToday ? 'Collection' : `Collection (${periodLabel})`}
+          value={data?.kpis.todayCollection}
+          tone="green"
+          trend={meaningfulTrend(data?.kpis.trends.collection, data?.kpis.todayCollection ?? 0)}
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/sales/collections${filterSuffix}`}
+          scope="Received payments"
+        />
+        <MetricCard
+          size="financial"
+          label={isSingleToday ? 'Expenses' : `Expenses (${periodLabel})`}
+          value={data?.kpis.todayExpenses}
+          tone="amber"
+          trend={meaningfulTrend(data?.kpis.trends.expenses, data?.kpis.todayExpenses ?? 0)}
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/accounts/expenses${filterSuffix}`}
+        />
+        <MetricCard
+          size="financial"
+          label={isSingleToday ? 'Net Profit' : `Net Profit (${periodLabel})`}
+          value={data?.kpis.profitToday}
+          tone="blue"
+          trend={meaningfulTrend(data?.kpis.trends.profit, data?.kpis.profitToday ?? 0)}
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/reports/profit${filterSuffix}`}
+        />
+      </div>
 
-          {/* Mid row: Quick Actions (left) + Sales & Collection (right) — height-matched, no stretch gap */}
-          <div className="grid items-start gap-3 lg:grid-cols-12">
-            <div className="order-2 min-w-0 lg:order-1 lg:col-span-4">
-              <QuickActions />
-            </div>
-            <div className="order-1 min-w-0 lg:order-2 lg:col-span-8">
-              <ChartBlock>
-                <SalesOverviewChart
-                  data={data.salesOverview}
-                  error={Boolean(error)}
-                  onRetry={() => void refetch()}
-                />
-              </ChartBlock>
-            </div>
-          </div>
+      {/* 3. Operational (6) */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 [&>*]:min-w-0">
+        <MetricCard
+          label="Online Orders"
+          value={data?.kpis.onlineOrders}
+          tone="violet"
+          icon={Globe2}
+          valueAsCount
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/sales/online-orders${filterSuffix}`}
+          scope="In period"
+        />
+        <MetricCard
+          label="Parcels Sent"
+          value={data?.kpis.parcelsSent}
+          tone="teal"
+          icon={Truck}
+          valueAsCount
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/couriers/parcels${filterSuffix}`}
+          scope="Dispatch ≠ booking"
+        />
+        <MetricCard
+          label="Products Sold"
+          value={data?.kpis.productsSold}
+          tone="blue"
+          icon={Package}
+          valueAsCount
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/reports/sales${filterSuffix}`}
+          scope="Qty − returns"
+        />
+        <MetricCard
+          label="Low Stock"
+          value={data?.kpis.lowStockCount}
+          tone="amber"
+          valueAsCount
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/inventory/low-stock${filterSuffix}`}
+          scope="As of now"
+        />
+        <MetricCard
+          label="Returns"
+          value={data?.kpis.returnsToday}
+          tone="red"
+          icon={RotateCcw}
+          valueAsCount
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/sales/returns${filterSuffix}`}
+          scope="In period"
+        />
+        <MetricCard
+          label="Negative Stock"
+          value={data?.kpis.negativeStockCount}
+          tone="critical"
+          icon={AlertOctagon}
+          valueAsCount
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          to={`/inventory?status=negative_stock${branchId ? `&branch_id=${branchId}` : ''}`}
+          scope="Available under 0 · as of now"
+        />
+      </div>
 
-          {/* Mobile compact link rows */}
-          <div className="space-y-2 lg:hidden">
-            <RecentSalesTable sales={data.recentActivity} compact />
-            <LowStockCard products={data.lowStockProducts} compact />
-            <ChartBlock>
-              <SalesByCategoryChart
-                data={data.salesByCategory}
-                total={data.categoryTotal || data.kpis.todaySales}
-              />
-            </ChartBlock>
-          </div>
+      {/* 4. Balances (4) — as of now */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 [&>*]:min-w-0">
+        <MetricCard
+          size="balance"
+          label="Customer Due"
+          value={data?.kpis.customerDue}
+          tone="violet"
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          scope="As of now"
+          to={`/customers?due=1${filterSuffix ? `&${filterSuffix.slice(1)}` : ''}`}
+        />
+        <MetricCard
+          size="balance"
+          label="Supplier Due"
+          value={data?.kpis.supplierDue}
+          tone="slate"
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          scope="As of now"
+          to={`/suppliers?due=1${filterSuffix ? `&${filterSuffix.slice(1)}` : ''}`}
+        />
+        <MetricCard
+          size="balance"
+          label="Supplier Advance"
+          value={data?.kpis.supplierAdvance}
+          tone="green"
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          scope="As of now"
+          to={`/suppliers${filterSuffix}`}
+        />
+        <MetricCard
+          size="balance"
+          label="Total Products"
+          value={data?.kpis.totalProducts}
+          tone="amber"
+          valueAsCount
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          scope="Active catalog"
+          to={`/products${filterSuffix}`}
+        />
+      </div>
 
-          {/* Lower three sections — equal fixed columns on desktop */}
-          <div className="hidden lg:grid lg:grid-cols-3 lg:gap-3">
-            <div className="min-w-0 w-full">
-              <RecentSalesTable sales={data.recentActivity} />
-            </div>
-            <div className="min-w-0 w-full">
-              <LowStockCard products={data.lowStockProducts} />
-            </div>
-            <div className="min-w-0 w-full">
-              <ChartBlock>
-                <SalesByCategoryChart
-                  data={data.salesByCategory}
-                  total={data.categoryTotal || data.kpis.todaySales}
-                />
-              </ChartBlock>
-            </div>
-          </div>
-        </>
-      ) : null}
+      {/* 5. Analytics: chart + category + alerts (3/5/4 feel via grid) */}
+      <div className="grid items-start gap-3 lg:grid-cols-12">
+        <div className="min-w-0 lg:col-span-5">
+          <ChartBlock>
+            <SalesOverviewChart
+              data={data?.salesOverview ?? []}
+              error={panelError}
+              onRetry={retry}
+            />
+          </ChartBlock>
+        </div>
+        <div className="min-w-0 lg:col-span-3">
+          <ChartBlock>
+            <SalesByCategoryChart
+              data={data?.salesByCategory ?? []}
+              total={data?.categoryTotal || data?.kpis.todaySales || 0}
+            />
+          </ChartBlock>
+        </div>
+        <div className="min-w-0 lg:col-span-4">
+          <BusinessAlertsPanel
+            alerts={data?.businessAlerts ?? []}
+            loading={isLoading}
+            error={panelError && !data}
+            onRetry={retry}
+            filterSuffix={filterSuffix}
+          />
+        </div>
+      </div>
+
+      {/* 6. Four equal panels */}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <TopSellingProductsCard
+          products={data?.topProducts ?? []}
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          filterSuffix={filterSuffix}
+        />
+        <SlowMovingProductsCard
+          products={data?.slowMovingProducts ?? []}
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          filterSuffix={filterSuffix}
+        />
+        <VariantPerformanceCard
+          rows={data?.variantPerformance ?? []}
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          filterSuffix={filterSuffix}
+        />
+        <CourierStatusCard
+          statuses={{
+            pending: data?.orderStatuses.pending ?? 0,
+            readyToShip: data?.orderStatuses.readyToShip ?? 0,
+            courierBooked: data?.orderStatuses.courierBooked ?? 0,
+            inTransit: data?.orderStatuses.inTransit ?? 0,
+            deliveredToday: data?.orderStatuses.deliveredToday ?? 0,
+            returnedToday: data?.orderStatuses.returnedToday ?? 0,
+            failed: data?.orderStatuses.failed ?? 0,
+            codPending: data?.orderStatuses.codPending ?? null,
+            codReceived: data?.orderStatuses.codReceived ?? null,
+            courierCharges: data?.orderStatuses.courierCharges ?? null,
+            parcelsSent: data?.orderStatuses.parcelsSent ?? data?.kpis.parcelsSent ?? 0,
+          }}
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+        />
+      </div>
+
+      <div className="grid gap-3 lg:grid-cols-2">
+        {data || isLoading || panelError ? (
+          <FlashSaleOverviewCard
+            overview={
+              data?.flashSaleOverview ?? {
+                available: false,
+                metricsAvailable: false,
+                reason: panelError ? 'Overview query failed' : 'Loading flash configuration…',
+                activeCampaigns: 0,
+                unitsSold: null,
+                revenue: null,
+              }
+            }
+            loading={isLoading}
+            error={panelError && !data}
+            onRetry={retry}
+          />
+        ) : null}
+        <AiBriefPanel
+          data={data}
+          loading={isLoading}
+          error={panelError && !data}
+          onRetry={retry}
+          periodLabel={periodLabel}
+        />
+      </div>
+
+      {/* 7. Recent / Category / Low stock */}
+      <div className="space-y-2 lg:hidden">
+        <RecentSalesTable sales={data?.recentActivity ?? []} compact />
+        <LowStockCard products={data?.lowStockProducts ?? []} compact />
+      </div>
+
+      <div className="hidden lg:grid lg:grid-cols-3 lg:gap-3">
+        <div className="min-w-0 w-full">
+          <RecentSalesTable sales={data?.recentActivity ?? []} />
+        </div>
+        <div className="min-w-0 w-full">
+          <LowStockCard products={data?.lowStockProducts ?? []} />
+        </div>
+        <div className="min-w-0 w-full">
+          <ChartBlock>
+            <SalesByCategoryChart
+              data={data?.salesByCategory ?? []}
+              total={data?.categoryTotal || data?.kpis.todaySales || 0}
+            />
+          </ChartBlock>
+        </div>
+      </div>
     </div>
   )
 }

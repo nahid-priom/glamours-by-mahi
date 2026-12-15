@@ -1,13 +1,14 @@
 import type { StyleTag } from '@/lib/fashion-catalog'
 import {
   fetchPublishedCatalog,
+  fetchHqSaleablePublishedCatalog,
   fetchPublishedCatalogSlice,
   fetchPublishedProductById,
   fetchPublishedProductBySlugHint,
   fetchPublishedProductsByIds,
   fetchStorefrontCatalogPage,
   invalidateStorefrontOrgCache,
-  resolveStorefrontImageUrlMap,
+  resolveStorefrontCoverMedia,
   type StorefrontCatalogPageItem,
 } from './repositories/storefront-catalog.repository'
 import { trackOnlineSale } from './repositories/storefront-orders.repository'
@@ -27,8 +28,22 @@ import type {
 } from './storefront.types'
 import type { OrderStatus } from '@/lib/constants'
 import { matchesProductSlug } from './utils/product-slug'
+import {
+  isBestSellingEligible,
+  isListingEligible,
+} from './utils/storefront-eligibility'
+import {
+  getCachedHomepageAutoRank,
+  invalidateHomepageAutoRankCache,
+  mergeManualThenAuto,
+  orderProductsByIds,
+  setCachedHomepageAutoRank,
+  type HomepageAutoRankSort,
+} from './lib/homepage-smart-selection'
 
 const delay = (ms = 80) => new Promise((resolve) => setTimeout(resolve, ms))
+
+export { invalidateHomepageAutoRankCache }
 
 function applyStorefrontFilters(products: StorefrontProduct[], filters?: StorefrontFilters): StorefrontProduct[] {
   let result = [...products]
@@ -100,16 +115,14 @@ function applyStorefrontFilters(products: StorefrontProduct[], filters?: Storefr
   return result
 }
 
+/** Normal public listings — Active + public + HQ saleable stock. */
 function isShopVisible(product: StorefrontProduct): boolean {
-  if (product.status === 'inactive') return false
-  if ((product.displayPrice ?? 0) <= 0) return false
-  if (product.catalogVariants?.length) {
-    return product.catalogVariants.some((variant) => variant.stock > 0)
-  }
-  return product.stock > 0
+  return isListingEligible(product)
 }
 
-function mapSortToCatalogRpc(sort?: StorefrontFilters['sort']): string {
+function mapSortToCatalogRpc(
+  sort?: StorefrontFilters['sort'] | HomepageAutoRankSort,
+): string {
   switch (sort) {
     case 'price-asc':
       return 'price_asc'
@@ -119,6 +132,12 @@ function mapSortToCatalogRpc(sort?: StorefrontFilters['sort']): string {
       return 'bestselling'
     case 'newest':
       return 'newest'
+    case 'new_arrivals':
+      return 'new_arrivals'
+    case 'homepage_bestselling':
+      return 'homepage_bestselling'
+    case 'trending':
+      return 'trending'
     default:
       return 'recommended'
   }
@@ -141,7 +160,7 @@ function canUseStorefrontCatalogRpc(filters?: StorefrontFilters): boolean {
 
 function mapCatalogPageItemToStorefront(
   item: StorefrontCatalogPageItem,
-  imageUrl: string | null,
+  media: { card: string | null; srcSet: string | null; premium: string | null },
 ): StorefrontProduct {
   const sku = item.sku
   const slug = item.slug?.trim() || createProductSlug(item.name, sku)
@@ -149,6 +168,8 @@ function mapCatalogPageItemToStorefront(
   const displayPrice = Number(item.price ?? 0)
   const compareAt = item.compareAtPrice != null ? Number(item.compareAtPrice) : null
   const onSale = compareAt != null && compareAt > displayPrice
+  const imageUrl = media.card
+  const premiumUrl = media.premium ?? imageUrl
 
   const categoryLabel = item.categoryName?.trim() || ''
   const filterSlug = categoryLabel
@@ -167,7 +188,10 @@ function mapCatalogPageItemToStorefront(
     store_id: ECOMMERCE_STORE_ID,
     store_name: ECOMMERCE_STORE_NAME,
     status: stock > 0 ? 'active' : 'out_of_stock',
-    created_at: new Date().toISOString(),
+    lifecycleStatus: 'active',
+    isPublicVisible: true,
+    publishedAt: item.publishedAt ?? undefined,
+    created_at: item.publishedAt ?? new Date().toISOString(),
     updated_at: new Date().toISOString(),
     deleted_at: null,
     slug,
@@ -181,13 +205,21 @@ function mapCatalogPageItemToStorefront(
     style: 'casual',
     description: '',
     image: imageUrl ?? PRODUCT_PLACEHOLDER,
+    imageSrcSet: media.srcSet,
+    imagePremium: premiumUrl ?? PRODUCT_PLACEHOLDER,
     hoverImage: imageUrl ?? PRODUCT_PLACEHOLDER,
     gallery: imageUrl ? [imageUrl] : [PRODUCT_PLACEHOLDER],
+    galleryPremium: premiumUrl ? [premiumUrl] : imageUrl ? [imageUrl] : [PRODUCT_PLACEHOLDER],
     alt: item.name,
-    isNew: false,
+    isNew: (() => {
+      if (!item.publishedAt) return false
+      const publishedMs = new Date(item.publishedAt).getTime()
+      if (Number.isNaN(publishedMs)) return false
+      return Date.now() - publishedMs <= 30 * 86_400_000
+    })(),
     isTrending: false,
     isFeatured: false,
-    isBestSeller: false,
+    isBestSeller: Number(item.unitsSold ?? 0) > 0,
     isLimited: false,
     onSale,
     salePrice: onSale ? displayPrice : undefined,
@@ -205,15 +237,36 @@ function mapCatalogPageItemToStorefront(
 async function mapCatalogPageItemsToStorefront(
   items: StorefrontCatalogPageItem[],
 ): Promise<StorefrontProduct[]> {
-  const paths = items
-    .map((item) => item.thumbnailPath?.trim())
-    .filter((path): path is string => Boolean(path))
-  const urlByPath = await resolveStorefrontImageUrlMap(paths)
+  const mediaByPath = new Map<
+    string,
+    { card: string | null; srcSet: string | null; premium: string | null }
+  >()
+  const paths = [
+    ...new Set(
+      items
+        .map((item) => item.thumbnailPath?.trim())
+        .filter((path): path is string => Boolean(path)),
+    ),
+  ]
+  // Soft-fail per image — a single Storage/sign error must never drop the
+  // whole catalog page into the PostgREST slice fallback (which showed
+  // "277 products" while rendering only HQ-sellable rows).
+  await Promise.all(
+    paths.map(async (path) => {
+      try {
+        mediaByPath.set(path, await resolveStorefrontCoverMedia(path))
+      } catch {
+        mediaByPath.set(path, { card: null, srcSet: null, premium: null })
+      }
+    }),
+  )
   return items.map((item) => {
     const path = item.thumbnailPath?.trim() || ''
     return mapCatalogPageItemToStorefront(
       item,
-      path ? (urlByPath.get(path) ?? null) : null,
+      path
+        ? (mediaByPath.get(path) ?? { card: null, srcSet: null, premium: null })
+        : { card: null, srcSet: null, premium: null },
     )
   })
 }
@@ -240,11 +293,10 @@ async function listFastShopProducts(
 ): Promise<StorefrontProduct[]> {
   try {
     const page = await listShopProductsViaRpcPage({ sort, pageSize: limit }, 1, limit)
-    if (page?.products.length) {
-      return enrichProductsWithReviewRatings(page.products.slice(0, limit))
-    }
+    // Trust successful RPC including empty — avoid slow PostgREST waterfall.
+    return enrichProductsWithReviewRatings(page.products.slice(0, limit))
   } catch {
-    /* ignore */
+    /* genuine RPC failure → one bounded slice */
   }
   try {
     const slice = await listShopProductsViaSlice({ sort: 'newest', pageSize: limit }, 1, limit)
@@ -254,11 +306,121 @@ async function listFastShopProducts(
   }
 }
 
+async function listHomepageAutoRankedProducts(
+  sort: HomepageAutoRankSort,
+  limit: number,
+): Promise<StorefrontProduct[]> {
+  const cached = getCachedHomepageAutoRank(sort, limit)
+  if (cached) return cached
+
+  try {
+    const rpc = await fetchStorefrontCatalogPage({
+      sort: mapSortToCatalogRpc(sort),
+      page: 1,
+      pageSize: Math.min(Math.max(limit, 1), 48),
+    })
+    const products = await enrichProductsWithReviewRatings(
+      (await mapCatalogPageItemsToStorefront(rpc.items)).filter(isListingEligible),
+    )
+    const sliced = products.slice(0, limit)
+    setCachedHomepageAutoRank(sort, limit, sliced)
+    return sliced
+  } catch {
+    /* fall through */
+  }
+
+  // Soft fallback: never invent rankings — newest HQ listing only for new_arrivals.
+  if (sort === 'new_arrivals') {
+    try {
+      const fallback = await listFastShopProducts('newest', limit)
+      return fallback.filter(isListingEligible).slice(0, limit)
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+async function hydrateCuratedSectionProducts(
+  productIds: string[],
+  limit: number,
+  eligible: (product: StorefrontProduct) => boolean = isListingEligible,
+): Promise<StorefrontProduct[]> {
+  if (productIds.length === 0 || limit <= 0) return []
+  // Fetch all saved pins (capped) so early HQ-OOS IDs do not skip later eligible pins.
+  const rows = await fetchPublishedProductsByIds(productIds.slice(0, 48))
+  const curated = await enrichProductsWithReviewRatings(
+    (await mapCatalogRowsToStorefront(rows)).filter(eligible),
+  )
+  return orderProductsByIds(curated, productIds).slice(0, limit)
+}
+
+async function resolveUnifiedHomepageSection(opts: {
+  selectedIds: string[]
+  limit: number
+  autoSort: HomepageAutoRankSort
+  /**
+   * Manual + auto both default to ListingEligible (HQ saleable).
+   * OOS manual pins stay saved in CMS but are omitted from the website response.
+   */
+  manualEligible?: (product: StorefrontProduct) => boolean
+  excludeNames?: Set<string>
+}): Promise<StorefrontProduct[]> {
+  const {
+    selectedIds,
+    limit,
+    autoSort,
+    excludeNames,
+    manualEligible = isListingEligible,
+  } = opts
+  const ids = selectedIds.map((id) => id.trim()).filter(Boolean)
+  const autoFetchLimit = Math.min(48, Math.max(limit * 2, limit + ids.length))
+
+  // Manual hydrate + auto rank are independent — run concurrently on cold load.
+  // If manual already fills `limit`, auto work is discarded (merge still correct).
+  const manualPromise: Promise<StorefrontProduct[]> =
+    ids.length === 0
+      ? Promise.resolve([])
+      : hydrateCuratedSectionProducts(ids, limit, manualEligible).catch(() => [])
+
+  const autoPromise = listHomepageAutoRankedProducts(autoSort, autoFetchLimit)
+
+  let [manual, automatic] = await Promise.all([manualPromise, autoPromise])
+
+  if (excludeNames?.size) {
+    manual = manual.filter((p) => !excludeNames.has(p.name.trim().toLowerCase()))
+    automatic = automatic.filter(
+      (p) => !excludeNames.has(p.name.trim().toLowerCase()),
+    )
+  }
+
+  if (manual.length >= limit) return manual.slice(0, limit)
+  return mergeManualThenAuto(manual, automatic, limit)
+}
+
+/** Warm org/fulfillment + auto-rank caches without waiting on homepage settings. */
+export async function warmHomepageCriticalPath(): Promise<void> {
+  const { resolveStorefrontOrgId, resolveStorefrontFulfillmentContext } =
+    await import('./repositories/storefront-catalog.repository')
+  try {
+    const orgId = await resolveStorefrontOrgId()
+    await resolveStorefrontFulfillmentContext(orgId)
+  } catch {
+    /* soft-fail — section loaders still resolve independently */
+  }
+
+  await Promise.allSettled([
+    listHomepageAutoRankedProducts('new_arrivals', 20),
+    listHomepageAutoRankedProducts('homepage_bestselling', 20),
+    listHomepageAutoRankedProducts('trending', 24),
+  ])
+}
+
 async function listShopProductsViaRpcPage(
   filters: StorefrontFilters | undefined,
   page: number,
   pageSize: number,
-): Promise<StorefrontListResult | null> {
+): Promise<StorefrontListResult> {
   const rpc = await fetchStorefrontCatalogPage({
     search: filters?.search ?? null,
     categoryId: filters?.categoryId?.trim() || null,
@@ -268,10 +430,18 @@ async function listShopProductsViaRpcPage(
     page,
     pageSize,
   })
-  if (rpc.total_count <= 0 && rpc.items.length === 0) return null
-  const products = await enrichProductsWithReviewRatings(
-    await mapCatalogPageItemsToStorefront(rpc.items),
-  )
+  // Successful RPC (including empty) is authoritative — map/enrich soft-fail only.
+  let products: StorefrontProduct[] = []
+  try {
+    products = await mapCatalogPageItemsToStorefront(rpc.items)
+  } catch {
+    products = []
+  }
+  try {
+    products = await enrichProductsWithReviewRatings(products)
+  } catch {
+    /* keep unenriched products */
+  }
   const total = rpc.total_count
   return {
     products,
@@ -282,28 +452,182 @@ async function listShopProductsViaRpcPage(
   }
 }
 
-/** Fast fallback: one PostgREST page only (never the whole catalog). */
+/**
+ * Bounded multi-page RPC scan + client filters.
+ * Replaces cold-path full `loadCatalog()` for onSale / brand / style / slug refine
+ * so first-time visitors never wait on a multi-thousand-row dump.
+ */
+const BOUNDED_SCAN_PAGE_SIZE = 48
+const BOUNDED_SCAN_MAX_PAGES = 6
+
+async function listShopProductsViaBoundedScan(
+  filters: StorefrontFilters | undefined,
+  page: number,
+  pageSize: number,
+): Promise<StorefrontListResult> {
+  const start = (page - 1) * pageSize
+
+  if (cachedCatalog) {
+    const filtered = applyStorefrontFilters(cachedCatalog.filter(isShopVisible), filters)
+    return {
+      products: await enrichProductsWithReviewRatings(filtered.slice(start, start + pageSize)),
+      total: filtered.length,
+      page,
+      pageSize,
+      hasMore: start + pageSize < filtered.length,
+    }
+  }
+
+  const collected: StorefrontProduct[] = []
+  let exhausted = false
+
+  for (let p = 1; p <= BOUNDED_SCAN_MAX_PAGES; p++) {
+    try {
+      const rpc = await fetchStorefrontCatalogPage({
+        search: filters?.search ?? null,
+        categoryId: filters?.categoryId?.trim() || null,
+        minPrice: filters?.minPrice ?? null,
+        maxPrice: filters?.maxPrice ?? null,
+        sort: mapSortToCatalogRpc(filters?.sort),
+        page: p,
+        pageSize: BOUNDED_SCAN_PAGE_SIZE,
+      })
+      const mapped = await mapCatalogPageItemsToStorefront(rpc.items)
+      collected.push(...mapped.filter(isShopVisible))
+      const reachedEnd =
+        rpc.items.length < BOUNDED_SCAN_PAGE_SIZE ||
+        p * BOUNDED_SCAN_PAGE_SIZE >= rpc.total_count
+      if (reachedEnd) {
+        exhausted = true
+        break
+      }
+    } catch {
+      break
+    }
+  }
+
+  if (collected.length === 0) {
+    try {
+      return await listShopProductsViaSlice(filters, page, pageSize)
+    } catch {
+      return { products: [], total: 0, page, pageSize, hasMore: false }
+    }
+  }
+
+  let filtered = applyStorefrontFilters(collected, filters)
+
+  // Deep pagination beyond the bounded window only — never on first cold page.
+  if (!exhausted && start + pageSize > filtered.length) {
+    try {
+      const all = (await loadCatalog()).filter(isShopVisible)
+      filtered = applyStorefrontFilters(all, filters)
+      exhausted = true
+    } catch {
+      /* keep bounded results */
+    }
+  }
+
+  // When the scan was truncated, totals are a lower bound — never invent counts.
+  const total = exhausted
+    ? filtered.length
+    : Math.max(filtered.length, start + filtered.slice(start, start + pageSize).length)
+  return {
+    products: await enrichProductsWithReviewRatings(filtered.slice(start, start + pageSize)),
+    total,
+    page,
+    pageSize,
+    hasMore: start + pageSize < filtered.length || (!exhausted && filtered.length > 0),
+  }
+}
+
+/**
+ * Fast fallback: PostgREST publication pages → listing-eligibility filter.
+ * Walks multiple windows so HQ-stock filtering cannot leave the shop on a
+ * single arbitrary product when several sellable rows exist further down.
+ */
 async function listShopProductsViaSlice(
   filters: StorefrontFilters | undefined,
   page: number,
   pageSize: number,
 ): Promise<StorefrontListResult> {
-  const slice = await fetchPublishedCatalogSlice({
-    page,
-    pageSize,
-    categoryId: filters?.categoryId ?? null,
-    search: filters?.search ?? null,
+  const start = (page - 1) * pageSize
+
+  // Prefer HQ-stock → published (finds every sellable SKU). Never scan 277
+  // published-OOS rows then hope HQ items appear in the first windows.
+  try {
+    const hqRows = await fetchHqSaleablePublishedCatalog({
+      categoryId: filters?.categoryId ?? null,
+      search: filters?.search ?? null,
+    })
+    const mapped = (await mapCatalogRowsToStorefront(hqRows)).filter(isShopVisible)
+    const filtered = applyStorefrontFilters(mapped, {
+      ...filters,
+      categoryId: null,
+      search: undefined,
+      category: 'all',
+      categorySlugs: filters?.categorySlugs,
+    })
+    const pageProducts = await enrichProductsWithReviewRatings(
+      filtered.slice(start, start + pageSize),
+    )
+    return {
+      products: pageProducts,
+      total: filtered.length,
+      page,
+      pageSize,
+      hasMore: start + pageSize < filtered.length,
+    }
+  } catch {
+    /* fall through to published-window scan */
+  }
+
+  const need = start + pageSize
+  const scanPageSize = Math.min(48, Math.max(pageSize, 24))
+  const maxScanPages = 8
+  const collected: StorefrontProduct[] = []
+  let exhausted = false
+
+  for (let scanPage = 1; scanPage <= maxScanPages; scanPage++) {
+    const slice = await fetchPublishedCatalogSlice({
+      page: scanPage,
+      pageSize: scanPageSize,
+      categoryId: filters?.categoryId ?? null,
+      search: filters?.search ?? null,
+    })
+    const mapped = (await mapCatalogRowsToStorefront(slice.rows)).filter(isShopVisible)
+    const filtered = applyStorefrontFilters(mapped, {
+      ...filters,
+      categoryId: null,
+      search: undefined,
+      category: 'all',
+      categorySlugs: filters?.categorySlugs,
+    })
+    collected.push(...filtered)
+    if (slice.rows.length < scanPageSize || scanPage * scanPageSize >= slice.total) {
+      exhausted = true
+      break
+    }
+    if (collected.length >= need) break
+  }
+
+  const seen = new Set<string>()
+  const unique = collected.filter((product) => {
+    if (seen.has(product.id)) return false
+    seen.add(product.id)
+    return true
   })
-  const products = await enrichProductsWithReviewRatings(
-    (await mapCatalogRowsToStorefront(slice.rows)).filter(isShopVisible),
+
+  const pageProducts = await enrichProductsWithReviewRatings(
+    unique.slice(start, start + pageSize),
   )
-  // When visibility filters drop rows, totals can be slightly high — acceptable vs full scan.
+  // Never surface publicationTotal (e.g. 277) as shop total after HQ-stock filter.
+  const total = unique.length
   return {
-    products,
-    total: slice.total,
+    products: pageProducts,
+    total,
     page,
     pageSize,
-    hasMore: (page - 1) * pageSize + pageSize < slice.total,
+    hasMore: start + pageSize < unique.length || (!exhausted && unique.length >= need),
   }
 }
 
@@ -311,10 +635,31 @@ function needsFullCatalogScan(filters?: StorefrontFilters): boolean {
   // Prefer RPC/slice for price + popular sorts (RPC supports sort). Full scan
   // only for filters the RPC cannot express by ID.
   if (filters?.categorySlugs?.length && !filters?.categoryId?.trim()) return true
+  // Slug-only category (unresolved id) must never hit the unfiltered slice path.
+  if (filters?.category && filters.category !== 'all' && !filters?.categoryId?.trim()) {
+    return true
+  }
   if (filters?.onSale) return true
   if (filters?.style && filters.style !== 'all') return true
   if (filters?.brand?.trim()) return true
   return false
+}
+
+function hasCategoryFilterIntent(filters?: StorefrontFilters): boolean {
+  return (
+    Boolean(filters?.category && filters.category !== 'all') ||
+    Boolean(filters?.categorySlugs?.length) ||
+    Boolean(filters?.categoryId?.trim())
+  )
+}
+
+/**
+ * True when the caller asked for a category but did not bind categoryId or
+ * categorySlugs. Serving the unfiltered catalog in that state is a product bug.
+ */
+function hasUnboundCategoryFilter(filters?: StorefrontFilters): boolean {
+  if (!hasCategoryFilterIntent(filters)) return false
+  return !filters?.categoryId?.trim() && !filters?.categorySlugs?.length
 }
 
 const STATUS_TIMELINE: OrderStatus[] = ['New', 'Confirmed', 'Packed', 'Courier Booked', 'Shipped', 'Delivered']
@@ -412,43 +757,49 @@ export const storefrontService = {
       }
     }
 
-    if (canUseStorefrontCatalogRpc(filters)) {
+    // Never dump the full shop catalog when a category was requested but not bound.
+    // Empty category → empty state (not "all products").
+    if (hasUnboundCategoryFilter(filters) && !needsFullCatalogScan(filters)) {
+      return { products: [], total: 0, page, pageSize, hasMore: false }
+    }
+
+    // Client refine only when RPC cannot express the filter alone.
+    // Important: categoryId + categorySlugs together must NOT force refine for
+    // parent categories — callers should omit categorySlugs when categoryId is set.
+    // Slug-only / onSale / brand / style → bounded scan (never full cold dump).
+    const needsClientRefine =
+      Boolean(filters?.categorySlugs?.length && !filters?.categoryId?.trim()) ||
+      Boolean(filters?.onSale) ||
+      Boolean(filters?.style && filters.style !== 'all') ||
+      Boolean(filters?.brand?.trim())
+
+    if (canUseStorefrontCatalogRpc(filters) && !needsClientRefine) {
       try {
-        const fromRpc = await listShopProductsViaRpcPage(filters, page, pageSize)
-        // Only trust RPC when it actually returns rows (empty can mean missing
-        // branch prices while legacy product prices still sell).
-        if (fromRpc && fromRpc.products.length > 0) return fromRpc
+        // Trust successful RPC including empty — do not trigger ~25s full catalog.
+        // fetchStorefrontCatalogPage already retries once on statement_timeout.
+        return await listShopProductsViaRpcPage(filters, page, pageSize)
       } catch {
-        /* try slice / legacy below */
+        /* genuine RPC failure → bounded slice (listing totals, not publication 277) */
       }
 
       try {
-        const fromSlice = await listShopProductsViaSlice(filters, page, pageSize)
-        if (fromSlice.products.length > 0) return fromSlice
+        // Slice still applies categoryId; never use it without a bound category filter.
+        if (filters?.categoryId?.trim() || !hasCategoryFilterIntent(filters)) {
+          return await listShopProductsViaSlice(filters, page, pageSize)
+        }
       } catch {
-        /* fall through to full catalog */
+        /* fall through to bounded scan */
       }
-    } else if (!needsFullCatalogScan(filters)) {
+    } else if (!needsFullCatalogScan(filters) && !filters?.categorySlugs?.length) {
       try {
-        const fromSlice = await listShopProductsViaSlice(filters, page, pageSize)
-        if (fromSlice.products.length > 0) return fromSlice
+        return await listShopProductsViaSlice(filters, page, pageSize)
       } catch {
         /* fall through */
       }
     }
 
-    // Reliable path: in-memory filter over published catalog (cached after first load).
-    const all = (await loadCatalog()).filter(isShopVisible)
-    const filtered = applyStorefrontFilters(all, filters)
-    return {
-      products: await enrichProductsWithReviewRatings(
-        filtered.slice(start, start + pageSize),
-      ),
-      total: filtered.length,
-      page,
-      pageSize,
-      hasMore: start + pageSize < filtered.length,
-    }
+    // Bounded RPC pages + client filters (warm in-memory catalog if already loaded).
+    return listShopProductsViaBoundedScan(filters, page, pageSize)
   },
 
   async getProductBySlug(slug: string): Promise<StorefrontProduct | null> {
@@ -512,10 +863,11 @@ export const storefrontService = {
     limit = 12,
     selectedIds?: string[],
   ): Promise<StorefrontProduct[]> {
+    // Explicit selectedIds (even []) skips settings re-fetch — caller already resolved CMS.
     let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
     let enabled = true
 
-    if (productIds.length === 0) {
+    if (selectedIds === undefined) {
       try {
         const { homepageService } = await import(
           '@/features/website-settings/services/homepage.service'
@@ -530,14 +882,11 @@ export const storefrontService = {
 
     if (!enabled) return []
 
-    if (productIds.length > 0) {
-      const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-      return enrichProductsWithReviewRatings(
-        (await mapCatalogRowsToStorefront(rows)).filter(isShopVisible),
-      )
-    }
-
-    return listFastShopProducts('newest', limit)
+    return resolveUnifiedHomepageSection({
+      selectedIds: productIds,
+      limit,
+      autoSort: 'new_arrivals',
+    })
   },
 
   async getTrending(
@@ -547,22 +896,15 @@ export const storefrontService = {
     let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
     let enabled = true
 
-    if (productIds.length === 0) {
+    if (selectedIds === undefined) {
       try {
         const { homepageService } = await import(
           '@/features/website-settings/services/homepage.service'
         )
         const settings = await homepageService.fetchPublic()
         enabled = settings.trendingEnabled
+        // Manual pins only — HOT badges are labels, not selection IDs.
         productIds = settings.trendingProductIds.map((id) => id.trim()).filter(Boolean)
-
-        // Auto: products already marked HOT in badge assignments.
-        if (productIds.length === 0) {
-          const hotIds = Object.entries(settings.productBadgeAssignments)
-            .filter(([, badges]) => badges.includes('hot'))
-            .map(([id]) => id)
-          productIds = hotIds
-        }
       } catch {
         /* fall through to auto when settings unavailable */
       }
@@ -570,14 +912,11 @@ export const storefrontService = {
 
     if (!enabled) return []
 
-    if (productIds.length > 0) {
-      const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-      return enrichProductsWithReviewRatings(
-        (await mapCatalogRowsToStorefront(rows)).filter(isShopVisible),
-      )
-    }
-
-    return listFastShopProducts('popular', limit)
+    return resolveUnifiedHomepageSection({
+      selectedIds: productIds,
+      limit,
+      autoSort: 'trending',
+    })
   },
 
   async getFeatured(
@@ -587,7 +926,7 @@ export const storefrontService = {
     let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
     let enabled = true
 
-    if (productIds.length === 0) {
+    if (selectedIds === undefined) {
       try {
         const { homepageService } = await import(
           '@/features/website-settings/services/homepage.service'
@@ -602,14 +941,18 @@ export const storefrontService = {
 
     if (!enabled) return []
 
+    // Start fallback in parallel; return curated as soon as it has eligible pins.
+    const fallbackPromise = listFastShopProducts('newest', limit)
     if (productIds.length > 0) {
-      const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-      return enrichProductsWithReviewRatings(
-        (await mapCatalogRowsToStorefront(rows)).filter(isShopVisible),
-      )
+      const curated = await hydrateCuratedSectionProducts(
+        productIds,
+        limit,
+        isListingEligible,
+      ).catch(() => [] as StorefrontProduct[])
+      if (curated.length > 0) return curated
     }
 
-    return listFastShopProducts('newest', limit)
+    return fallbackPromise
   },
 
   async getProductsByIds(
@@ -620,7 +963,7 @@ export const storefrontService = {
     if (productIds.length === 0) return []
     const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
     const mapped = await enrichProductsWithReviewRatings(
-      (await mapCatalogRowsToStorefront(rows)).filter(isShopVisible),
+      (await mapCatalogRowsToStorefront(rows)).filter(isListingEligible),
     )
     const byId = new Map(mapped.map((p) => [p.id, p] as const))
     return productIds
@@ -636,7 +979,7 @@ export const storefrontService = {
     let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
     let enabled = true
 
-    if (productIds.length === 0) {
+    if (selectedIds === undefined) {
       try {
         const { homepageService } = await import(
           '@/features/website-settings/services/homepage.service'
@@ -651,20 +994,15 @@ export const storefrontService = {
 
     if (!enabled) return []
 
-    // POS-selected products: fetch by ID in saved order. Never shuffle these.
-    if (productIds.length > 0) {
-      const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-      return enrichProductsWithReviewRatings(
-        (await mapCatalogRowsToStorefront(rows))
-          .filter(isShopVisible)
-          .filter((p) => !BEST_SELLER_EXCLUDED_NAMES.has(p.name.trim().toLowerCase())),
-      )
-    }
-
-    const products = await listFastShopProducts('popular', limit)
-    return products.filter(
-      (p) => !BEST_SELLER_EXCLUDED_NAMES.has(p.name.trim().toLowerCase()),
-    )
+    // Best Selling exception: manual pins stay visible without HQ stock
+    // (Currently Unavailable). Auto fill remains HQ in-stock only.
+    return resolveUnifiedHomepageSection({
+      selectedIds: productIds,
+      limit,
+      autoSort: 'homepage_bestselling',
+      manualEligible: isBestSellingEligible,
+      excludeNames: BEST_SELLER_EXCLUDED_NAMES,
+    })
   },
 
   async getLimited(limit = 6): Promise<StorefrontProduct[]> {

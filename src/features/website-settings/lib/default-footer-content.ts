@@ -1,4 +1,5 @@
 import { brandConfig } from '@/config/brand'
+import { getAmarShowroomBranches } from '@/config/amar-branches'
 import type {
   FooterColumn,
   FooterLink,
@@ -42,17 +43,19 @@ export function getDefaultFooterColumns(): FooterColumn[] {
   ]
 }
 
+/**
+ * Four retail showrooms under Head Office — Amar Branches 01–04 (IDs 969/1150/1530/1893).
+ * Head Office is ERP-only and is not listed on the storefront.
+ */
 export function getDefaultFooterShowrooms(): FooterShowroom[] {
-  return [
-    {
-      id: 'showroom-01',
-      name: 'Showroom 01',
-      subtitle: 'Beauty, Fashion & Lifestyle',
-      address: brandConfig.address,
-      phones: [brandConfig.phone],
-      directionsUrl: '',
-    },
-  ]
+  return getAmarShowroomBranches().map((b) => ({
+    id: `showroom-${b.code.toLowerCase()}`,
+    name: b.displayName,
+    subtitle: b.subtitle ?? '',
+    address: b.address,
+    phones: b.phones.length ? [...b.phones] : [brandConfig.phone],
+    directionsUrl: b.directionsUrl,
+  }))
 }
 
 export function getDefaultFooterSettingsInput(): FooterSettingsInput {

@@ -117,7 +117,7 @@ function FeaturedTile({
   const discount = getProductDiscount(product)
   const label = `${String(index + 1).padStart(2, '0')} — ${category}`
 
-  const cartLabel = outOfStock ? 'Out of stock' : added ? 'Added' : 'Add to cart'
+  const cartLabel = outOfStock ? 'Currently Unavailable' : added ? 'Added' : 'Add to cart'
 
   if (variant === 'wide') {
     return (

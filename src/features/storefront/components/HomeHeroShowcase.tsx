@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { mahiBanners, HOME_SIDE_PROMOS } from '../lib/mahi-assets'
+import { preloadLcpImage } from '../lib/preload-lcp-image'
 import { useActiveHeroSlides } from '@/features/website-settings/hooks/useHeroSlides'
 import { usePublicHeroSideSettings } from '@/features/website-settings/hooks/useHeroSideSettings'
 import type { HeroSidePromo } from '@/features/website-settings/types/hero-side.types'
@@ -163,42 +164,49 @@ function NewArrivalsCopy({
 }
 
 function MainHeroCarousel() {
-  const { data, isLoading } = useActiveHeroSlides()
+  const { data, isPending, isFetching } = useActiveHeroSlides()
   const dbSlides = useMemo(
     () => (data ?? []).filter((slide) => Boolean(slide.desktop_image_url)).map(mapPublicHeroSlideToView),
     [data],
   )
-  const slides =
-    dbSlides.length > 0
-      ? dbSlides
-      : [
-          LUXURY_FALLBACK,
-          { ...LUXURY_FALLBACK, id: 'luxury-2' },
-          { ...LUXURY_FALLBACK, id: 'luxury-3' },
-        ]
+  // Never block LCP on a skeleton: paint a real image frame immediately.
+  // Prefer live DB slides; until they arrive, use the branded fallback once
+  // (not three copies) so we do not compete for bandwidth.
+  const slides = useMemo(
+    () => (dbSlides.length > 0 ? dbSlides : [LUXURY_FALLBACK]),
+    [dbSlides],
+  )
   const [active, setActive] = useState(0)
   const [paused, setPaused] = useState(false)
   const count = slides.length
+  const awaitingRemote = isPending && dbSlides.length === 0
+  const lcpHref = useMemo(() => {
+    const first = slides[0]
+    if (!first) return null
+    if (typeof window === 'undefined') return first.src
+    const isNarrow = window.matchMedia('(max-width: 639px)').matches
+    return isNarrow && first.mobileSrc ? first.mobileSrc : first.src
+  }, [slides])
 
   useEffect(() => {
     if (active >= count && count > 0) setActive(0)
   }, [active, count])
 
   useEffect(() => {
+    preloadLcpImage(lcpHref)
+  }, [lcpHref])
+
+  useEffect(() => {
     if (count <= 1 || paused) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Hold autoplay until remote slides settle so LCP is not mid-slide.
+    if (awaitingRemote || (isFetching && dbSlides.length === 0)) return
     const id = window.setInterval(() => {
       if (document.hidden) return
       setActive((prev) => (prev + 1) % count)
     }, AUTOPLAY_MS)
     return () => window.clearInterval(id)
-  }, [count, paused])
-
-  if (isLoading && dbSlides.length === 0) {
-    return (
-      <div className="h-full animate-pulse rounded-2xl bg-[#4A0E1A]/40" aria-busy="true" />
-    )
-  }
+  }, [count, paused, awaitingRemote, isFetching, dbSlides.length])
 
   return (
     <div
@@ -207,20 +215,31 @@ function MainHeroCarousel() {
       onMouseLeave={() => setPaused(false)}
       aria-roledescription="carousel"
       aria-label="Homepage hero"
+      aria-busy={awaitingRemote || undefined}
     >
       <div
         className="flex h-full w-full transition-transform duration-500 ease-out"
         style={{ transform: `translateX(${-active * 100}%)` }}
       >
-        {slides.map((slide, index) => (
-          <div key={slide.id} className="relative h-full w-full shrink-0">
-            <HeroSlideVisual
-              slide={slide}
-              priority={index === 0}
-              className="relative h-full w-full"
-            />
-          </div>
-        ))}
+        {slides.map((slide, index) => {
+          const nearActive =
+            index === active ||
+            index === (active + 1) % count ||
+            index === (active - 1 + count) % count
+          return (
+            <div key={slide.id} className="relative h-full w-full shrink-0">
+              {nearActive ? (
+                <HeroSlideVisual
+                  slide={slide}
+                  priority={index === active}
+                  className="relative h-full w-full"
+                />
+              ) : (
+                <div className="h-full w-full bg-[#4A0E1A]" aria-hidden />
+              )}
+            </div>
+          )
+        })}
       </div>
 
       {count > 1 ? (

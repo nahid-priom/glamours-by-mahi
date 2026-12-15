@@ -7,40 +7,46 @@
       "amar_name": "Head Office Glamorous Gallery By Mahi",
       "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1",
       "target_code": "HQ",
-      "target_name": "Head Office / Central Warehouse"
+      "target_name": "Head Office",
+      "sort_order": 1
     },
     "969": {
       "amar_code": "B01",
       "amar_name": "Branch 01 Glamorous Gallery By Mahi",
       "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2",
       "target_code": "BNG",
-      "target_name": "Bashundhara City"
+      "target_name": "Showroom 01",
+      "sort_order": 2
     },
     "1150": {
       "amar_code": "B02",
       "amar_name": "Branch 02 Glamorous Gallery By Mahi",
       "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb3",
       "target_code": "JAM",
-      "target_name": "Jamuna Future Park"
+      "target_name": "Showroom 02",
+      "sort_order": 3
     },
     "1530": {
       "amar_code": "B03",
       "amar_name": "Branch 03 Glamorous Gallery By Mahi",
       "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb4",
       "target_code": "GP",
-      "target_name": "Gulshan Pink City"
+      "target_name": "Showroom 03",
+      "sort_order": 4
     },
     "1893": {
       "amar_code": "B04",
       "amar_name": "Glamorous Gallery By Mahi (Branch 04)",
       "branch_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb5",
       "target_code": "MTJ",
-      "target_name": "Mirpur Taj Tower"
+      "target_name": "Showroom 04",
+      "sort_order": 5
     }
   },
   "notes": [
-    "Amar cutover branches only: HQ, BNG, JAM, GP, MTJ.",
-    "Legacy GGM (Glamorous Gallery By Mahi) and ZT (Zamzam Tower) are soft-deleted and filtered from UI.",
+    "Amar cutover branches only: HQ, BNG, JAM, GP, MTJ (exact business ids 942/969/1150/1530/1893).",
+    "Display labels: Head Office + Showroom 01–04. UUIDs never change — products/stock/sales stay keyed by branch_id.",
+    "Legacy GGM and ZT are soft-deleted and filtered from UI.",
     "Opening stock posted from /products-all?bussiness_id=… stock_qty per Amar business (scripts/seed_amar_opening_stock.mjs)."
   ]
 }

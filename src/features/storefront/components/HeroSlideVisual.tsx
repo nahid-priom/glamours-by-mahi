@@ -278,7 +278,7 @@ export function HeroSlideVisual({
         style={{ objectPosition: slide.position }}
         loading={priority ? 'eager' : 'lazy'}
         fetchPriority={priority ? 'high' : 'auto'}
-        decoding="async"
+        decoding={priority ? 'sync' : 'async'}
         draggable={false}
         width={1440}
         height={640}

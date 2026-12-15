@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ProductCarousel } from './ProductCarousel'
 import { storefrontService } from '../storefront.service'
 import { useRecentlyViewed } from '../hooks/useRecentlyViewed'
+
+function CarouselSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Skeleton key={i} className="aspect-[3/4] rounded-2xl" />
+      ))}
+    </div>
+  )
+}
 
 /** Below-the-fold carousels — only fetch after the block nears the viewport. */
 export function RecommendedProducts() {
@@ -20,27 +31,37 @@ export function RecommendedProducts() {
           obs.disconnect()
         }
       },
-      { rootMargin: '280px' },
+      // Start fetching before the section is fully on screen.
+      { rootMargin: '480px' },
     )
     obs.observe(el)
     return () => obs.disconnect()
   }, [enabled])
 
-  const { data: recentlyViewed = [] } = useQuery({
+  const {
+    data: recentlyViewed = [],
+    isPending: recentPending,
+  } = useQuery({
     queryKey: ['storefront', 'recently-viewed', ids],
     queryFn: () => storefrontService.getProductsByIds(ids, 8),
     enabled: enabled && ids.length > 0,
     staleTime: 60_000,
   })
 
-  const { data: recentlyAdded = [] } = useQuery({
+  const {
+    data: recentlyAdded = [],
+    isPending: addedPending,
+  } = useQuery({
     queryKey: ['storefront', 'recently-added'],
     queryFn: () => storefrontService.getRecentlyAdded(8),
     enabled,
     staleTime: 60_000,
   })
 
-  const { data: recommended = [] } = useQuery({
+  const {
+    data: recommended = [],
+    isPending: recommendedPending,
+  } = useQuery({
     queryKey: ['storefront', 'recommended'],
     queryFn: async () => {
       const featured = await storefrontService.getFeatured(4)
@@ -56,6 +77,10 @@ export function RecommendedProducts() {
     staleTime: 60_000,
   })
 
+  const showRecentSkeleton = enabled && ids.length > 0 && recentPending
+  const showAddedSkeleton = enabled && addedPending
+  const showRecommendedSkeleton = enabled && recommendedPending
+
   return (
     <div
       ref={rootRef}
@@ -63,28 +88,61 @@ export function RecommendedProducts() {
     >
       {!enabled ? null : (
         <>
-          {recentlyViewed.length > 0 && (
-            <ProductCarousel
-              subtitle="Your History"
-              title="Recently Viewed"
-              products={recentlyViewed}
-            />
+          {(showRecentSkeleton || recentlyViewed.length > 0) && (
+            showRecentSkeleton ? (
+              <section>
+                <p className="text-[11px] uppercase tracking-[0.3em] text-[#6B7280]">Your History</p>
+                <h2 className="mt-2 font-serif text-3xl text-[#22171C] sm:text-4xl">Recently Viewed</h2>
+                <div className="mt-8">
+                  <CarouselSkeleton />
+                </div>
+              </section>
+            ) : (
+              <ProductCarousel
+                subtitle="Your History"
+                title="Recently Viewed"
+                products={recentlyViewed}
+                eagerImageCount={2}
+              />
+            )
           )}
 
-          {recentlyAdded.length > 0 && (
-            <ProductCarousel
-              subtitle="Just Dropped"
-              title="Recently Added"
-              products={recentlyAdded}
-            />
+          {(showAddedSkeleton || recentlyAdded.length > 0) && (
+            showAddedSkeleton ? (
+              <section>
+                <p className="text-[11px] uppercase tracking-[0.3em] text-[#6B7280]">Just Dropped</p>
+                <h2 className="mt-2 font-serif text-3xl text-[#22171C] sm:text-4xl">Recently Added</h2>
+                <div className="mt-8">
+                  <CarouselSkeleton />
+                </div>
+              </section>
+            ) : (
+              <ProductCarousel
+                subtitle="Just Dropped"
+                title="Recently Added"
+                products={recentlyAdded}
+                eagerImageCount={2}
+              />
+            )
           )}
 
-          {recommended.length > 0 && (
-            <ProductCarousel
-              subtitle="Curated For You"
-              title="Recommended For You"
-              products={recommended}
-            />
+          {(showRecommendedSkeleton || recommended.length > 0) && (
+            showRecommendedSkeleton ? (
+              <section>
+                <p className="text-[11px] uppercase tracking-[0.3em] text-[#6B7280]">Curated For You</p>
+                <h2 className="mt-2 font-serif text-3xl text-[#22171C] sm:text-4xl">Recommended For You</h2>
+                <div className="mt-8">
+                  <CarouselSkeleton />
+                </div>
+              </section>
+            ) : (
+              <ProductCarousel
+                subtitle="Curated For You"
+                title="Recommended For You"
+                products={recommended}
+                eagerImageCount={2}
+              />
+            )
           )}
         </>
       )}

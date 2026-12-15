@@ -642,7 +642,7 @@ export function PosPage() {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center text-sm text-text-muted">
         <p className="font-medium text-foreground">Select a branch to use POS</p>
-        <p>All Branches is for reporting only. Choose HQ, BNG, JAM, GP, or MTJ in the header.</p>
+        <p>Choose Head Office or Showroom 01–04 in the header branch switcher before selling.</p>
       </div>
     )
   }

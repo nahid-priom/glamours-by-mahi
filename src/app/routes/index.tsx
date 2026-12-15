@@ -24,6 +24,7 @@ import { salesRoutes } from './sales.routes'
 import { settingsRoutes } from './settings.routes'
 import { storefrontRoutes } from './storefront.routes'
 import { suppliersRoutes } from './suppliers.routes'
+import { aiRoutes } from './ai.routes'
 
 function RootLayout() {
   useAppBootstrap()
@@ -47,6 +48,7 @@ export const router = createBrowserRouter([
       {
         element: <AdminAuthGuard />,
         children: [
+          aiRoutes,
           {
             element: withSuspense(DashboardLayout, <PageLoader />),
             children: [

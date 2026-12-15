@@ -4,6 +4,7 @@ import { ChevronDown, Heart, Menu, Search, ShoppingCart, Store, User, X } from '
 import { cn } from '@/lib/utils'
 import { useCart } from '../cart.context'
 import { useStorefrontUI } from '../storefront-ui.context'
+import { useAccount } from '../account/account.context'
 import { useMenuCategories } from '../hooks/useMenuCategories'
 import { useOnClickOutside } from '../hooks/useOnClickOutside'
 import { PWAInstallButton } from '@/features/pwa/components/PWAInstallButton'
@@ -16,6 +17,7 @@ import { MahiCrestLogo } from './MahiCrestLogo'
 import { useStorefrontNavLinks } from '../hooks/useStorefrontNavLinks'
 
 const MEGA_MENU_ID = 'storefront-category-menu'
+const SHORT_NAME_MAX = 12
 
 function Badge({ count }: { count: number }) {
   return (
@@ -25,10 +27,18 @@ function Badge({ count }: { count: number }) {
   )
 }
 
+function shortDisplayName(name: string): string {
+  const first = name.trim().split(/\s+/)[0] || name.trim()
+  if (first.length <= SHORT_NAME_MAX) return first
+  return `${first.slice(0, SHORT_NAME_MAX - 1)}…`
+}
+
 export function StoreHeader() {
   const { itemCount, wishlistIds } = useCart()
   const { openSearch, openCart } = useStorefrontUI()
+  const { session } = useAccount()
   const location = useLocation()
+  const accountLabel = session?.name ? shortDisplayName(session.name) : 'My Account'
   const [scrolled, setScrolled] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [megaOpen, setMegaOpen] = useState(false)
@@ -132,12 +142,16 @@ export function StoreHeader() {
               <Link
                 to="/account"
                 className="relative flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:px-2 sm:py-1.5"
+                aria-label={session?.name ? `Account, ${session.name}` : 'My Account'}
+                title={session?.name || 'My Account'}
               >
                 <span className="relative flex items-center gap-0.5">
                   <User className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.75} />
                   <ChevronDown className="hidden h-3.5 w-3.5 opacity-80 sm:block" aria-hidden />
                 </span>
-                <span className="hidden text-xs font-medium text-white/90 sm:block">My Account</span>
+                <span className="hidden max-w-[7.5rem] truncate text-xs font-medium text-white/90 sm:block">
+                  {accountLabel}
+                </span>
               </Link>
 
               <button
