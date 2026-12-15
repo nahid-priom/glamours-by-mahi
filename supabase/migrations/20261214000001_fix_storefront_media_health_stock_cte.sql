@@ -1,3 +1,5 @@
+-- Already applied on linked production (2026-12-14); idempotent CREATE OR REPLACE
+-- matches remote version 20261214000001 and repairs local/fresh DB resets.
 -- Fix get_storefront_media_health: second WITH referenced CTE "stock"
 -- from the previous statement, which Postgres does not allow
 -- ("relation \"stock\" does not exist").
