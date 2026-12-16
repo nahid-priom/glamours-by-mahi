@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
+import { TransactionDocumentsButton } from '@/components/documents/TransactionDocumentsPanel'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Download, Loader2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -266,7 +267,17 @@ export function SupplierLedgerTab({ supplierId, currentDue }: Props) {
                       <Badge variant="info">{partyLedgerEntryLabel(row.entry_type)}</Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {row.reference_id ? row.reference_id.slice(0, 8) : '—'}
+                      <span className="inline-flex items-center gap-1">
+                        {row.reference_id ? row.reference_id.slice(0, 8) : '—'}
+                        {row.reference_id &&
+                        (row.reference_type === 'supplier_payment' || row.reference_type === 'purchase') ? (
+                          <TransactionDocumentsButton
+                            entity={row.reference_type === 'purchase' ? 'purchase' : 'supplier_payment'}
+                            entityId={row.reference_id}
+                            title={partyLedgerEntryLabel(row.entry_type)}
+                          />
+                        ) : null}
+                      </span>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
                       {row.due_increase > 0 ? formatBDT(row.due_increase) : '—'}

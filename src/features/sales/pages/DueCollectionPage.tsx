@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { DocumentPicker } from '@/components/documents/DocumentPicker'
+import { uploadTransactionDocuments } from '@/lib/documents/transaction-documents'
 import { Loader2 } from 'lucide-react'
 import { EntityCombobox } from '@/components/entity-combobox'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
@@ -29,6 +31,7 @@ export function DueCollectionPage() {
   const [method, setMethod] = useState('cash')
   const [reference, setReference] = useState('')
   const [note, setNote] = useState('')
+  const [documents, setDocuments] = useState<File[]>([])
   const clientTxnKeyRef = useRef(
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
       ? crypto.randomUUID()
@@ -86,7 +89,20 @@ export function DueCollectionPage() {
         client_txn_key: clientTxnKeyRef.current,
       })
     },
-    onSuccess: async () => {
+    onSuccess: async (res) => {
+      const collectionId = (res as { collection_id?: string } | null)?.collection_id
+      if (documents.length && collectionId) {
+        const { failed } = await uploadTransactionDocuments(
+          'customer_collection',
+          collectionId,
+          profile?.organization_id,
+          documents,
+        )
+        if (failed.length) {
+          toast(`Collection saved, but these documents did not upload: ${failed.join(', ')}`, 'error')
+        }
+      }
+      setDocuments([])
       await invalidateCustomerCollectionCaches(qc, {
         customerId,
         branchId: activeBranchId,
@@ -169,6 +185,7 @@ export function DueCollectionPage() {
             <Label htmlFor="due-note">Note</Label>
             <Input id="due-note" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
+          <DocumentPicker files={documents} onChange={setDocuments} />
           <Button
             className="w-full"
             disabled={mutation.isPending || !resolved}

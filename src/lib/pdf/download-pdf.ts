@@ -40,6 +40,27 @@ async function waitForAssets(root: HTMLElement) {
   )
 }
 
+type PdfLink = { x: number; y: number; w: number; h: number; url: string }
+
+/** External links inside `el`, positioned in the element's own CSS px (as captured). */
+function collectLinks(el: HTMLElement, width: number): PdfLink[] {
+  const box = el.getBoundingClientRect()
+  const ratio = box.width ? width / box.width : 1 // undo any on-screen scaling
+  return Array.from(el.querySelectorAll<HTMLAnchorElement>('a[href^="http"]'))
+    .filter((a) => !a.closest('.no-print'))
+    .map((a) => {
+      const r = a.getBoundingClientRect()
+      return {
+        x: (r.left - box.left) * ratio,
+        y: (r.top - box.top) * ratio,
+        w: r.width * ratio,
+        h: r.height * ratio,
+        url: a.href,
+      }
+    })
+    .filter((l) => l.w > 0 && l.h > 0)
+}
+
 export async function downloadElementAsPdf(root: HTMLElement, filename: string) {
   const [{ jsPDF }, { toCanvas }] = await Promise.all([import('jspdf'), import('html-to-image')])
 
@@ -57,8 +78,14 @@ export async function downloadElementAsPdf(root: HTMLElement, filename: string) 
     // dropped, otherwise the copy is shifted right inside the image and gets cut off.
     const width = Math.ceil(el.offsetWidth)
     const height = Math.ceil(el.scrollHeight)
+    // Browsers refuse canvases past ~32k px a side / ~268M px in area: long reports
+    // are captured at a lower resolution instead of failing.
+    const pixelRatio = Math.max(
+      0.75,
+      Math.min(2, 32000 / Math.max(height, 1), Math.sqrt(250_000_000 / Math.max(width * height, 1))),
+    )
     const canvas = await toCanvas(el, {
-      pixelRatio: 2,
+      pixelRatio,
       width,
       height,
       backgroundColor: '#ffffff',
@@ -69,6 +96,16 @@ export async function downloadElementAsPdf(root: HTMLElement, filename: string) 
 
     const cssWidth = width || canvas.width / 2
     const narrow = cssWidth <= NARROW_MAX_PX
+    const links = collectLinks(el, cssWidth)
+    /** Make the links clickable on the page just drawn (image origin ox/oy, mm per CSS px). */
+    const addLinks = (ox: number, oy: number, mmPerPx: number, fromPx = 0, toPx = Infinity) => {
+      for (const l of links) {
+        if (l.y < fromPx || l.y + l.h > toPx) continue
+        pdf!.link(ox + l.x * mmPerPx, oy + (l.y - fromPx) * mmPerPx, l.w * mmPerPx, l.h * mmPerPx, {
+          url: l.url,
+        })
+      }
+    }
 
     if (narrow) {
       // Receipt / label: one page exactly the content size.
@@ -78,6 +115,7 @@ export async function downloadElementAsPdf(root: HTMLElement, filename: string) 
       if (!pdf) pdf = new jsPDF({ unit: 'mm', format: [wMm, hMm], orientation })
       else pdf.addPage([wMm, hMm], orientation)
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, wMm, hMm)
+      addLinks(0, 0, wMm / cssWidth)
       continue
     }
 
@@ -105,6 +143,7 @@ export async function downloadElementAsPdf(root: HTMLElement, filename: string) 
         w,
         h,
       )
+      addLinks(margin + (contentW - w) / 2, margin, w / cssWidth)
       continue
     }
 
@@ -132,6 +171,9 @@ export async function downloadElementAsPdf(root: HTMLElement, filename: string) 
         contentW,
         h / pxPerMm,
       )
+      // Canvas is 2x CSS px, so convert the slice bounds back to CSS px.
+      const scaleCss = canvas.width / cssWidth
+      addLinks(margin, margin, contentW / cssWidth, y / scaleCss, (y + h) / scaleCss)
     }
   }
 

@@ -10,6 +10,8 @@ import { EntityCombobox } from '@/components/entity-combobox'
 import { useAuth } from '@/features/auth/auth-session'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
 import { Button } from '@/components/ui/button'
+import { DocumentPicker } from '@/components/documents/DocumentPicker'
+import { uploadTransactionDocuments } from '@/lib/documents/transaction-documents'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
@@ -46,6 +48,7 @@ export function PurchaseNewPage() {
   const [note, setNote] = useState('')
   const [payAmount, setPayAmount] = useState(0)
   const [payMethod, setPayMethod] = useState('cash')
+  const [documents, setDocuments] = useState<File[]>([])
 
   const canCreateSupplier = can('suppliers.manage')
 
@@ -128,6 +131,18 @@ export function PurchaseNewPage() {
       })
       const label = res?.invoice_no ? ` — ${res.invoice_no}` : ''
       toast(`Purchase completed successfully${label}`)
+      if (documents.length && res.purchase_id) {
+        const { failed } = await uploadTransactionDocuments(
+          'purchase',
+          res.purchase_id,
+          profile?.organization_id,
+          documents,
+        )
+        if (failed.length) {
+          toast(`Purchase saved, but these documents did not upload: ${failed.join(', ')}`, 'error')
+        }
+        setDocuments([])
+      }
       navigate(`/purchases/${res.purchase_id}`)
     },
     onError: (e: Error) => toastRpcError(toast, e),
@@ -335,6 +350,8 @@ export function PurchaseNewPage() {
             branchId={activeBranchId}
           />
         ) : null}
+
+        <DocumentPicker files={documents} onChange={setDocuments} />
 
         <p className="text-sm font-semibold">Grand total: {formatBDT(grandTotal)}</p>
         {complete.error ? (

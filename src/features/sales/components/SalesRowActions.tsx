@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, Printer } from 'lucide-react'
+import { Download, Eye, Printer } from 'lucide-react'
+import { openSalePdf } from '@/features/print/print.service'
 import type { ActionItem } from '@/components/common/ActionDropdown'
 import { ActionDropdown } from '@/components/common/ActionDropdown'
 import { Button } from '@/components/ui/button'
@@ -111,6 +112,19 @@ export function SalesRowActions({
       >
         <Printer className="h-4 w-4" />
       </Button>
+      {(can('sales.print') || can('sales.read')) && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-8 w-8 p-0"
+          aria-label="Download sales invoice as PDF"
+          title="Download PDF"
+          onClick={() => openSalePdf(sale.id)}
+        >
+          <Download className="h-4 w-4" />
+        </Button>
+      )}
       <ActionDropdown items={items} />
 
       <PrintFormatDialog saleId={sale.id} open={printOpen} onOpenChange={setPrintOpen} />

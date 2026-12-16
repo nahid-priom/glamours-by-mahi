@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download, Plus, Printer, Settings2 } from 'lucide-react'
+import { Plus, Printer, Settings2 } from 'lucide-react'
+import { DataExportMenu } from '@/components/common/DataExportMenu'
+import type { ExportColumn } from '@/lib/export/table-export'
+import { exportSalesHistory } from '../repositories/sales.repository'
+import type { SalesHistoryRow } from '../types/sale.types'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -12,25 +16,37 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
-import { useToast } from '@/components/ui/toast'
 import { getStorageItem, setStorageItem, STORAGE_KEYS } from '@/lib/storage'
 import { SalesHistoryFiltersBar } from '../components/SalesHistoryFiltersBar'
 import { SalesHistoryKpis } from '../components/SalesHistoryKpis'
 import { SalesHistoryMobileCards } from '../components/SalesHistoryMobileCards'
 import { SalesHistoryTable } from '../components/SalesHistoryTable'
 import {
-  downloadSalesCsv,
   useSalesHistoryFilters,
   useSalesHistoryQuery,
   useSalesKpisQuery,
 } from '../hooks/use-sales-list'
 import { filtersToSearchParams } from '../schemas/sale-filters.schema'
-import { toastRpcError } from '@/lib/errors/rpc-error'
 import {
   DEFAULT_VISIBLE_COLUMNS,
   FIXED_COLUMNS,
   type SalesColumnKey,
 } from '../types/sale.types'
+
+const SALES_EXPORT_COLUMNS: ExportColumn<SalesHistoryRow>[] = [
+  { header: 'Invoice', value: (r) => r.invoice_no },
+  { header: 'Date', value: (r) => new Date(r.sale_at).toLocaleString('en-GB') },
+  { header: 'Customer', value: (r) => r.customer_name ?? 'Walk-in' },
+  { header: 'Phone', value: (r) => r.customer_phone },
+  { header: 'Branch', value: (r) => r.branch_name },
+  { header: 'Cashier', value: (r) => r.cashier_name },
+  { header: 'Items', value: (r) => r.item_qty, numeric: true },
+  { header: 'Total', value: (r) => r.grand_total, numeric: true },
+  { header: 'Paid', value: (r) => r.paid_total, numeric: true },
+  { header: 'Due', value: (r) => r.due_total, numeric: true },
+  { header: 'Payment', value: (r) => r.payment_methods },
+  { header: 'Status', value: (r) => r.payment_status },
+]
 
 const COLUMN_LABELS: Partial<Record<SalesColumnKey, string>> = {
   customer: 'Customer',
@@ -56,12 +72,10 @@ function buildPageList(current: number, total: number): number[] {
 }
 
 export function SalesHistoryPage() {
-  const { toast } = useToast()
   const { filters, setFilters, clearFilters } = useSalesHistoryFilters()
   const listQuery = useSalesHistoryQuery(filters)
   const kpisQuery = useSalesKpisQuery(filters)
   const [visible, setVisible] = useState<SalesColumnKey[]>(loadVisibleColumns)
-  const [exporting, setExporting] = useState(false)
 
   const total = listQuery.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / filters.pageSize))
@@ -93,17 +107,6 @@ export function SalesHistoryPage() {
     })
   }
 
-  const onExport = async () => {
-    setExporting(true)
-    try {
-      await downloadSalesCsv(filters)
-      toast('Export downloaded')
-    } catch (e) {
-      toastRpcError(toast, e, 'Export failed')
-    } finally {
-      setExporting(false)
-    }
-  }
 
   const onPrintReport = () => {
     const qs = filtersToSearchParams(filters).toString()
@@ -123,16 +126,20 @@ export function SalesHistoryPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={exporting}
-            onClick={() => void onExport()}
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export
-          </Button>
+          <DataExportMenu
+            title="Sales History"
+            subtitle={[
+              filters.preset ? `Period: ${filters.preset.replace(/_/g, ' ')}` : null,
+              filters.search.trim() ? `Search: “${filters.search.trim()}”` : null,
+              filters.paymentStatus ? `Payment: ${filters.paymentStatus}` : null,
+              filters.dueOnly ? 'Due only' : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || undefined}
+            filenameBase="sales-history"
+            columns={SALES_EXPORT_COLUMNS}
+            fetchAll={() => exportSalesHistory(filters).then((r) => r.items)}
+          />
           <Button type="button" size="sm" variant="outline" onClick={onPrintReport}>
             <Printer className="h-3.5 w-3.5" />
             Print Report

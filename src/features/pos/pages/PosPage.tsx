@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { Pause, ShoppingCart, StickyNote, Tag } from 'lucide-react'
+import { Paperclip, Pause, ShoppingCart, StickyNote, Tag } from 'lucide-react'
+import { DocumentPicker, openDocumentPicker } from '@/components/documents/DocumentPicker'
+import { uploadTransactionDocuments } from '@/lib/documents/transaction-documents'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -91,6 +93,8 @@ export function PosPage() {
   const [busy, setBusy] = useState(false)
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
+  /** Optional documents for the sale being rung up; uploaded once the sale is saved. */
+  const [saleDocuments, setSaleDocuments] = useState<File[]>([])
   /** Selected financial account id, or `null` for Due / Credit. */
   const [payAccountId, setPayAccountId] = useState<string | null>(null)
   const payAccountDefaultedRef = useRef(false)
@@ -436,6 +440,19 @@ export function PosPage() {
         }
       }
 
+      if (saleDocuments.length) {
+        const { failed } = await uploadTransactionDocuments(
+          'sale',
+          saleId,
+          profile?.organization_id,
+          saleDocuments,
+        )
+        if (failed.length) {
+          toast(`Sale saved, but these documents did not upload: ${failed.join(', ')}`, 'error')
+        }
+        setSaleDocuments([])
+      }
+
       const invoiceLabel = result?.invoice_no ? ` — Invoice ${result.invoice_no}` : ''
       toast(`Sale completed successfully${invoiceLabel}`)
       cart.reset()
@@ -601,6 +618,12 @@ export function PosPage() {
         />
       ) : null}
 
+      {/* The cart renders twice (desktop + mobile sheet): the attach button finds this
+          picker next to itself instead of through a shared ref. */}
+      <div data-sale-docs>
+        <DocumentPicker compact files={saleDocuments} onChange={setSaleDocuments} />
+      </div>
+
       <div className="flex gap-2">
         <Button
           type="button"
@@ -616,6 +639,31 @@ export function PosPage() {
           title={showNote ? 'Hide note' : 'Add note'}
         >
           <StickyNote className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className={cn(
+            'relative h-11 w-11 shrink-0 rounded-xl',
+            saleDocuments.length > 0 && 'border-[#E11D48]/50 bg-[#FFF1F2] text-[#E11D48]',
+          )}
+          onClick={(e) =>
+            openDocumentPicker(
+              e.currentTarget.parentElement?.parentElement?.querySelector<HTMLElement>(
+                '[data-sale-docs]',
+              ) ?? null,
+            )
+          }
+          aria-label="Attach documents (optional)"
+          title="Attach documents (optional)"
+        >
+          <Paperclip className="h-4 w-4" />
+          {saleDocuments.length > 0 ? (
+            <span className="absolute -right-1 -top-1 rounded-full bg-[#E11D48] px-1 text-[10px] font-bold leading-4 text-white">
+              {saleDocuments.length}
+            </span>
+          ) : null}
         </Button>
         <Button
           type="button"

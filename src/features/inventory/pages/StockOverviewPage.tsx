@@ -4,7 +4,8 @@ import { useSearchParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/features/auth/auth-session'
-import { downloadCsv } from '@/lib/format'
+import { DataExportMenu } from '@/components/common/DataExportMenu'
+import { fetchAllPages, type ExportColumn } from '@/lib/export/table-export'
 import { queryKeys } from '@/lib/query/keys'
 import { BranchStockTable } from '../components/BranchStockTable'
 import { InventoryEmptyState } from '../components/InventoryEmptyState'
@@ -52,7 +53,6 @@ export function StockOverviewPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [detailsRow, setDetailsRow] = useState<InventoryProductStockRow | null>(null)
   const [supplierDetails, setSupplierDetails] = useState<SupplierStockSummaryRow | null>(null)
-  const [exportBusy, setExportBusy] = useState(false)
 
   const filters: InventoryPageFilters = useMemo(() => {
     const base = filtersFromSearchParams(searchParams)
@@ -216,80 +216,46 @@ export function StockOverviewPage() {
     supplierQuery.data,
   ])
 
-  const writeCsv = (rows: InventoryProductStockRow[], scope: string) => {
-    const headers = [
-      'Product',
-      'SKU',
-      'Category',
-      'Variants',
-      'Available',
-      'Reserved',
-      ...(canViewCost ? ['Stock Cost', 'Potential Profit'] : []),
-      'Selling Value',
-      'Status',
-    ]
-    const data = rows.map((r) => [
-      r.product_name,
-      r.product_code ?? '',
-      r.category ?? '',
-      r.variant_count,
-      r.available_quantity,
-      r.reserved_quantity,
-      ...(canViewCost ? [r.total_purchase_cost ?? '', r.potential_profit ?? ''] : []),
-      r.total_stock_value,
-      r.stock_status,
-    ])
-    downloadCsv(`inventory-${scope}-${new Date().toISOString().slice(0, 10)}.csv`, headers, data)
-  }
+  const productExportColumns: ExportColumn<InventoryProductStockRow>[] = [
+    { header: 'Product', value: (r) => r.product_name },
+    { header: 'SKU', value: (r) => r.product_code },
+    { header: 'Category', value: (r) => r.category },
+    { header: 'Variants', value: (r) => r.variant_count, numeric: true },
+    { header: 'Available', value: (r) => r.available_quantity, numeric: true },
+    { header: 'Reserved', value: (r) => r.reserved_quantity, numeric: true },
+    ...(canViewCost
+      ? ([
+          { header: 'Stock Cost', value: (r) => r.total_purchase_cost, numeric: true },
+          { header: 'Potential Profit', value: (r) => r.potential_profit, numeric: true },
+        ] satisfies ExportColumn<InventoryProductStockRow>[])
+      : []),
+    { header: 'Selling Value', value: (r) => r.total_stock_value, numeric: true },
+    { header: 'Status', value: (r) => r.stock_status },
+  ]
 
-  const exportCsv = async (scope: 'page' | 'filtered') => {
-    if (filters.view === 'suppliers') {
-      const rows = supplierQuery.data?.items ?? []
-      downloadCsv(
-        `supplier-stock-${new Date().toISOString().slice(0, 10)}.csv`,
-        [
-          'Supplier',
-          'Products',
-          'Variants',
-          'Received',
-          'Remaining',
-          ...(canViewCost ? ['Stock Cost', 'Potential Profit'] : []),
-          'Selling Value',
-          'Low',
-          'Out',
-        ],
-        rows.map((r) => [
-          r.supplier_name,
-          r.product_count,
-          r.variant_count,
-          r.received_qty,
-          r.remaining_qty,
-          ...(canViewCost ? [r.stock_cost ?? '', r.potential_profit ?? ''] : []),
-          r.selling_value,
-          r.low_stock_count,
-          r.out_of_stock_count,
-        ]),
-      )
-      return
-    }
-    if (filters.view !== 'products') return
-    setExportBusy(true)
-    try {
-      if (scope === 'page') {
-        writeCsv(breakdownQuery.data?.items ?? [], 'page')
-        return
-      }
-      const result = await exportInventoryStock({
-        ...valuationFilters,
-        scope: 'filtered',
-        page: 1,
-        pageSize: PAGE_SIZE,
-      })
-      writeCsv(result.items, 'filtered')
-    } finally {
-      setExportBusy(false)
-    }
-  }
+  const supplierExportColumns: ExportColumn<SupplierStockSummaryRow>[] = [
+    { header: 'Supplier', value: (r) => r.supplier_name },
+    { header: 'Products', value: (r) => r.product_count, numeric: true },
+    { header: 'Variants', value: (r) => r.variant_count, numeric: true },
+    { header: 'Received', value: (r) => r.received_qty, numeric: true },
+    { header: 'Remaining', value: (r) => r.remaining_qty, numeric: true },
+    ...(canViewCost
+      ? ([
+          { header: 'Stock Cost', value: (r) => r.stock_cost, numeric: true },
+          { header: 'Potential Profit', value: (r) => r.potential_profit, numeric: true },
+        ] satisfies ExportColumn<SupplierStockSummaryRow>[])
+      : []),
+    { header: 'Selling Value', value: (r) => r.selling_value, numeric: true },
+    { header: 'Low', value: (r) => r.low_stock_count, numeric: true },
+    { header: 'Out', value: (r) => r.out_of_stock_count, numeric: true },
+  ]
+
+  const exportSubtitle = [
+    filters.search?.trim() ? `Search: “${filters.search.trim()}”` : null,
+    filters.stockStatus ? `Stock: ${filters.stockStatus}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ') || undefined
 
   const handleViewBranchStock = (branchId: string) => {
     setFilters({ branchId, view: 'products', page: 1 })
@@ -314,17 +280,37 @@ export function StockOverviewPage() {
   return (
     <div className="mx-auto w-full max-w-[1440px] min-w-0 space-y-4 overflow-x-hidden px-3 sm:px-4 lg:px-0">
       <InventoryPageHeader
-        onExportPage={() => void exportCsv('page')}
-        onExportAll={() => void exportCsv('filtered')}
-        exportDisabled={
-          exportBusy ||
-          (filters.view === 'products'
-            ? (breakdownQuery.data?.items.length ?? 0) === 0
-            : filters.view === 'suppliers'
-              ? (supplierQuery.data?.items.length ?? 0) === 0
-              : true)
+        exportSlot={
+          filters.view === 'suppliers' ? (
+            <DataExportMenu
+              title="Inventory Overview · Suppliers"
+              subtitle={exportSubtitle}
+              filenameBase="inventory-suppliers"
+              columns={supplierExportColumns}
+              fetchAll={() =>
+                fetchAllPages(
+                  (p) =>
+                    getSupplierStockSummary({ ...supplierFilters, page: p, pageSize: 100 }).then((r) => ({
+                      items: r.items,
+                      total: r.total_count,
+                    })),
+                  100,
+                )
+              }
+            />
+          ) : (
+            <DataExportMenu
+              title="Inventory Overview · Products"
+              subtitle={exportSubtitle}
+              filenameBase="inventory-products"
+              columns={productExportColumns}
+              disabled={filters.view !== 'products'}
+              fetchAll={() =>
+                exportInventoryStock({ ...valuationFilters, scope: 'filtered' }).then((r) => r.items)
+              }
+            />
+          )
         }
-        exportBusy={exportBusy}
       />
 
       <InventoryFilterBar

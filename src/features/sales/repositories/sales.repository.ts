@@ -3,6 +3,7 @@ import { resolveStorageUrl } from '@/features/products/repositories/catalog.repo
 import type { Json, Tables } from '@/types/database'
 import type { EntityOption } from '@/components/entity-combobox'
 import { filtersToRpcPayload } from '../schemas/sale-filters.schema'
+import { fetchAllPages } from '@/lib/export/table-export'
 import type {
   EditSalePayload,
   SalesHistoryFilters,
@@ -119,23 +120,24 @@ export async function getSalesHistoryKpis(
   }
 }
 
+/**
+ * Every sale matching the filters (CSV, print report, PDF).
+ * sales_history_export asks for 5000 rows but sales_history_list caps a page at 100,
+ * so it only ever returned the first 100: page through the list instead.
+ */
 export async function exportSalesHistory(
   filters: SalesHistoryFilters,
 ): Promise<SalesHistoryListResult> {
-  const { data, error } = await untypedRpc('sales_history_export', {
-    p_filters: filtersToRpcPayload(filters),
-  })
-  if (error) throw error
-  const raw = (data ?? {}) as Record<string, unknown>
-  return {
-    items: ((raw.items as SalesHistoryRow[]) ?? []).map((row) => ({
-      ...row,
-      category_summary: Array.isArray(row.category_summary) ? row.category_summary : [],
-    })),
-    total: Number(raw.total ?? 0),
-    page: 1,
-    page_size: Number(raw.page_size ?? 5000),
-  }
+  let total = 0
+  const items = await fetchAllPages(
+    async (page) => {
+      const res = await listSalesHistory({ ...filters, page, pageSize: 100 })
+      total = res.total
+      return { items: res.items, total: res.total }
+    },
+    100,
+  )
+  return { items, total: total || items.length, page: 1, page_size: items.length }
 }
 
 /** Legacy list kept for transitional callers */

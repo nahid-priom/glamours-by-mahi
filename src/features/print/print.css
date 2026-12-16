@@ -936,6 +936,9 @@
 }
 
 .gi-contact { font-size: 10.5px; line-height: 1.6; }
+.gi-site-link { color: var(--gi-pink); font-weight: 600; text-decoration: none; }
+.gi-site-link:hover { text-decoration: underline; }
+.gi-powered { font-weight: 700; }
 
 @media print {
   .gi-doc { box-shadow: none !important; }

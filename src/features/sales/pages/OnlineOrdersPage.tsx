@@ -1,6 +1,8 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Download } from 'lucide-react'
+import { openSalePdf } from '@/features/print/print.service'
 import { formatBDT } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
@@ -114,6 +116,18 @@ export function OnlineOrdersPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-2">
+                        <PermissionGate permission={['sales.print', 'sales.read']}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 p-0"
+                            aria-label="Download invoice as PDF"
+                            title="Download PDF"
+                            onClick={() => openSalePdf(row.id)}
+                          >
+                            <Download className="h-4 w-4" />
+                          </Button>
+                        </PermissionGate>
                         {pendingApproval ? (
                           <PermissionGate permission="orders.approve">
                             <div className="flex flex-wrap gap-2">

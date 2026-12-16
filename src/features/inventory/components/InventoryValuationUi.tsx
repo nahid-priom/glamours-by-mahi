@@ -29,31 +29,23 @@ export function InventoryKpiCard({
   label: ReactNode
   value: string
   hint?: string
-  accent?: 'primary' | 'cost' | 'value' | 'profit' | 'warning' | 'danger'
+  /** highlight = pink lead card, warning = amber, danger = rose; the rest are plain white. */
+  accent?: 'highlight' | 'primary' | 'cost' | 'value' | 'profit' | 'warning' | 'danger'
 }) {
-  const accentClass =
-    accent === 'cost'
-      ? 'border-l-[#6366F1]'
-      : accent === 'value'
-        ? 'border-l-[#059669]'
-        : accent === 'profit'
-          ? 'border-l-[#168F5C]'
-          : accent === 'warning'
-            ? 'border-l-[#D97706]'
-            : accent === 'danger'
-              ? 'border-l-[#DC2626]'
-              : 'border-l-[#111827]'
+  // Same look as the Products page stat cards (ProductKpiCards).
+  const toneClass =
+    accent === 'highlight'
+      ? 'border-[#FECDD3] bg-[#FFF1F2]'
+      : accent === 'warning'
+        ? 'border-amber-200 bg-amber-50'
+        : accent === 'danger'
+          ? 'border-rose-200 bg-rose-50'
+          : 'border-border bg-white'
 
   return (
-    <div
-      className={cn(
-        'min-w-0 rounded-xl border border-border bg-white px-4 py-3 shadow-sm',
-        'border-l-4',
-        accentClass,
-      )}
-    >
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6B7280]">{label}</p>
-      <p className="mt-1 truncate text-xl font-bold text-[#111827] sm:text-2xl">{value}</p>
+    <div className={cn('min-w-0 rounded-xl border px-3 py-3 shadow-sm', toneClass)}>
+      <p className="text-[11px] font-medium uppercase tracking-wide text-[#6B7280]">{label}</p>
+      <p className="mt-1 truncate text-lg font-semibold tabular-nums text-[#111111]">{value}</p>
       {hint ? <p className="mt-1 text-xs text-[#9CA3AF]">{hint}</p> : null}
     </div>
   )

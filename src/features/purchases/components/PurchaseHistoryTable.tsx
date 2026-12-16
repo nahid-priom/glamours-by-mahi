@@ -18,7 +18,6 @@ export type PurchaseHistoryRow = {
   completed_at: string | null
   created_at: string
   supplierName: string | null
-  missingData: boolean
 }
 
 type PurchaseBadge = {
@@ -77,11 +76,6 @@ export function PurchaseHistoryTable({ rows }: { rows: PurchaseHistoryRow[] }) {
 
                 <TableCell>
                   <p className="text-sm font-medium">{row.supplierName || 'Unknown supplier'}</p>
-                  {row.missingData ? (
-                    <Badge variant="warning" className="mt-0.5 text-[10px]">
-                      Missing Amar data
-                    </Badge>
-                  ) : null}
                 </TableCell>
 
                 <TableCell className="text-right">
@@ -185,11 +179,6 @@ export function PurchaseHistoryMobileCards({ rows }: { rows: PurchaseHistoryRow[
                   <span className="text-text-muted">Due</span>
                   <span className="font-semibold tabular-nums text-danger">{formatBDT(due)}</span>
                 </div>
-              ) : null}
-              {row.missingData ? (
-                <Badge variant="warning" className="text-[10px]">
-                  Missing Amar data
-                </Badge>
               ) : null}
             </div>
 

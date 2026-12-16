@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PageShell } from '@/components/layout/PageShell'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
+import { DataExportMenu } from '@/components/common/DataExportMenu'
+import { fetchAllPages, type ExportColumn } from '@/lib/export/table-export'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/features/auth/auth-session'
 import { formatBDT } from '@/lib/format'
@@ -52,6 +54,20 @@ const empty: FormState = {
 }
 
 const pageSize = 30
+
+const SUPPLIER_EXPORT_COLUMNS: ExportColumn<SupplierDirectoryCard>[] = [
+  { header: 'Name', value: (s) => s.name },
+  { header: 'Code', value: (s) => s.code },
+  { header: 'Contact Person', value: (s) => s.contact_person },
+  { header: 'Phone', value: (s) => s.phone },
+  { header: 'Email', value: (s) => s.email },
+  { header: 'Address', value: (s) => s.address },
+  { header: 'Status', value: (s) => s.status },
+  { header: 'Total Purchased', value: (s) => Number(s.total_purchased ?? 0), numeric: true },
+  { header: 'Total Paid', value: (s) => Number(s.total_paid ?? 0), numeric: true },
+  { header: 'Due', value: (s) => Number(s.current_due ?? 0), numeric: true },
+  { header: 'Stock On Hand', value: (s) => s.stock_on_hand ?? '', numeric: true },
+]
 
 function sortKeyToRpc(sort: SupplierSortKey): string {
   switch (sort) {
@@ -192,6 +208,24 @@ export function SuppliersPage() {
       className="mx-auto max-w-6xl"
       actions={
         <div className="flex flex-wrap gap-2">
+          <DataExportMenu
+            title="Supplier Directory"
+            subtitle={[
+              status ? `Status: ${status}` : 'All statuses',
+              dueOnly ? 'Due only' : null,
+              search.trim() ? `Search: “${search.trim()}”` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            filenameBase="suppliers"
+            columns={SUPPLIER_EXPORT_COLUMNS}
+            fetchAll={() =>
+              fetchAllPages(
+                (p) => listSupplierDirectoryCards({ ...cardFilters, page: p, pageSize: 100 }),
+                100,
+              )
+            }
+          />
           <PermissionGate permission="suppliers.import">
             <Button size="sm" variant="outline" asChild>
               <Link to="/suppliers/import">

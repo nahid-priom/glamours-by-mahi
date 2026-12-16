@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { DATE_PRESETS, type DatePresetId, type ReportFilterContract } from '../reports.filters'
 import { ReportExportMenu } from './ReportExportMenu'
 import { ReportMobileFilters } from './ReportMobileFilters'
+import { ReportPrintRegion, useReportPrint } from './ReportPrintable'
 import { useReportFilters } from '../hooks/use-report-filters'
 import type { ReportRange } from '../repositories/reports.repository'
 
@@ -13,7 +14,6 @@ export function ReportShell({
   subtitle,
   children,
   onExport,
-  onPrint,
   range,
   onRangeChange,
   showRange = true,
@@ -35,6 +35,7 @@ export function ReportShell({
   subtitle?: string
   children: ReactNode
   onExport?: () => void
+  /** @deprecated Print and PDF are built in for every report now. */
   onPrint?: () => void
   range?: ReportRange
   onRangeChange?: (r: ReportRange) => void
@@ -63,6 +64,9 @@ export function ReportShell({
       branchId: branchId ?? null,
     } as ReportFilterContract)
 
+  const printSubtitle = range?.from && range?.to ? `${range.from} → ${range.to}` : undefined
+  const { regionRef, print, downloadPdf, busy } = useReportPrint(title, printSubtitle)
+
   return (
     <div className="mx-auto w-full max-w-6xl space-y-4 px-1 sm:px-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -70,7 +74,12 @@ export function ReportShell({
           <h1 className="text-xl font-bold text-[#111827]">{title}</h1>
           {subtitle ? <p className="text-sm text-[#6B7280]">{subtitle}</p> : null}
         </div>
-        <ReportExportMenu onExportCsv={onExport} onPrint={onPrint} />
+        <ReportExportMenu
+          onExportCsv={onExport}
+          onPrint={() => void print()}
+          onDownloadPdf={() => void downloadPdf()}
+          pdfBusy={busy}
+        />
       </div>
 
       {showRange && range && onRangeChange ? (
@@ -179,7 +188,9 @@ export function ReportShell({
         </div>
       ) : null}
 
-      {children}
+      <ReportPrintRegion ref={regionRef} title={title} subtitle={printSubtitle}>
+        {children}
+      </ReportPrintRegion>
     </div>
   )
 }

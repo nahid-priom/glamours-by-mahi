@@ -233,11 +233,11 @@ export function InvoiceDocument({
         <p className="gi-thanks">{thankYou}</p>
         <div className="gi-gold-rule gi-gold-rule-thin" />
         <p className="gi-contact">
-          {brandConfig.address} · {brandConfig.phone} · {brandConfig.email}
+          <a className="gi-site-link" href="https://ggbmstore.com" target="_blank" rel="noopener noreferrer">
+            ggbmstore.com
+          </a>
         </p>
-        <p className="gi-contact gi-muted">
-          {brandConfig.website.replace(/^https?:\/\//, '')} · Powered by {brandConfig.poweredBy}
-        </p>
+        <p className="gi-contact gi-muted gi-powered">Powered by {brandConfig.poweredBy}</p>
       </footer>
     </div>
   )

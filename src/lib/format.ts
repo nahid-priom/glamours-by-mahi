@@ -86,7 +86,8 @@ export function downloadCsv(filename: string, headers: string[], rows: (string |
     return str
   }
   const lines = [headers.map(escape).join(','), ...rows.map((row) => row.map(escape).join(','))]
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
+  // BOM so Excel reads UTF-8 (Bangla names, ৳) correctly.
+  const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

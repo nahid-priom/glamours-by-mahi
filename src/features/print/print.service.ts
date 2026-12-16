@@ -209,6 +209,11 @@ export function openPurchasePdf(purchaseId: string) {
   window.open(`${getPurchasePrintUrl(purchaseId)}?download=1`, '_blank', 'noopener,noreferrer')
 }
 
+/** Opens the A4 sales invoice and downloads it as a PDF file automatically. */
+export function openSalePdf(saleId: string) {
+  window.open(`/print/sales/${saleId}/a4?download=1`, '_blank', 'noopener,noreferrer')
+}
+
 export const printService = {
   async getOrderForPrint(id: string): Promise<PrintOrderData | null> {
     const order = await ordersService.getOrderById(id)

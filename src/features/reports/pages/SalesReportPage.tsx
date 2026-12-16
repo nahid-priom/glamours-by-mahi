@@ -1,12 +1,12 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth/auth-session'
 import { reportsRepository } from '../repositories/reports.repository'
 import { reportQueryKey } from '../reports.filters'
 import { formatBDT } from '@/lib/format'
-import { PrintPreviewDialog, ReportPage } from '@/components/reports'
+import { ReportPage } from '@/components/reports'
 import { ReportKPIGrid } from '../components/ReportKPIGrid'
 import { ReportShell, useReportRange } from '../components/ReportShell'
 
@@ -21,7 +21,6 @@ export function SalesReportPage() {
     clearFilters,
     activeCount,
   } = useReportRange()
-  const [printOpen, setPrintOpen] = useState(false)
 
   const queryFilters = useMemo(
     () => ({
@@ -143,7 +142,6 @@ export function SalesReportPage() {
             }),
           )
         }
-        onPrint={() => setPrintOpen(true)}
       >
         <ReportKPIGrid
           loading={summary.isLoading}
@@ -171,15 +169,6 @@ export function SalesReportPage() {
         {error ? <p className="text-sm text-[#E11D48]">Failed to load sales.</p> : null}
         {table}
       </ReportShell>
-
-      <PrintPreviewDialog
-        open={printOpen}
-        onOpenChange={setPrintOpen}
-        title="Sales Register"
-        subtitle={`${range.from} → ${range.to}`}
-      >
-        {table}
-      </PrintPreviewDialog>
     </ReportPage>
   )
 }

@@ -1735,7 +1735,8 @@ export async function getProductCatalogKpis(): Promise<ProductCatalogKpis> {
 }
 
 export async function listProductsWithInventorySummary(
-  params: PageParams & { branchId?: string | null } = {},
+  /** skipImages: leave coverUrl empty (exports don't need a signed URL per product). */
+  params: PageParams & { branchId?: string | null; skipImages?: boolean } = {},
 ): Promise<PagedResult<ProductListItem>> {
   const page = params.page ?? 1
   const pageSize = params.pageSize ?? 24
@@ -1774,7 +1775,7 @@ export async function listProductsWithInventorySummary(
         variantCount: p.variant_count,
         categories: p.category_name ? { id: p.category_id ?? '', name: p.category_name } : null,
         brands: p.brand_name ? { id: p.brand_id ?? '', name: p.brand_name } : null,
-        coverUrl: await resolveStorageUrl(p.cover_path, 'thumb'),
+        coverUrl: params.skipImages ? null : await resolveStorageUrl(p.cover_path, 'thumb'),
       })),
     )) as unknown as ProductListItem[]
     return {

@@ -14,6 +14,7 @@ import { CollectDueDialog, type CollectDueTarget } from '../components/CollectDu
 import { enterpriseReadable } from '@/components/enterprise-readable'
 import { SaleItemsSection } from '../components/sale-items'
 import { SaleCommissionPanel } from '../components/sale-commission'
+import { TransactionDocumentsPanel } from '@/components/documents/TransactionDocumentsPanel'
 import { getSale, getSaleTimeline, requestCorrection } from '../repositories/sales.repository'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -187,6 +188,8 @@ export function SaleDetailPage() {
       <SaleItemsSection items={items} grandTotal={Number(sale.grand_total)} />
 
       <SaleCommissionPanel saleId={sale.id} />
+
+      <TransactionDocumentsPanel entity="sale" entityId={sale.id} />
 
       <div className="rounded-xl border border-border bg-white">
         <div className="border-b border-border px-4 py-2 text-sm font-semibold">Payments</div>

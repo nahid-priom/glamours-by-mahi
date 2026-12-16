@@ -1,9 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import {
-  MissingAmarDataBanner,
-  hasMissingAmarData,
-} from '@/components/shared/MissingAmarDataBanner'
 import { Plus } from 'lucide-react'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
 import { Button } from '@/components/ui/button'
@@ -41,10 +37,8 @@ export function PurchaseHistoryPage() {
       completed_at: p.completed_at,
       created_at: p.created_at,
       supplierName,
-      missingData: hasMissingAmarData(p.note, supplierName ?? undefined),
     }
   })
-  const missingCount = rows.filter((r) => r.missingData).length
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl space-y-4">
@@ -66,12 +60,6 @@ export function PurchaseHistoryPage() {
           </Button>
         </PermissionGate>
       </div>
-
-      {missingCount > 0 ? (
-        <MissingAmarDataBanner
-          detail={`${missingCount} purchase(s) in this view have incomplete Amar line/party data. Header amounts are kept.`}
-        />
-      ) : null}
 
       {isLoading ? (
         <div className="space-y-2">

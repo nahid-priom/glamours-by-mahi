@@ -2,6 +2,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { DocumentPicker } from '@/components/documents/DocumentPicker'
+import { TransactionDocumentsButton } from '@/components/documents/TransactionDocumentsPanel'
+import { uploadTransactionDocuments } from '@/lib/documents/transaction-documents'
 import { z } from 'zod'
 import { Loader2 } from 'lucide-react'
 import { purchasesRepository } from '../repositories/purchases.repository'
@@ -43,6 +46,7 @@ export function SupplierPaymentsPage() {
   const [amount, setAmount] = useState(0)
   const [method, setMethod] = useState('cash')
   const [reference, setReference] = useState('')
+  const [documents, setDocuments] = useState<File[]>([])
   const [confirmOpen, setConfirmOpen] = useState(false)
   const clientTxnKeyRef = useRef(
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -157,7 +161,20 @@ export function SupplierPaymentsPage() {
         client_txn_key: clientTxnKeyRef.current,
       })
     },
-    onSuccess: async () => {
+    onSuccess: async (res) => {
+      const paymentId = (res as { payment_id?: string } | null)?.payment_id
+      if (documents.length && paymentId) {
+        const { failed } = await uploadTransactionDocuments(
+          'supplier_payment',
+          paymentId,
+          profile?.organization_id,
+          documents,
+        )
+        if (failed.length) {
+          toast(`Payment saved, but these documents did not upload: ${failed.join(', ')}`, 'error')
+        }
+      }
+      setDocuments([])
       await invalidateSupplierPaymentCaches(qc, {
         supplierId,
         branchId: activeBranchId,
@@ -260,6 +277,7 @@ export function SupplierPaymentsPage() {
                 onChange={(e) => setReference(e.target.value)}
               />
             </div>
+            <DocumentPicker files={documents} onChange={setDocuments} className="sm:col-span-2" />
             <Button
               disabled={pay.isPending || !resolved}
               onClick={handleSubmit}
@@ -362,6 +380,7 @@ export function SupplierPaymentsPage() {
               <TableHead>Supplier</TableHead>
               <TableHead>Type</TableHead>
               <TableHead className="text-right">Amount</TableHead>
+              <TableHead className="w-12 text-right">Docs</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -392,6 +411,21 @@ export function SupplierPaymentsPage() {
                   <span className="font-bold tabular-nums text-success">
                     {formatBDT(Number(p.amount))}
                   </span>
+                </TableCell>
+                <TableCell className="text-right">
+                  {p.payment_id ? (
+                    <TransactionDocumentsButton
+                      entity="supplier_payment"
+                      entityId={p.payment_id}
+                      title={p.display_ref}
+                    />
+                  ) : p.purchase_id ? (
+                    <TransactionDocumentsButton
+                      entity="purchase"
+                      entityId={p.purchase_id}
+                      title={p.display_ref}
+                    />
+                  ) : null}
                 </TableCell>
               </TableRow>
             ))}

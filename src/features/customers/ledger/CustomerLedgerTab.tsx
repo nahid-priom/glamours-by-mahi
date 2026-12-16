@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
+import { TransactionDocumentsButton } from '@/components/documents/TransactionDocumentsPanel'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Download, Loader2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -300,6 +301,15 @@ export function CustomerLedgerTab({ customerId, currentDue }: Props) {
                           >
                             View returns
                           </Link>
+                        ) : row.reference_type === 'collection' && row.reference_id ? (
+                          <span className="inline-flex items-center gap-1 text-muted-foreground">
+                            Collection
+                            <TransactionDocumentsButton
+                              entity="customer_collection"
+                              entityId={row.reference_id}
+                              title={`Collection ${new Date(row.occurred_at).toLocaleDateString('en-GB')}`}
+                            />
+                          </span>
                         ) : (
                           <span className="text-muted-foreground">
                             {row.reference_type ?? '—'}

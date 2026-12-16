@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { DocumentPicker } from '@/components/documents/DocumentPicker'
+import { uploadTransactionDocuments } from '@/lib/documents/transaction-documents'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -49,6 +51,7 @@ export function CollectDueDialog({
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState('cash')
   const [reference, setReference] = useState('')
+  const [documents, setDocuments] = useState<File[]>([])
 
   const branchId = target?.branchId ?? activeBranchId
 
@@ -87,6 +90,7 @@ export function CollectDueDialog({
     if (open && target) {
       setAmount(String(target.dueTotal))
       setReference('')
+      setDocuments([])
     }
   }, [open, target])
 
@@ -110,7 +114,20 @@ export function CollectDueDialog({
         client_txn_key: clientTxnKeyRef.current,
       })
     },
-    onSuccess: async () => {
+    onSuccess: async (res) => {
+      const collectionId = (res as { collection_id?: string } | null)?.collection_id
+      if (documents.length && collectionId) {
+        const { failed } = await uploadTransactionDocuments(
+          'customer_collection',
+          collectionId,
+          profile?.organization_id,
+          documents,
+        )
+        if (failed.length) {
+          toast(`Collection saved, but these documents did not upload: ${failed.join(', ')}`, 'error')
+        }
+      }
+      setDocuments([])
       await invalidateCustomerCollectionCaches(qc, {
         customerId: target?.customerId,
         saleId: target?.saleId,
@@ -200,6 +217,8 @@ export function CollectDueDialog({
                 placeholder="Txn / cheque #"
               />
             </div>
+
+            <DocumentPicker files={documents} onChange={setDocuments} />
 
             <Button
               className="w-full"
