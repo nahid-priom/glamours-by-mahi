@@ -18,10 +18,11 @@ export function usePublicHeroSideSettings() {
   return useQuery({
     queryKey: heroSideQueryKeys.public,
     queryFn: () => heroSideService.fetchPublic(),
-    staleTime: 30 * 1000,
+    // Public side promos; admin save path invalidates this key.
+    staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
-    refetchOnMount: true,
-    refetchOnWindowFocus: true,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
   })
 }
 

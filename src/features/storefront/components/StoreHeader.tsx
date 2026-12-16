@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ChevronDown, Heart, Menu, Search, ShoppingCart, User, X } from 'lucide-react'
+import { ChevronDown, Heart, Menu, Search, ShoppingCart, Store, User, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useCart } from '../cart.context'
 import { useStorefrontUI } from '../storefront-ui.context'
+import { useAccount } from '../account/account.context'
 import { useMenuCategories } from '../hooks/useMenuCategories'
 import { useOnClickOutside } from '../hooks/useOnClickOutside'
 import { PWAInstallButton } from '@/features/pwa/components/PWAInstallButton'
@@ -13,9 +14,10 @@ import { CategoryMegaMenu } from './CategoryMegaMenu'
 import { HeaderSearch } from './HeaderSearch'
 import { HeaderIconNav } from './HeaderIconNav'
 import { MahiCrestLogo } from './MahiCrestLogo'
-import { HEADER_NAV_LINKS } from '../lib/mahi-assets'
+import { useStorefrontNavLinks } from '../hooks/useStorefrontNavLinks'
 
 const MEGA_MENU_ID = 'storefront-category-menu'
+const SHORT_NAME_MAX = 12
 
 function Badge({ count }: { count: number }) {
   return (
@@ -25,10 +27,18 @@ function Badge({ count }: { count: number }) {
   )
 }
 
+function shortDisplayName(name: string): string {
+  const first = name.trim().split(/\s+/)[0] || name.trim()
+  if (first.length <= SHORT_NAME_MAX) return first
+  return `${first.slice(0, SHORT_NAME_MAX - 1)}…`
+}
+
 export function StoreHeader() {
   const { itemCount, wishlistIds } = useCart()
   const { openSearch, openCart } = useStorefrontUI()
+  const { session } = useAccount()
   const location = useLocation()
+  const accountLabel = session?.name ? shortDisplayName(session.name) : 'My Account'
   const [scrolled, setScrolled] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [megaOpen, setMegaOpen] = useState(false)
@@ -37,6 +47,7 @@ export function StoreHeader() {
   const megaWrapperRef = useRef<HTMLDivElement>(null)
 
   const { data: menuCategories = [] } = useMenuCategories()
+  const { links: navLinks } = useStorefrontNavLinks()
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16)
@@ -108,9 +119,18 @@ export function StoreHeader() {
               </button>
               <PWAInstallButton />
 
+              {/* Phone top bar: Search + Account only. Shop / Wishlist / Cart from sm+. */}
+              <Link
+                to="/shop"
+                className="relative hidden flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:flex sm:px-2 sm:py-1.5"
+              >
+                <Store className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.75} />
+                <span className="hidden text-xs font-medium text-white/90 sm:block">Shop</span>
+              </Link>
+
               <Link
                 to="/account/wishlist"
-                className="relative flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:px-2 sm:py-1.5"
+                className="relative hidden flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:flex sm:px-2 sm:py-1.5"
               >
                 <span className="relative">
                   <Heart className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.75} />
@@ -122,18 +142,22 @@ export function StoreHeader() {
               <Link
                 to="/account"
                 className="relative flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:px-2 sm:py-1.5"
+                aria-label={session?.name ? `Account, ${session.name}` : 'My Account'}
+                title={session?.name || 'My Account'}
               >
                 <span className="relative flex items-center gap-0.5">
                   <User className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={1.75} />
                   <ChevronDown className="hidden h-3.5 w-3.5 opacity-80 sm:block" aria-hidden />
                 </span>
-                <span className="hidden text-xs font-medium text-white/90 sm:block">My Account</span>
+                <span className="hidden max-w-[7.5rem] truncate text-xs font-medium text-white/90 sm:block">
+                  {accountLabel}
+                </span>
               </Link>
 
               <button
                 type="button"
                 onClick={openCart}
-                className="relative flex flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:px-2 sm:py-1.5"
+                className="relative hidden flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-white transition hover:bg-white/10 sm:flex sm:px-2 sm:py-1.5"
                 aria-label="Cart"
               >
                 <span className="relative inline-flex">
@@ -189,61 +213,102 @@ export function StoreHeader() {
             </div>
             <nav className="flex-1 overflow-y-auto p-4" aria-label="Menu">
               <ul className="mb-4">
-                {HEADER_NAV_LINKS.map((item) => (
-                  <li key={item.label}>
-                    <Link
-                      to={item.to}
-                      className="flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#2E2328]"
-                      onClick={() => setDrawerOpen(false)}
-                    >
-                      <img src={item.icon} alt="" className="h-6 w-6 object-contain" aria-hidden />
-                      {item.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {menuCategories.map((category) => {
-                const expanded = expandedCategoryId === category.id
-                const hasChildren = category.children.length > 0
-                return (
-                  <div key={category.id} className="border-b border-[#F3E5EB]">
-                    <div className="flex items-center">
-                      <Link
-                        to={categoryShopUrl(category.slug)}
-                        className="min-h-[44px] flex-1 px-3 py-3 text-sm font-semibold"
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        {category.name}
-                      </Link>
-                      {hasChildren ? (
-                        <button
-                          type="button"
-                          className="grid h-11 w-11 place-items-center"
-                          aria-expanded={expanded}
-                          onClick={() => setExpandedCategoryId(expanded ? null : category.id)}
-                        >
-                          <ChevronDown className={cn('h-4 w-4', expanded && 'rotate-180')} />
-                        </button>
+                {navLinks.map((item) => {
+                  const isExternal = /^https?:\/\//i.test(item.to)
+                  const className =
+                    'flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[#2E2328]'
+                  const content = (
+                    <>
+                      {item.icon ? (
+                        <img
+                          src={item.icon}
+                          alt=""
+                          className="h-6 w-6 object-contain"
+                          aria-hidden
+                        />
                       ) : null}
-                    </div>
-                    {expanded && hasChildren ? (
-                      <ul className="mb-2 pl-4">
-                        {category.children.map((child) => (
-                          <li key={child.id}>
-                            <Link
-                              to={categoryShopUrl(child.slug)}
-                              className="block min-h-[44px] px-3 py-2.5 text-sm text-[#71616A]"
-                              onClick={() => setDrawerOpen(false)}
+                      {item.label}
+                    </>
+                  )
+
+                  return (
+                    <li key={`${item.label}-${item.to}`}>
+                      {isExternal ? (
+                        <a
+                          href={item.to}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={className}
+                          onClick={() => setDrawerOpen(false)}
+                        >
+                          {content}
+                        </a>
+                      ) : (
+                        <Link
+                          to={item.to}
+                          className={className}
+                          onClick={() => setDrawerOpen(false)}
+                        >
+                          {content}
+                        </Link>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+              {menuCategories.length > 0 ? (
+                <div className="mt-2">
+                  <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wide text-[#71616A]">
+                    Categories
+                  </p>
+                  {menuCategories.map((category) => {
+                    const expanded = expandedCategoryId === category.id
+                    const hasChildren = category.children.length > 0
+                    return (
+                      <div key={category.id} className="border-b border-[#F3E5EB]">
+                        <div className="flex items-center">
+                          <Link
+                            to={categoryShopUrl(category.slug)}
+                            className="min-h-[44px] flex-1 px-3 py-3 text-sm font-semibold"
+                            onClick={() => setDrawerOpen(false)}
+                          >
+                            {category.name}
+                          </Link>
+                          {hasChildren ? (
+                            <button
+                              type="button"
+                              className="grid h-11 w-11 place-items-center"
+                              aria-expanded={expanded}
+                              onClick={() =>
+                                setExpandedCategoryId(expanded ? null : category.id)
+                              }
                             >
-                              {child.name}
-                            </Link>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                )
-              })}
+                              <ChevronDown
+                                className={cn('h-4 w-4', expanded && 'rotate-180')}
+                              />
+                            </button>
+                          ) : null}
+                        </div>
+                        {expanded && hasChildren ? (
+                          <ul className="mb-2 pl-4">
+                            {category.children.map((child) => (
+                              <li key={child.id}>
+                                <Link
+                                  to={categoryShopUrl(child.slug)}
+                                  className="block min-h-[44px] px-3 py-2.5 text-sm text-[#71616A]"
+                                  onClick={() => setDrawerOpen(false)}
+                                >
+                                  {child.name}
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : null}
               <PWAInstallButton variant="menu" onAfterClick={() => setDrawerOpen(false)} />
             </nav>
           </div>

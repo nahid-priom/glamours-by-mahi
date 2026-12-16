@@ -7,6 +7,12 @@ export interface StorefrontProduct extends Product {
   slug: string
   category: StorefrontCategorySlug
   catalogCategory: string
+  /** DB products.status (draft/active/inactive). UI `status` remains availability. */
+  lifecycleStatus?: string | null
+  /** DB products.is_public_visible — undefined means treated as visible. */
+  isPublicVisible?: boolean
+  /** DB products.published_at — null means not publication-eligible. */
+  publishedAt?: string | null
   tags: string[]
   style: StyleTag
   description: string
@@ -40,6 +46,8 @@ export interface StorefrontProduct extends Product {
     sku: string
     label: string
     sellingPrice: number
+    /** Regular/list price when this variant is on website sale. */
+    compareAtPrice?: number | null
     stock: number
     optionValues: Array<{ option: string; value: string }>
     /** Resolved variant-specific image URL when available */

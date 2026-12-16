@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase/client'
+import { storefrontSupabase as supabase } from '@/lib/supabase/client'
 
 export type PlaceEcommerceOrderPayload = {
   org_slug: string
@@ -11,6 +11,23 @@ export type PlaceEcommerceOrderPayload = {
   shipping: number
   note?: string
   items: Array<{ variant_id: string; quantity: number }>
+  /** Cart total shown to customer; backend rejects silent price drift. */
+  expected_grand_total?: number
+  /** After PRICE_CHANGED notice, customer confirms the new payable. */
+  confirm_price_change?: boolean
+}
+
+export class StorefrontPriceChangedError extends Error {
+  code = 'PRICE_CHANGED' as const
+  grandTotal: number
+  expectedGrandTotal: number | null
+
+  constructor(message: string, grandTotal: number, expectedGrandTotal: number | null) {
+    super(message)
+    this.name = 'StorefrontPriceChangedError'
+    this.grandTotal = grandTotal
+    this.expectedGrandTotal = expectedGrandTotal
+  }
 }
 
 export type PlaceEcommerceOrderResult = {
@@ -58,13 +75,24 @@ export async function placeEcommerceOrder(
       district: payload.district,
       notes: payload.note,
       shipping: payload.shipping,
+      expected_grand_total: payload.expected_grand_total,
+      confirm_price_change: payload.confirm_price_change ?? false,
       items: payload.items.map((i) => ({
         variant_id: i.variant_id,
         qty: i.quantity,
       })),
     },
   })
-  if (error) throw new Error(error.message || 'Order could not be placed')
+  if (error) {
+    const msg = error.message || 'Order could not be placed'
+    if (msg.includes('PRICE_CHANGED')) {
+      const match = msg.match(/payable is ([0-9.]+).*cart showed ([0-9.]+)/i)
+      const grand = match ? Number(match[1]) : Number(payload.expected_grand_total ?? 0)
+      const expected = match ? Number(match[2]) : (payload.expected_grand_total ?? null)
+      throw new StorefrontPriceChangedError(msg, grand, expected)
+    }
+    throw new Error(msg)
+  }
   const result = data as PlaceEcommerceOrderResult & {
     public_share_token?: string
     grand_total?: number

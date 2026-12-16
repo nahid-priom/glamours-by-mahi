@@ -88,6 +88,11 @@ export const AccountAddressesPage = lazy(() =>
     default: m.AccountAddressesPage,
   })),
 )
+export const AccountSecurityPage = lazy(() =>
+  import('@/features/storefront/account/AccountSecurityPage').then((m) => ({
+    default: m.AccountSecurityPage,
+  })),
+)
 export const SearchPage = lazy(() =>
   import('@/features/storefront/SearchPage').then((m) => ({ default: m.SearchPage })),
 )

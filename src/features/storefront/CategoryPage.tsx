@@ -41,11 +41,16 @@ export function CategoryPage() {
     const isParentCategory = resolved?.kind === 'category'
     return {
       ...urlFilters,
+      // Route slug owns category identity; keep URL `category` out of client filters.
       category: 'all',
       pageSize: urlFilters.pageSize ?? 24,
-      categoryId: isParentCategory ? resolved.id : null,
-      categorySlugs:
-        resolved && !isParentCategory ? resolved.filterSlugs : undefined,
+      // Parent → own UUID. Subcategory → parent UUID so RPC can narrow before slug refine.
+      categoryId: isParentCategory
+        ? resolved.id
+        : (resolved?.parentCategoryId ?? null),
+      // Parent catalog is RPC categoryId SSOT — skip slug post-filter.
+      // Subcategory keeps filterSlugs for client refine after bounded/RPC fetch.
+      categorySlugs: isParentCategory ? undefined : resolved?.filterSlugs,
     }
   }, [urlFilters, resolved])
 
@@ -56,8 +61,11 @@ export function CategoryPage() {
     totalPages,
     isLoading,
     isFetching,
+    isCatalogPending,
     isError,
   } = useShopCatalogPage(catalogFilters, page, { enabled: Boolean(resolved) })
+
+  const catalogLoading = isCatalogPending || isLoading
 
   const handleFilterChange = (next: StorefrontFilters) => {
     setPage(1)
@@ -140,7 +148,7 @@ export function CategoryPage() {
           <h1 className="mt-1.5 font-serif text-3xl text-[var(--sf-ink)] sm:text-4xl">{resolved.name}</h1>
         </div>
         <p className="text-sm text-[var(--sf-muted)]">
-          {isLoading ? 'Loading…' : `${total} ${total === 1 ? 'piece' : 'pieces'}`}
+          {catalogLoading ? 'Loading…' : `${total} ${total === 1 ? 'piece' : 'pieces'}`}
         </p>
       </div>
 
@@ -158,6 +166,7 @@ export function CategoryPage() {
           page={page}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          loading={catalogLoading}
         />
       </div>
 
@@ -167,7 +176,7 @@ export function CategoryPage() {
         ) : (
           <ProductGrid
             products={products}
-            loading={isLoading}
+            loading={catalogLoading}
             viewMode={viewMode}
             onClearFilters={hasOptionalFilters ? clearOptional : undefined}
             emptyMessage={
@@ -178,7 +187,7 @@ export function CategoryPage() {
           />
         )}
 
-        {isFetching && !isLoading ? (
+        {isFetching && !catalogLoading ? (
           <p className="mt-6 text-center text-sm text-[var(--sf-muted)]">Updating…</p>
         ) : null}
 

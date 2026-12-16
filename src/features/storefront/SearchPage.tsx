@@ -8,12 +8,13 @@ export function SearchPage() {
   const [searchParams] = useSearchParams()
   const q = searchParams.get('q') ?? ''
 
-  const { data: products, isLoading } = useQuery({
+  const { data: products, isPending } = useQuery({
     queryKey: ['storefront', 'search', q],
     queryFn: () => storefrontService.search(q),
     enabled: q.length > 0,
   })
 
+  const searching = q.length > 0 && isPending
   const title = useMemo(() => (q ? `Results for "${q}"` : 'Search'), [q])
 
   return (
@@ -22,13 +23,17 @@ export function SearchPage() {
       {!q && <p className="mt-2 text-sm text-stone-500">Enter a search term from the header</p>}
       {q && (
         <p className="mt-1 text-sm text-stone-500">
-          {products ? `${products.length} product${products.length !== 1 ? 's' : ''} found` : ''}
+          {searching
+            ? 'Searching…'
+            : products
+              ? `${products.length} product${products.length !== 1 ? 's' : ''} found`
+              : ''}
         </p>
       )}
       <div className="mt-6">
         <ProductGrid
           products={products ?? []}
-          loading={isLoading && q.length > 0}
+          loading={searching}
           emptyMessage={q ? 'No products match your search.' : 'Start typing to search products.'}
         />
       </div>

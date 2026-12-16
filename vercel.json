@@ -1,11 +1,20 @@
 {
   "rewrites": [
     {
-      "source": "/((?!assets/|icons/|favicon\\.svg|offline\\.html|sw\\.js|workbox-.*|manifest\\.webmanifest|robots\\.txt).*)",
+      "source": "/((?!api/|assets/|icons/|favicon\\.svg|offline\\.html|sw\\.js|workbox-.*|manifest\\.webmanifest|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/api/storefront/homepage-bootstrap",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, s-maxage=45, stale-while-revalidate=30"
+        }
+      ]
+    },
     {
       "source": "/assets/(.*)",
       "headers": [

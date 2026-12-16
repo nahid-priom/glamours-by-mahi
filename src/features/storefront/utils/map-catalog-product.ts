@@ -60,6 +60,10 @@ function collectVariantMeta(
       sku: v.sku,
       label: v.name ?? v.sku,
       sellingPrice: v.selling_price,
+      compareAtPrice:
+        v.compare_at_price != null && Number(v.compare_at_price) > Number(v.selling_price)
+          ? Number(v.compare_at_price)
+          : null,
       stock: v.stockQty,
       optionValues: v.optionValues,
       image: v.imagePath ? imageUrlByPath.get(v.imagePath) ?? null : null,
@@ -100,9 +104,19 @@ function mapRowWithUrls(
   const slug = createProductSlug(row.name, sku)
   const category = resolveCategorySlug(row)
   const stock = row.totalStock
-  const sellingPrice = row.has_variants
-    ? row.variants[0]?.selling_price ?? row.selling_price
-    : row.selling_price
+  const pricedVariants = [...row.variants].sort(
+    (a, b) => Number(a.selling_price) - Number(b.selling_price),
+  )
+  const primaryVariant = pricedVariants[0]
+  const sellingPrice = primaryVariant?.selling_price ?? row.selling_price
+  const compareAt =
+    primaryVariant?.compare_at_price != null &&
+    Number(primaryVariant.compare_at_price) > Number(sellingPrice)
+      ? Number(primaryVariant.compare_at_price)
+      : row.compare_at_price != null && Number(row.compare_at_price) > Number(sellingPrice)
+        ? Number(row.compare_at_price)
+        : null
+  const onSale = compareAt != null && compareAt > Number(sellingPrice)
 
   const productPaths = row.productImagePaths.length
     ? row.productImagePaths
@@ -132,11 +146,14 @@ function mapRowWithUrls(
     id: row.id,
     name: row.name,
     sku,
-    price: sellingPrice,
+    price: onSale && compareAt != null ? compareAt : Number(sellingPrice),
     stock,
     store_id: ECOMMERCE_STORE_ID,
     store_name: ECOMMERCE_STORE_NAME,
     status: !row.is_active ? 'inactive' : stock > 0 ? 'active' : 'out_of_stock',
+    lifecycleStatus: row.status ?? 'active',
+    isPublicVisible: row.is_public_visible !== false,
+    publishedAt: row.published_at,
     created_at: createdAt,
     updated_at: row.updated_at,
     deleted_at: null,
@@ -168,8 +185,9 @@ function mapRowWithUrls(
     isFeatured: row.published_at != null,
     isBestSeller: false,
     isLimited: false,
-    onSale: false,
-    displayPrice: sellingPrice,
+    onSale,
+    salePrice: onSale ? Number(sellingPrice) : undefined,
+    displayPrice: Number(sellingPrice),
     rating: 0,
     reviewCount: 0,
     unit: row.unit,

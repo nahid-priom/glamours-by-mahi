@@ -60,12 +60,46 @@ function ProductDetailsContent({ product }: { product: StorefrontProduct }) {
     hasAttributes && missingAttributes.length > 0
       ? `Please select ${missingAttributes.join(' and ')}.`
       : hasAttributes && !resolved
-        ? 'This combination is currently out of stock.'
+        ? 'This combination is currently unavailable.'
         : null
 
   useEffect(() => {
     trackRecentlyViewed(product.id)
   }, [product.id])
+
+  useEffect(() => {
+    const scriptId = 'ggbm-product-jsonld'
+    const existing = document.getElementById(scriptId)
+    if (existing) existing.remove()
+
+    const availability =
+      getDisplayStock(product) > 0
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock'
+    const payload = {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: getDisplayName(product),
+      sku: product.sku,
+      image: product.imagePremium || product.image,
+      description: product.description?.slice(0, 300) || getDisplayName(product),
+      offers: {
+        '@type': 'Offer',
+        priceCurrency: 'BDT',
+        price: getDisplayPrice(product),
+        availability,
+        url: `${window.location.origin}/product/${product.slug}`,
+      },
+    }
+    const script = document.createElement('script')
+    script.id = scriptId
+    script.type = 'application/ld+json'
+    script.textContent = JSON.stringify(payload)
+    document.head.appendChild(script)
+    return () => {
+      document.getElementById(scriptId)?.remove()
+    }
+  }, [product])
 
   const addResolvedToCart = (): boolean => {
     // Products backed by catalog variants must carry a real variant id.
@@ -183,13 +217,14 @@ function ProductDetailsContent({ product }: { product: StorefrontProduct }) {
 export function ProductDetailsPage() {
   const { slug } = useParams<{ slug: string }>()
 
-  const { data: product, isLoading } = useQuery({
+  const { data: product, isPending, isFetching } = useQuery({
     queryKey: ['storefront', 'product', slug],
     queryFn: () => storefrontService.getProductBySlug(slug!),
     enabled: !!slug,
   })
 
-  if (isLoading) {
+  // isPending covers disabled/empty slug and first fetch; avoid false "not available".
+  if (isPending || (isFetching && product === undefined)) {
     return (
       <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 xl:px-10">
         <div className="grid gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">

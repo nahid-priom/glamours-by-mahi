@@ -84,7 +84,7 @@ function CustomerTalkFab() {
       )
       return homepageService.fetchPublic()
     },
-    staleTime: 60 * 1000,
+    staleTime: 5 * 60_000,
   })
 
   const { data: footer } = useQuery({
@@ -95,7 +95,7 @@ function CustomerTalkFab() {
       )
       return footerService.fetchPublic()
     },
-    staleTime: 60 * 1000,
+    staleTime: 5 * 60_000,
   })
 
   const talk = homepage?.customerTalk ?? createDefaultCustomerTalk()

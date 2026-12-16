@@ -1,10 +1,12 @@
 import { Outlet } from 'react-router-dom'
 import { CartProvider } from './cart.context'
 import { StorefrontUIProvider } from './storefront-ui.context'
+import { AccountProvider } from './account/account.context'
 import { StoreHeader } from './components/StoreHeader'
 import { Footer } from './components/Footer'
 import { FloatingCornerActions } from './components/FloatingCornerActions'
 import { StorefrontPrefetch } from './components/StorefrontPrefetch'
+import { StorefrontDocumentMeta } from './components/StorefrontDocumentMeta'
 import { MobileBottomNav } from './components/MobileBottomNav'
 import { SearchModal } from './components/SearchModal'
 import { QuickViewModal, CartDrawer } from './components/QuickViewModal'
@@ -42,6 +44,7 @@ function StorefrontShell() {
         <Footer />
         <FloatingCornerActions />
         <StorefrontPrefetch />
+        <StorefrontDocumentMeta />
         <MobileBottomNav />
         <SearchModal />
         <QuickViewModal />
@@ -56,7 +59,9 @@ export function StorefrontLayout() {
   return (
     <CartProvider>
       <StorefrontUIProvider>
-        <StorefrontShell />
+        <AccountProvider>
+          <StorefrontShell />
+        </AccountProvider>
       </StorefrontUIProvider>
     </CartProvider>
   )

@@ -1,10 +1,26 @@
-import { Outlet } from 'react-router-dom'
-import { AccountProvider, useAccount } from './account.context'
+import { Outlet, useLocation } from 'react-router-dom'
+import { useAccount } from './account.context'
 import { AccountSidebar, AccountMobileTabs } from './AccountSidebar'
 import { GuestAccountPanel } from './GuestAccountPanel'
+import { AccountRegisterPage } from './AccountRegisterPage'
+import { Skeleton } from '@/components/ui/skeleton'
 
 function AccountShell() {
-  const { session } = useAccount()
+  const { session, isLoading } = useAccount()
+  const location = useLocation()
+  const isRegister = location.pathname.startsWith('/account/register')
+
+  if (isLoading) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-12">
+        <Skeleton className="h-64 rounded-3xl" />
+      </div>
+    )
+  }
+
+  if (!session && isRegister) {
+    return <AccountRegisterPage />
+  }
 
   if (!session) {
     return (
@@ -34,9 +50,5 @@ function AccountShell() {
 }
 
 export function AccountLayout() {
-  return (
-    <AccountProvider>
-      <AccountShell />
-    </AccountProvider>
-  )
+  return <AccountShell />
 }

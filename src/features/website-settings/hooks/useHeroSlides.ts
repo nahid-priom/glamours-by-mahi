@@ -28,11 +28,11 @@ export function useActiveHeroSlides() {
   return useQuery({
     queryKey: heroQueryKeys.publicActive,
     queryFn: () => heroService.fetchActive(),
-    staleTime: 30 * 1000,
+    // Public banner metadata is stable; admin mutations already invalidate this key.
+    staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
-    // Must refetch when stale — otherwise POS color/text saves stay invisible on the storefront.
-    refetchOnMount: true,
-    refetchOnWindowFocus: true,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
   })
 }
 

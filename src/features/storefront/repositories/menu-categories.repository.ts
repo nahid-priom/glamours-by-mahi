@@ -1,10 +1,12 @@
-import { supabase } from '@/lib/supabase/client'
+import { storefrontSupabase, storefrontSupabase as supabase } from '@/lib/supabase/client'
 import { resolveStorageUrl } from '@/features/products/repositories/catalog.repository'
 import { resolveStorefrontOrgId } from './storefront-catalog.repository'
 
 async function resolveCategoryImageUrl(path: string | null | undefined): Promise<string | null> {
   if (!path?.trim()) return null
-  return resolveStorageUrl(path.trim())
+  // Category circles are ~88–104px; thumb transform keeps legacy JPEG/PNG small.
+  // Prebuilt AVIF paths skip transforms inside resolveStorageUrl.
+  return resolveStorageUrl(path.trim(), 'thumb', storefrontSupabase)
 }
 
 export type MenuSubcategory = {
@@ -104,6 +106,8 @@ export type ResolvedCategory = {
   slug: string
   kind: 'category' | 'subcategory'
   parentName: string | null
+  /** Parent category UUID when kind is subcategory — narrows catalog RPC. */
+  parentCategoryId: string | null
   description: string | null
   imageUrl: string | null
   /** Slugs to match against product tags (self + active descendants). */
@@ -125,6 +129,64 @@ const RESOLVE_CATEGORY_SELECT = `
   subcategories ( id, name, slug, code, is_active, deleted_at )
 `
 
+type ResolveParentRow = RawCategoryRow & {
+  code?: string | null
+  description?: string | null
+  image_url?: string | null
+}
+
+type ResolveSubRow = {
+  id: string
+  name: string
+  slug?: string | null
+  code?: string | null
+  is_active?: boolean
+  deleted_at?: string | null
+  category: { id: string; name: string } | { id: string; name: string }[] | null
+}
+
+/** Same slug the menu/links emit: DB slug, else derived from code/name. */
+function displaySlug(row: { slug?: string | null; code?: string | null; name: string }): string {
+  return (row.slug || toSlug(row.code || row.name)).toLowerCase()
+}
+
+async function mapResolvedParent(row: ResolveParentRow): Promise<ResolvedCategory> {
+  const children = (row.subcategories ?? []).filter(
+    (child) => child.is_active && !child.deleted_at,
+  )
+  return {
+    id: row.id,
+    name: row.name,
+    slug: displaySlug(row),
+    kind: 'category',
+    parentName: null,
+    parentCategoryId: null,
+    description: row.description ?? null,
+    imageUrl: await resolveCategoryImageUrl(row.image_url),
+    filterSlugs: uniqueSlugs([
+      row.slug,
+      row.code,
+      row.name,
+      ...children.flatMap((child) => [child.slug, child.code, child.name]),
+    ]),
+  }
+}
+
+function mapResolvedSubcategory(row: ResolveSubRow): ResolvedCategory {
+  const parentCategory = Array.isArray(row.category) ? row.category[0] : row.category
+  return {
+    id: row.id,
+    name: row.name,
+    slug: displaySlug(row),
+    kind: 'subcategory',
+    parentName: parentCategory?.name ?? null,
+    parentCategoryId: parentCategory?.id ?? null,
+    description: null,
+    imageUrl: null,
+    filterSlugs: uniqueSlugs([row.slug, row.code, row.name]),
+  }
+}
+
 /**
  * Resolves a storefront category route slug against the database.
  *
@@ -132,13 +194,17 @@ const RESOLVE_CATEGORY_SELECT = `
  * descendant subcategory slug), then falls back to a leaf subcategory. Returns
  * `null` for unknown/inactive/soft-deleted slugs so the route can render a
  * proper not-found state. Anon read is covered by the storefront RLS policies.
+ *
+ * Menu links use `slug || toSlug(code||name)`. When the DB `slug` column is
+ * null/empty (common before backfill), exact `.eq('slug')` misses — so we also
+ * match the same derived display slug the menu emits.
  */
 export async function resolveCategoryBySlug(slug: string): Promise<ResolvedCategory | null> {
   const clean = slug?.trim().toLowerCase()
   if (!clean) return null
   const orgId = await resolveStorefrontOrgId()
 
-  const parent = await supabase
+  const parentBySlug = await supabase
     .from('categories')
     .select(RESOLVE_CATEGORY_SELECT)
     .eq('organization_id', orgId)
@@ -147,62 +213,50 @@ export async function resolveCategoryBySlug(slug: string): Promise<ResolvedCateg
     .is('deleted_at', null)
     .maybeSingle()
 
-  if (!parent.error && parent.data) {
-    const row = parent.data as unknown as RawCategoryRow & {
-      code?: string | null
-      description?: string | null
-      image_url?: string | null
-    }
-    const children = (row.subcategories ?? []).filter(
-      (child) => child.is_active && !child.deleted_at,
+  if (!parentBySlug.error && parentBySlug.data) {
+    return mapResolvedParent(parentBySlug.data as unknown as ResolveParentRow)
+  }
+
+  // Derived-slug fallback when categories.slug is null/empty but menu links still work.
+  const parents = await supabase
+    .from('categories')
+    .select(RESOLVE_CATEGORY_SELECT)
+    .eq('organization_id', orgId)
+    .eq('is_active', true)
+    .is('deleted_at', null)
+
+  if (!parents.error && parents.data) {
+    const match = (parents.data as unknown as ResolveParentRow[]).find(
+      (row) => displaySlug(row) === clean,
     )
-    return {
-      id: row.id,
-      name: row.name,
-      slug: row.slug || toSlug(row.code || row.name),
-      kind: 'category',
-      parentName: null,
-      description: row.description ?? null,
-      imageUrl: await resolveCategoryImageUrl(row.image_url),
-      filterSlugs: uniqueSlugs([
-        row.slug,
-        row.code,
-        row.name,
-        ...children.flatMap((child) => [child.slug, child.code, child.name]),
-      ]),
-    }
+    if (match) return mapResolvedParent(match)
   }
 
-  type RawSubResolve = {
-    id: string
-    name: string
-    slug?: string | null
-    code?: string | null
-    category: { name: string } | { name: string }[] | null
-  }
-
-  const child = await supabase
+  const childBySlug = await supabase
     .from('subcategories')
-    .select('id, name, slug, code, is_active, deleted_at, category:categories(name)')
+    .select('id, name, slug, code, is_active, deleted_at, category:categories(id, name)')
     .eq('organization_id', orgId)
     .eq('slug', clean)
     .eq('is_active', true)
     .is('deleted_at', null)
     .maybeSingle()
 
-  if (!child.error && child.data) {
-    const row = child.data as unknown as RawSubResolve
-    const parentCategory = Array.isArray(row.category) ? row.category[0] : row.category
-    return {
-      id: row.id,
-      name: row.name,
-      slug: row.slug || toSlug(row.code || row.name),
-      kind: 'subcategory',
-      parentName: parentCategory?.name ?? null,
-      description: null,
-      imageUrl: null,
-      filterSlugs: uniqueSlugs([row.slug, row.code, row.name]),
-    }
+  if (!childBySlug.error && childBySlug.data) {
+    return mapResolvedSubcategory(childBySlug.data as unknown as ResolveSubRow)
+  }
+
+  const children = await supabase
+    .from('subcategories')
+    .select('id, name, slug, code, is_active, deleted_at, category:categories(id, name)')
+    .eq('organization_id', orgId)
+    .eq('is_active', true)
+    .is('deleted_at', null)
+
+  if (!children.error && children.data) {
+    const match = (children.data as unknown as ResolveSubRow[]).find(
+      (row) => displaySlug(row) === clean,
+    )
+    if (match) return mapResolvedSubcategory(match)
   }
 
   return null
@@ -297,91 +351,10 @@ async function mapShopFilterRows(rows: RawCategoryRow[]): Promise<MenuCategory[]
   )
 }
 
-export type HomeCategoryCircle = {
-  id: string
-  name: string
-  slug: string
-  imageUrl: string | null
-  productCount: number
-}
-
 /**
- * Active categories with live product counts for the homepage circle strip.
- * If POS Homepage Sections selected category IDs, those are shown in that order.
- * Otherwise falls back to menu categories that have products.
+ * @deprecated V7 — homepage uses fetchShopFilterCategories / usePublicStorefrontCategories.
+ * Kept as a no-op alias so old imports do not break; never reintroduce products(count).
  */
-export async function fetchHomeCategoryCircles(): Promise<HomeCategoryCircle[]> {
-  const orgId = await resolveStorefrontOrgId()
-
-  let selectedIds: string[] = []
-  let categoriesEnabled = true
-  try {
-    const { homepageService } = await import(
-      '@/features/website-settings/services/homepage.service'
-    )
-    const settings = await homepageService.fetchPublic()
-    categoriesEnabled = settings.categoriesEnabled
-    selectedIds = settings.categoryIds ?? []
-  } catch {
-    /* table may not exist yet — keep auto mode */
-  }
-
-  if (!categoriesEnabled) return []
-
-  type Row = {
-    id: string
-    name: string
-    slug?: string | null
-    code?: string | null
-    image_url?: string | null
-    sort_order: number
-    products?: Array<{ count: number }> | null
-  }
-
-  const mapCircleRows = async (rows: Row[]) =>
-    Promise.all(
-      rows.map(async (row) => ({
-        id: row.id,
-        name: row.name,
-        slug: row.slug || toSlug(row.code || row.name),
-        imageUrl: await resolveCategoryImageUrl(row.image_url),
-        productCount: Number(row.products?.[0]?.count ?? 0),
-        sortOrder: row.sort_order,
-      })),
-    )
-
-  if (selectedIds.length > 0) {
-    const { data, error } = await supabase
-      .from('categories')
-      .select('id, name, slug, code, image_url, sort_order, products(count)')
-      .eq('organization_id', orgId)
-      .eq('is_active', true)
-      .is('deleted_at', null)
-      .in('id', selectedIds)
-
-    if (error) throw error
-
-    const mapped = await mapCircleRows((data ?? []) as unknown as Row[])
-    const byId = new Map(mapped.map((row) => [row.id, row]))
-    return selectedIds
-      .map((id) => byId.get(id))
-      .filter((row): row is NonNullable<typeof row> => Boolean(row))
-      .map(({ sortOrder: _sortOrder, ...rest }) => rest)
-  }
-
-  const { data, error } = await supabase
-    .from('categories')
-    .select('id, name, slug, code, image_url, sort_order, products(count)')
-    .eq('organization_id', orgId)
-    .eq('is_active', true)
-    .eq('show_in_menu', true)
-    .is('deleted_at', null)
-    .order('sort_order', { ascending: true })
-
-  if (error) throw error
-
-  return (await mapCircleRows((data ?? []) as unknown as Row[]))
-    .filter((row) => row.productCount > 0)
-    .sort((a, b) => b.productCount - a.productCount || a.sortOrder - b.sortOrder)
-    .map(({ sortOrder: _sortOrder, ...rest }) => rest)
+export async function fetchHomeCategoryCircles() {
+  return fetchShopFilterCategories()
 }

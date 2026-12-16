@@ -21,9 +21,16 @@ export class CheckoutValidationError extends Error {
 }
 import {
   placeEcommerceOrder,
+  StorefrontPriceChangedError,
   type PlaceEcommerceOrderResult,
 } from './repositories/storefront-orders.repository'
 import { invalidateStorefrontCache } from './storefront.service'
+
+export { StorefrontPriceChangedError }
+
+export type CheckoutInputWithPriceConfirm = CheckoutInput & {
+  confirmPriceChange?: boolean
+}
 
 const CHECKOUT_TXN_KEY = 'storefront:checkout:client_txn_key'
 
@@ -59,7 +66,7 @@ function clearClientTxnKey() {
  * Cart UI state may remain in localStorage; business records do not.
  */
 export const checkoutService = {
-  async placeOrder(input: CheckoutInput): Promise<CheckoutResult> {
+  async placeOrder(input: CheckoutInputWithPriceConfirm): Promise<CheckoutResult> {
     const cart = cartService.getCart()
     if (cart.items.length === 0) {
       throw new CheckoutValidationError([
@@ -94,6 +101,8 @@ export const checkoutService = {
         delivery_address: input.address.trim(),
         district: input.district.trim(),
         shipping: deliveryCharge,
+        expected_grand_total: total,
+        confirm_price_change: Boolean(input.confirmPriceChange),
         note: [
           `Delivery area: ${input.delivery_area}`,
           input.notes ? `Notes: ${input.notes}` : null,
@@ -106,6 +115,9 @@ export const checkoutService = {
         })),
       })
     } catch (e) {
+      if (e instanceof StorefrontPriceChangedError) {
+        throw e
+      }
       const msg = e instanceof Error ? e.message : ''
       // Technical details stay out of the UI; the customer only sees a
       // friendly, actionable message.

@@ -6,6 +6,7 @@ import type { StorefrontCollection, StorefrontFilters } from '../storefront.type
 import { countActiveFilters, DEFAULT_SHOP_FILTERS, formatShowingRange } from '../lib/shop-utils'
 import { SHOP_COLLECTION_OPTIONS } from '../lib/shop-filter-url'
 import { fetchShopFilterCategories } from '../repositories/menu-categories.repository'
+import { PUBLIC_STOREFRONT_CATEGORIES_KEY } from '../hooks/usePublicStorefrontCategories'
 import { FilterDrawer } from './FilterDrawer'
 import { ShopFilterSelect } from './ShopFilterSelect'
 
@@ -19,6 +20,7 @@ interface ProductToolbarProps {
   page: number
   viewMode: GridViewMode
   onViewModeChange: (mode: GridViewMode) => void
+  loading?: boolean
 }
 
 const SORT_OPTIONS: { value: NonNullable<StorefrontFilters['sort']>; label: string }[] = [
@@ -36,12 +38,13 @@ export function ProductToolbar({
   page,
   viewMode,
   onViewModeChange,
+  loading = false,
 }: ProductToolbarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [drawerFocus, setDrawerFocus] = useState<'filter' | 'sort'>('filter')
   const [searchInput, setSearchInput] = useState(filters.search ?? '')
   const { data: shopCategories = [] } = useQuery({
-    queryKey: ['storefront', 'shop-filter-categories'],
+    queryKey: [...PUBLIC_STOREFRONT_CATEGORIES_KEY],
     queryFn: fetchShopFilterCategories,
     staleTime: 5 * 60 * 1000,
   })
@@ -236,7 +239,7 @@ export function ProductToolbar({
         {/* Results row */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-[var(--sf-muted)] sm:text-sm">
-            {formatShowingRange(page, pageSize, total, loaded)}
+            {formatShowingRange(page, pageSize, total, loaded, { loading })}
           </p>
 
           <div className="flex items-center gap-3">

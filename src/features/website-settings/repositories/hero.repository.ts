@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase/client'
+import { storefrontSupabase, supabase } from '@/lib/supabase/client'
 import { STOREFRONT_ORG_SLUG } from '@/config/catalog'
 import type {
   HeroCtaConfig,
@@ -419,7 +419,7 @@ export async function uploadHeroImage(
   const path = `${orgId}/hero/${slideId}/${kind}-${Date.now()}.${ext}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600',
+    cacheControl: '31536000',
     upsert: false,
     contentType: file.type,
   })
@@ -448,7 +448,8 @@ export function computeHeroKpis(slides: HeroSlideRow[]): HeroSlideKpis {
 export async function fetchActiveHeroSlides(
   orgSlug = STOREFRONT_ORG_SLUG,
 ): Promise<PublicHeroSlide[]> {
-  const { data, error } = await db.rpc('get_active_hero_slides', {
+  const publicDb = storefrontSupabase as typeof db
+  const { data, error } = await publicDb.rpc('get_active_hero_slides', {
     p_organization_slug: orgSlug,
   })
 

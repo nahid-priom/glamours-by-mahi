@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/features/auth/auth-session'
 import { AIImageGenerator } from '@/features/ai-studio/components/AIImageGenerator'
 import { invalidateStorefrontCache } from '@/features/storefront/storefront.service'
+import { optimizePublicImageFile } from '@/lib/images/optimize-public-image'
 import {
   PRODUCT_IMAGE_ACCEPT,
   PRODUCT_IMAGE_MAX_BYTES,
@@ -101,37 +102,41 @@ export function VariantImageUploader({
       return
     }
 
-    if (!canUploadRemote) {
-      onPendingFileChange?.(file)
-      return
-    }
-
     setBusy(true)
-    setProgress(15)
-    const local = URL.createObjectURL(file)
-    setPreview(local)
-    const tick = window.setInterval(() => {
-      setProgress((p) => (p >= 85 ? p : p + 10))
-    }, 120)
-
+    setProgress(10)
     try {
-      const row = await uploadProductImage(orgId!, productId!, file, {
-        variantId: variantId!,
-        isCover: false,
-      })
-      setProgress(100)
-      setPreview(row.url)
-      setStoragePath(row.storage_path)
-      invalidateStorefrontCache()
-      onUploaded?.(row.url)
+      const optimized = await optimizePublicImageFile(file, 'productCard')
+      setProgress(40)
+      if (!canUploadRemote) {
+        onPendingFileChange?.(optimized.file)
+        setPreview(optimized.previewUrl)
+        setProgress(100)
+        return
+      }
+
+      const tick = window.setInterval(() => {
+        setProgress((p) => (p >= 85 ? p : p + 10))
+      }, 120)
+      try {
+        const row = await uploadProductImage(orgId!, productId!, optimized.file, {
+          variantId: variantId!,
+          isCover: false,
+        })
+        setProgress(100)
+        setPreview(row.url)
+        setStoragePath(row.storage_path)
+        invalidateStorefrontCache()
+        onUploaded?.(row.url)
+      } finally {
+        window.clearInterval(tick)
+        URL.revokeObjectURL(optimized.previewUrl)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed')
       setPreview(currentPathOrUrl ?? null)
     } finally {
-      window.clearInterval(tick)
       setBusy(false)
       setProgress(0)
-      URL.revokeObjectURL(local)
       if (inputRef.current) inputRef.current.value = ''
     }
   }

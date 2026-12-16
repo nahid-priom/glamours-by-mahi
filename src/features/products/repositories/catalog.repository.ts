@@ -1,5 +1,12 @@
-import { supabase } from '@/lib/supabase/client'
+import { supabase, type TypedSupabaseClient } from '@/lib/supabase/client'
 import { isUniqueViolation } from '@/lib/errors/unique-violation'
+import {
+  PUBLIC_IMAGE_ACCEPT,
+  PUBLIC_IMAGE_MAX_BYTES,
+  PUBLIC_IMAGE_SOURCE_MAX_BYTES,
+  validateOptimizedPublicImage,
+  validatePublicImageSource,
+} from '@/lib/images/public-image-policy'
 import type { ProductImagePreset } from '@/lib/images/product-image-presets'
 import {
   PRODUCT_IMAGE_PRESET_WIDTH,
@@ -76,10 +83,12 @@ const SIGNED_URL_TTL_SEC = 60 * 60
  * Resolve a storage path to a usable URL.
  * Pass `preset` for on-the-fly Supabase image transforms (thumb/card/premium).
  * Falls back to the untransformed signed URL if transforms are unavailable.
+ * Pass `client` so storefront signing uses the customer Auth session (not staff).
  */
 export async function resolveStorageUrl(
   path: string | null | undefined,
   preset: ProductImagePreset = 'original',
+  client: TypedSupabaseClient = supabase,
 ): Promise<string | null> {
   if (!path) return null
   // Root-relative paths point to Vite/public assets, not Supabase Storage.
@@ -92,7 +101,7 @@ export async function resolveStorageUrl(
   const isAvif = path.toLowerCase().endsWith('.avif')
   const transform = isAvif ? undefined : transformOptionsForPreset(preset)
   if (transform) {
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SEC, {
+    const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SEC, {
       transform: {
         width: transform.width,
         height: transform.height,
@@ -104,9 +113,9 @@ export async function resolveStorageUrl(
     // Transform unavailable (plan/feature off) → fall through to original.
   }
 
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SEC)
+  const { data, error } = await client.storage.from(BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SEC)
   if (error || !data?.signedUrl) {
-    const { data: pub } = supabase.storage.from(BUCKET).getPublicUrl(path)
+    const { data: pub } = client.storage.from(BUCKET).getPublicUrl(path)
     return pub.publicUrl || null
   }
   return data.signedUrl
@@ -116,8 +125,9 @@ export async function resolveStorageUrl(
 export async function resolveProductImageUrl(
   path: string | null | undefined,
   preset: ProductImagePreset = 'card',
+  client: TypedSupabaseClient = supabase,
 ): Promise<string | null> {
-  return resolveStorageUrl(path, preset)
+  return resolveStorageUrl(path, preset, client)
 }
 
 /**
@@ -127,6 +137,7 @@ export async function resolveProductImageUrl(
 export async function resolveProductImageSrcSet(
   path: string | null | undefined,
   primary: Exclude<ProductImagePreset, 'original'> = 'card',
+  client: TypedSupabaseClient = supabase,
 ): Promise<{ src: string | null; srcSet: string | null }> {
   if (!path) return { src: null, srcSet: null }
   if (path.startsWith('/') || path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:')) {
@@ -142,7 +153,7 @@ export async function resolveProductImageSrcSet(
 
   const entries = await Promise.all(
     presets.map(async (preset) => {
-      const url = await resolveStorageUrl(path, preset)
+      const url = await resolveStorageUrl(path, preset, client)
       return url ? { preset, url, width: PRODUCT_IMAGE_PRESET_WIDTH[preset] } : null
     }),
   )
@@ -526,6 +537,11 @@ export type BranchProductPrice = {
   wholesale_price: number | null
   discount_price: number | null
   is_active: boolean
+  website_discount_enabled?: boolean
+  website_discount_type?: 'fixed' | 'percent' | null
+  website_discount_value?: number | null
+  website_discount_starts_at?: string | null
+  website_discount_ends_at?: string | null
 }
 
 export type ExpiryAlertRow = {
@@ -1032,8 +1048,17 @@ export async function updateProduct(id: string, input: ProductInput) {
     has_variants: input.has_variants,
   }
 
+  // First website publication only — never reset published_at on republish/reactivation
+  // (stock/price/image edits must not create false New Arrivals).
   if (input.publish === true && input.is_active !== false) {
-    patch.published_at = new Date().toISOString()
+    const { data: current } = await supabase
+      .from('products')
+      .select('published_at')
+      .eq('id', id)
+      .maybeSingle()
+    if (!current?.published_at) {
+      patch.published_at = new Date().toISOString()
+    }
   } else if (input.publish === false) {
     patch.published_at = null
   }
@@ -1269,18 +1294,14 @@ export async function softDeleteVariant(id: string) {
 
 /* ── Product images ─────────────────────────────────────────── */
 
-export const PRODUCT_IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp'
-export const PRODUCT_IMAGE_MAX_BYTES = 2 * 1024 * 1024
-const PRODUCT_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+/** Accept sources for file inputs; uploads are compressed to AVIF ≤50KB first. */
+export const PRODUCT_IMAGE_ACCEPT = PUBLIC_IMAGE_ACCEPT
+export const PRODUCT_IMAGE_MAX_BYTES = PUBLIC_IMAGE_MAX_BYTES
+export const PRODUCT_IMAGE_SOURCE_MAX_BYTES = PUBLIC_IMAGE_SOURCE_MAX_BYTES
 
 export function validateProductImageFile(file: File): string | null {
-  if (!PRODUCT_IMAGE_TYPES.has(file.type)) {
-    return 'Use a JPEG, PNG, or WebP image.'
-  }
-  if (file.size > PRODUCT_IMAGE_MAX_BYTES) {
-    return 'Image must be 2 MB or smaller.'
-  }
-  return null
+  // Allow large sources; uploadProductImage compresses to ≤50KB AVIF/WebP.
+  return validatePublicImageSource(file)
 }
 
 export async function uploadProductImage(
@@ -1289,10 +1310,24 @@ export async function uploadProductImage(
   file: File,
   options?: { isCover?: boolean; variantId?: string | null },
 ) {
-  const validationError = validateProductImageFile(file)
-  if (validationError) throw new Error(validationError)
+  const sourceError = validateProductImageFile(file)
+  if (sourceError) throw new Error(sourceError)
 
-  const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+  // Single choke point: always store ≤50KB AVIF/WebP for public product media.
+  const { optimizePublicImageFile } = await import('@/lib/images/optimize-public-image')
+  const optimized = await optimizePublicImageFile(file, 'productCard')
+  const uploadFile = optimized.file
+  URL.revokeObjectURL(optimized.previewUrl)
+
+  const optimizedError = validateOptimizedPublicImage(uploadFile)
+  if (optimizedError) throw new Error(optimizedError)
+
+  const ext =
+    uploadFile.type === 'image/avif'
+      ? 'avif'
+      : uploadFile.type === 'image/webp'
+        ? 'webp'
+        : 'jpg'
   const safeName = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`
   const variantId = options?.variantId ?? null
   const storagePath = variantId
@@ -1300,10 +1335,10 @@ export async function uploadProductImage(
     : `${orgId}/products/${productId}/${safeName}`
   const isCover = variantId ? false : options?.isCover !== false
 
-  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, file, {
-    cacheControl: '3600',
+  const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, uploadFile, {
+    cacheControl: '31536000',
     upsert: false,
-    contentType: file.type || 'image/jpeg',
+    contentType: uploadFile.type || 'image/avif',
   })
   if (uploadError) throw uploadError
 
@@ -1333,7 +1368,13 @@ export async function uploadProductImage(
       variant_id: variantId,
       storage_path: storagePath,
       is_cover: isCover,
-      metadata: { original_name: file.name, size: file.size, type: file.type },
+      metadata: {
+        original_name: file.name,
+        original_size: file.size,
+        original_type: file.type,
+        size: uploadFile.size,
+        type: uploadFile.type,
+      },
     })
     .select()
     .single()
@@ -1475,7 +1516,9 @@ export async function listBranchPrices(
   variantId?: string | null,
 ): Promise<BranchProductPrice[]> {
   let q = untypedFrom('branch_product_prices')
-    .select('id, branch_id, product_id, variant_id, retail_price, wholesale_price, discount_price, is_active')
+    .select(
+      'id, branch_id, product_id, variant_id, retail_price, wholesale_price, discount_price, is_active, website_discount_enabled, website_discount_type, website_discount_value, website_discount_starts_at, website_discount_ends_at',
+    )
     .eq('product_id', productId)
     .is('deleted_at', null)
     .eq('is_active', true)
@@ -1494,19 +1537,36 @@ export async function upsertBranchPrice(input: {
   variant_id?: string | null
   retail_price?: number | null
   wholesale_price?: number | null
+  /** Only updated when explicitly provided (omit to preserve existing). */
   discount_price?: number | null
+  website_discount_enabled?: boolean
+  website_discount_type?: 'fixed' | 'percent' | null
+  website_discount_value?: number | null
+  website_discount_starts_at?: string | null
+  website_discount_ends_at?: string | null
+  /** When true, website discount fields are written even if disabled. */
+  patchWebsiteDiscount?: boolean
 }) {
   const existing = await listBranchPrices(input.product_id, input.variant_id ?? null)
   const match = existing.find((p) => p.branch_id === input.branch_id)
 
+  const patch: Record<string, unknown> = {
+    updated_at: new Date().toISOString(),
+  }
+  if (input.retail_price !== undefined) patch.retail_price = input.retail_price
+  if (input.wholesale_price !== undefined) patch.wholesale_price = input.wholesale_price
+  if (input.discount_price !== undefined) patch.discount_price = input.discount_price
+  if (input.patchWebsiteDiscount) {
+    patch.website_discount_enabled = Boolean(input.website_discount_enabled)
+    patch.website_discount_type = input.website_discount_type ?? null
+    patch.website_discount_value = input.website_discount_value ?? null
+    patch.website_discount_starts_at = input.website_discount_starts_at ?? null
+    patch.website_discount_ends_at = input.website_discount_ends_at ?? null
+  }
+
   if (match) {
     const { data, error } = await untypedFrom('branch_product_prices')
-      .update({
-        retail_price: input.retail_price ?? null,
-        wholesale_price: input.wholesale_price ?? null,
-        discount_price: input.discount_price ?? null,
-        updated_at: new Date().toISOString(),
-      })
+      .update(patch)
       .eq('id', match.id)
       .select()
       .single()
@@ -1527,6 +1587,21 @@ export async function upsertBranchPrice(input: {
       retail_price: input.retail_price ?? null,
       wholesale_price: input.wholesale_price ?? null,
       discount_price: input.discount_price ?? null,
+      website_discount_enabled: input.patchWebsiteDiscount
+        ? Boolean(input.website_discount_enabled)
+        : false,
+      website_discount_type: input.patchWebsiteDiscount
+        ? (input.website_discount_type ?? null)
+        : null,
+      website_discount_value: input.patchWebsiteDiscount
+        ? (input.website_discount_value ?? null)
+        : null,
+      website_discount_starts_at: input.patchWebsiteDiscount
+        ? (input.website_discount_starts_at ?? null)
+        : null,
+      website_discount_ends_at: input.patchWebsiteDiscount
+        ? (input.website_discount_ends_at ?? null)
+        : null,
       is_active: true,
     })
     .select()

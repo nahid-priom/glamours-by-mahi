@@ -12,6 +12,7 @@ type ProductImageProps = {
   className?: string
   imgClassName?: string
   loading?: 'lazy' | 'eager'
+  fetchPriority?: 'high' | 'low' | 'auto'
   aspectRatio?: 'square' | 'portrait' | 'video' | 'auto'
   objectFit?: 'cover' | 'contain' | 'fill'
   sizes?: string
@@ -31,6 +32,7 @@ export function ProductImage({
   className,
   imgClassName,
   loading = 'lazy',
+  fetchPriority,
   aspectRatio = 'auto',
   objectFit = 'cover',
   sizes,
@@ -46,6 +48,7 @@ export function ProductImage({
       className={className}
       imgClassName={imgClassName}
       loading={loading}
+      fetchPriority={fetchPriority}
       aspectRatio={aspectRatio}
       objectFit={objectFit}
       sizes={sizes ?? PRODUCT_IMAGE_SIZES[sizePreset]}

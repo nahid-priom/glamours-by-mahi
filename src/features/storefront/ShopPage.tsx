@@ -25,6 +25,11 @@ export function ShopPage() {
     ...parseShopFiltersFromSearchParams(searchParams),
   }))
 
+  // Direct Shop visits: warm org/fulfillment without waiting on Homepage prefetch.
+  useEffect(() => {
+    void import('./storefront.service').then((m) => m.warmHomepageCriticalPath())
+  }, [])
+
   useEffect(() => {
     setFilters({
       ...DEFAULT_SHOP_FILTERS,
@@ -48,11 +53,13 @@ export function ShopPage() {
     return {
       ...filters,
       pageSize: filters.pageSize ?? 24,
-      categoryId: isParentCategory ? resolvedCategory.id : null,
-      categorySlugs:
-        resolvedCategory && !isParentCategory
-          ? resolvedCategory.filterSlugs
-          : undefined,
+      // Parent → own UUID (RPC SSOT). Subcategory → parent UUID to narrow RPC,
+      // then slug-refine. Never pass parent filterSlugs (that forced a flaky
+      // client-refine path and could drop valid HQ-sellable rows).
+      categoryId: isParentCategory
+        ? resolvedCategory.id
+        : (resolvedCategory?.parentCategoryId ?? null),
+      categorySlugs: isParentCategory ? undefined : resolvedCategory?.filterSlugs,
     }
   }, [filters, resolvedCategory])
 
@@ -73,7 +80,9 @@ export function ShopPage() {
     resolvedCategory?.id,
   ])
 
+  // Wait for resolve; if slug is unknown, do not load the unfiltered shop catalog.
   const categoryReady = !categorySlug || categoryFetched
+  const categoryBound = !categorySlug || Boolean(resolvedCategory)
 
   const {
     products,
@@ -82,7 +91,13 @@ export function ShopPage() {
     totalPages,
     isLoading,
     isFetching,
-  } = useShopCatalogPage(catalogFilters, page, { enabled: categoryReady })
+    isCatalogPending,
+  } = useShopCatalogPage(catalogFilters, page, {
+    enabled: categoryReady && categoryBound,
+  })
+
+  const catalogLoading =
+    isCatalogPending || (Boolean(categorySlug) && !categoryReady)
 
   const { data: homepageSettings } = useQuery({
     queryKey: ['storefront', 'public-homepage'],
@@ -127,6 +142,7 @@ export function ShopPage() {
         loaded={products.length}
         page={page}
         pageSize={pageSize}
+        loading={catalogLoading}
       />
 
       <div className="mx-auto max-w-[1440px] px-3 sm:px-6 xl:px-8">
@@ -134,15 +150,16 @@ export function ShopPage() {
           filters={filters}
           onChange={handleFilterChange}
           total={total}
-          loaded={Math.min(page * pageSize, total)}
+          loaded={(page - 1) * pageSize + products.length}
           page={page}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
+          loading={catalogLoading}
         />
 
         <ProductGrid
           products={products}
-          loading={isLoading || (Boolean(categorySlug) && !categoryReady)}
+          loading={catalogLoading}
           viewMode={viewMode}
           onClearFilters={() => handleFilterChange(DEFAULT_SHOP_FILTERS)}
         />

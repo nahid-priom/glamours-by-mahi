@@ -11,11 +11,11 @@ import { profileCompletion, syncProfile } from './account.service'
 import { toastRpcError } from '@/lib/errors/rpc-error'
 
 const profileSchema = z.object({
-  name: z.string().min(2, 'Name is required'),
+  name: z.string().min(2, 'Username is required'),
   phone: z.string().min(11, 'Valid phone required'),
-  email: z.string().email('Invalid email').optional().or(z.literal('')),
-  district: z.string().min(2, 'District is required'),
-  address: z.string().min(5, 'Address is required'),
+  email: z.string().email('Invalid email'),
+  district: z.string().optional(),
+  address: z.string().optional(),
 })
 
 type ProfileForm = z.infer<typeof profileSchema>
@@ -50,14 +50,11 @@ export function AccountProfilePage() {
 
   const onSubmit = async (data: ProfileForm) => {
     try {
-      const next = {
+      const next = await syncProfile({
         name: data.name,
-        phone: data.phone,
-        email: data.email || undefined,
         district: data.district,
         address: data.address,
-      }
-      await syncProfile(next)
+      })
       updateSession(next)
       toast('Profile saved successfully')
     } catch (e) {
@@ -68,8 +65,8 @@ export function AccountProfilePage() {
   return (
     <div className="space-y-5">
       <div className="rounded-3xl border border-[#22171C]/8 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="font-serif text-2xl text-[#22171C]">Profile</h2>
-        <p className="mt-1 text-sm text-[#6B7280]">Keep your contact and delivery details up to date</p>
+        <h2 className="font-serif text-2xl text-[#22171C]">My Profile</h2>
+        <p className="mt-1 text-sm text-[#6B7280]">Your website account details</p>
 
         <div className="mt-5">
           <div className="flex items-center justify-between text-xs font-medium uppercase tracking-[0.15em] text-[#6B7280]">
@@ -83,6 +80,12 @@ export function AccountProfilePage() {
             />
           </div>
         </div>
+
+        {session?.customerCode && (
+          <p className="mt-4 text-xs text-[#6B7280]">
+            Customer code: <span className="font-mono text-[#22171C]">{session.customerCode}</span>
+          </p>
+        )}
       </div>
 
       <form
@@ -90,7 +93,7 @@ export function AccountProfilePage() {
         className="space-y-4 rounded-3xl border border-[#22171C]/8 bg-white p-5 shadow-sm sm:p-6"
       >
         <div>
-          <Label htmlFor="name">Full Name</Label>
+          <Label htmlFor="name">Username</Label>
           <Input id="name" {...form.register('name')} className="mt-1.5 rounded-xl" />
           {form.formState.errors.name && (
             <p className="mt-1 text-xs text-[#FF3F7F]">{form.formState.errors.name.message}</p>
@@ -99,35 +102,32 @@ export function AccountProfilePage() {
 
         <div>
           <Label htmlFor="phone">Phone</Label>
-          <Input id="phone" {...form.register('phone')} className="mt-1.5 rounded-xl" />
-          {form.formState.errors.phone && (
-            <p className="mt-1 text-xs text-[#FF3F7F]">{form.formState.errors.phone.message}</p>
-          )}
+          <Input id="phone" {...form.register('phone')} className="mt-1.5 rounded-xl" disabled />
+          <p className="mt-1 text-xs text-[#6B7280]">Phone changes require additional verification</p>
         </div>
 
         <div>
           <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" {...form.register('email')} className="mt-1.5 rounded-xl" />
-          {form.formState.errors.email && (
-            <p className="mt-1 text-xs text-[#FF3F7F]">{form.formState.errors.email.message}</p>
-          )}
+          <Input id="email" type="email" {...form.register('email')} className="mt-1.5 rounded-xl" disabled />
+          <p className="mt-1 text-xs text-[#6B7280]">Email changes require additional verification</p>
         </div>
 
         <div>
           <Label htmlFor="district">District</Label>
           <Input id="district" {...form.register('district')} className="mt-1.5 rounded-xl" />
-          {form.formState.errors.district && (
-            <p className="mt-1 text-xs text-[#FF3F7F]">{form.formState.errors.district.message}</p>
-          )}
         </div>
 
         <div>
           <Label htmlFor="address">Full Address</Label>
           <Input id="address" {...form.register('address')} className="mt-1.5 rounded-xl" />
-          {form.formState.errors.address && (
-            <p className="mt-1 text-xs text-[#FF3F7F]">{form.formState.errors.address.message}</p>
-          )}
         </div>
+
+        {session?.linkStatus !== 'linked' && (
+          <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Profile updates apply to your website account only until historical ERP linking is
+            verified.
+          </p>
+        )}
 
         <Button type="submit" className="rounded-full" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting ? 'Saving…' : 'Save Changes'}

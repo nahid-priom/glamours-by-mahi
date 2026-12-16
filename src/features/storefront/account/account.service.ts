@@ -1,182 +1,424 @@
-import { getStorageItem, setStorageItem, STORAGE_KEYS } from '@/lib/storage'
 import type { OrderStatus } from '@/lib/constants'
-import type { Order } from '@/types'
-import { supabase } from '@/lib/supabase/client'
+import { normalizeBdPhone } from '@/lib/phone-utils'
+import { getPublicEnvConfig } from '@/lib/env/config'
+import { storefrontSupabase } from '@/lib/supabase/client'
 import { cartService } from '../cart.service'
-import type { AccountOrderFilters, AccountSession, AccountStats, SavedAddress } from './account.types'
+import type {
+  AccountOrder,
+  AccountOrderFilters,
+  AccountSession,
+  AccountStats,
+  LookupAuthResult,
+  SavedAddress,
+  AddressLabel,
+} from './account.types'
 
 type UntypedRpc = (
   fn: string,
   args?: Record<string, unknown>,
 ) => PromiseLike<{ data: unknown; error: { message: string } | null }>
 
-const untypedRpc = supabase.rpc.bind(supabase) as unknown as UntypedRpc
+const untypedRpc = storefrontSupabase.rpc.bind(storefrontSupabase) as unknown as UntypedRpc
 
-const IN_PROGRESS: OrderStatus[] = ['New', 'Confirmed', 'Packed', 'Courier Booked', 'Shipped']
+const PENDING_STATUSES = new Set(['new', 'draft', 'pending'])
+const PROCESSING_STATUSES = new Set([
+  'confirmed',
+  'packed',
+  'courier booked',
+  'shipped',
+  'processing',
+  'in_progress',
+])
+const COMPLETED_STATUSES = new Set(['completed', 'delivered'])
+const CANCELLED_STATUSES = new Set(['cancelled', 'voided', 'returned'])
 
-type TrackedSale = {
-  invoice_no: string
-  grand_total: number
-  due_total: number
-  status: string
-  channel: string | null
-  completed_at: string | null
-  customers?: { name: string; phone: string } | null
-}
-
-function mapSaleStatus(status: string): OrderStatus {
-  const s = status.toLowerCase()
-  if (s === 'completed' || s === 'delivered') return 'Delivered'
-  if (s === 'cancelled') return 'Cancelled'
-  if (s === 'returned') return 'Returned'
-  if (s === 'draft') return 'New'
-  return 'Confirmed'
-}
-
-export function getSession(): AccountSession | null {
-  return getStorageItem<AccountSession | null>(STORAGE_KEYS.accountSession, null)
-}
-
-export function saveSession(session: AccountSession): void {
-  setStorageItem(STORAGE_KEYS.accountSession, session)
-}
-
-export function clearSession(): void {
-  localStorage.removeItem(`oms_${STORAGE_KEYS.accountSession}`)
-}
-
-/** Phone-only guest session — no legacy localStorage customer registry. */
-export async function loginByPhone(phone: string): Promise<AccountSession> {
-  const normalized = phone.trim()
-  const session: AccountSession = { phone: normalized, name: 'Customer' }
-  try {
-    const { data } = await untypedRpc('track_online_order', { p_query: normalized })
-    const rows = (data as TrackedSale[] | null) ?? []
-    const name = rows[0]?.customers?.name
-    if (name) session.name = name
-  } catch {
-    /* tracking is best-effort for greeting */
+function mapAccount(row: Record<string, unknown> | null): AccountSession | null {
+  if (!row) return null
+  return {
+    authUserId: String(row.auth_user_id),
+    customerId: (row.customer_id as string | null) ?? null,
+    customerCode: (row.customer_code as string | null) ?? null,
+    linkStatus: (row.link_status as AccountSession['linkStatus']) ?? 'new',
+    provisioningStatus: (row.provisioning_status as AccountSession['provisioningStatus']) ?? 'complete',
+    identityConflict: Boolean(row.identity_conflict),
+    historicalOrdersVisible: Boolean(row.historical_orders_visible),
+    name: String(row.display_name ?? 'Customer'),
+    phone: String(row.phone ?? ''),
+    email: String(row.email ?? ''),
+    address: (row.address as string | undefined) ?? undefined,
+    district: (row.district as string | undefined) ?? undefined,
   }
-  saveSession(session)
-  return session
 }
 
-export async function syncProfile(session: AccountSession): Promise<void> {
-  saveSession(session)
-}
-
-function addressesKey(phone: string): string {
-  return `${STORAGE_KEYS.customerAddresses}_${phone}`
-}
-
-export function getAddresses(phone: string): SavedAddress[] {
-  return getStorageItem<SavedAddress[]>(addressesKey(phone), [])
-}
-
-export function saveAddresses(phone: string, addresses: SavedAddress[]): void {
-  setStorageItem(addressesKey(phone), addresses)
-}
-
-export function addAddress(phone: string, input: Omit<SavedAddress, 'id'>): SavedAddress[] {
-  const list = getAddresses(phone)
-  const id = `addr_${Date.now()}`
-  let next = [...list, { ...input, id }]
-  if (input.isDefault || next.length === 1) {
-    next = next.map((a) => ({ ...a, isDefault: a.id === id }))
+export async function lookupAuthAccount(identifier: string): Promise<LookupAuthResult> {
+  const { data, error } = await untypedRpc('storefront_lookup_auth_account', {
+    p_identifier: identifier.trim(),
+  })
+  if (error) throw error
+  const row = data as LookupAuthResult
+  return {
+    has_account: Boolean(row?.has_account),
+    identifier_kind: row?.identifier_kind === 'email' ? 'email' : 'phone',
   }
-  saveAddresses(phone, next)
-  return next
 }
 
-export function updateAddress(phone: string, id: string, input: Partial<SavedAddress>): SavedAddress[] {
-  let next = getAddresses(phone).map((a) => (a.id === id ? { ...a, ...input, id } : a))
-  if (input.isDefault) {
-    next = next.map((a) => ({ ...a, isDefault: a.id === id }))
+export async function resolveLoginEmail(identifier: string): Promise<string> {
+  const { data, error } = await untypedRpc('resolve_customer_login_email', {
+    p_identifier: identifier.trim(),
+  })
+  if (error) throw error
+  if (!data || typeof data !== 'string') {
+    throw new Error('No website account found for this identifier')
   }
-  saveAddresses(phone, next)
-  return next
+  return data
 }
 
-export function deleteAddress(phone: string, id: string): SavedAddress[] {
-  let next = getAddresses(phone).filter((a) => a.id !== id)
-  if (next.length > 0 && !next.some((a) => a.isDefault)) {
-    next[0] = { ...next[0], isDefault: true }
+export async function loginWithPassword(identifier: string, password: string): Promise<AccountSession> {
+  const email = await resolveLoginEmail(identifier)
+  const { error } = await storefrontSupabase.auth.signInWithPassword({ email, password })
+  if (error) throw error
+  const account = await fetchMyAccount()
+  if (!account) throw new Error('Website account profile not found')
+  if (account.provisioningStatus === 'incomplete') {
+    await resumeProvisioning(account)
   }
-  saveAddresses(phone, next)
-  return next
+  await mergeGuestWishlist()
+  return (await fetchMyAccount()) ?? account
 }
 
-export function getDefaultAddress(phone: string): SavedAddress | null {
-  const list = getAddresses(phone)
-  return list.find((a) => a.isDefault) ?? list[0] ?? null
-}
+export async function registerStorefrontAccount(input: {
+  username: string
+  phone: string
+  email: string
+  password: string
+}): Promise<void> {
+  const phone = normalizeBdPhone(input.phone)
+  if (!phone) throw new Error('Valid Bangladesh phone number is required')
+  if (input.password.length < 6) throw new Error('Password must be at least 6 characters')
 
-/** Orders for account phone via public track_online_order (exact phone match). */
-export async function getOrdersForPhone(phone: string, filters?: AccountOrderFilters): Promise<Order[]> {
-  const { data, error } = await untypedRpc('track_online_order', { p_query: phone.trim() })
+  const { supabaseUrl, supabasePublishableKey } = getPublicEnvConfig()
+  const res = await fetch(`${supabaseUrl}/functions/v1/storefront-register`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${supabasePublishableKey}`,
+      apikey: supabasePublishableKey,
+    },
+    body: JSON.stringify({
+      username: input.username.trim(),
+      phone,
+      email: input.email.trim().toLowerCase(),
+      password: input.password,
+    }),
+  })
+
+  const body = (await res.json().catch(() => ({}))) as {
+    error?: string
+    ok?: boolean
+    provisioning_status?: string
+  }
+
+  if (!res.ok) {
+    throw new Error(body.error || 'Registration failed')
+  }
+
+  const { error } = await storefrontSupabase.auth.signInWithPassword({
+    email: input.email.trim().toLowerCase(),
+    password: input.password,
+  })
   if (error) throw error
 
-  const rows = (data as TrackedSale[] | null) ?? []
-  let result: Order[] = rows.map((row, index) => {
-    const status = mapSaleStatus(row.status)
-    const now = row.completed_at ?? new Date().toISOString()
+  if (body.provisioning_status === 'incomplete') {
+    const session = await fetchMyAccount()
+    if (session) await resumeProvisioning(session)
+  }
+
+  await mergeGuestWishlist()
+}
+
+export async function resumeMyProvisioning(): Promise<AccountSession | null> {
+  const { data, error } = await untypedRpc('resume_my_storefront_provisioning')
+  if (error) throw error
+  return mapAccount(data as Record<string, unknown> | null)
+}
+
+async function resumeProvisioning(_session: AccountSession): Promise<void> {
+  await resumeMyProvisioning()
+}
+
+export async function fetchMyAccount(): Promise<AccountSession | null> {
+  const { data: auth } = await storefrontSupabase.auth.getSession()
+  if (!auth.session) return null
+
+  const { data, error } = await untypedRpc('get_my_storefront_account')
+  if (error) throw error
+  return mapAccount(data as Record<string, unknown> | null)
+}
+
+export async function logoutAccount(): Promise<void> {
+  await storefrontSupabase.auth.signOut({ scope: 'local' })
+}
+
+export async function syncProfile(input: {
+  name: string
+  district?: string
+  address?: string
+}): Promise<AccountSession> {
+  const { data, error } = await untypedRpc('update_my_storefront_profile', {
+    payload: {
+      display_name: input.name,
+      district: input.district,
+      address: input.address,
+    },
+  })
+  if (error) throw error
+  const mapped = mapAccount(data as Record<string, unknown> | null)
+  if (!mapped) throw new Error('Profile update failed')
+  return mapped
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  if (newPassword.length < 6) throw new Error('Password must be at least 6 characters')
+  const account = await fetchMyAccount()
+  if (!account?.email) throw new Error('Not authenticated')
+
+  const { error: reauthError } = await storefrontSupabase.auth.signInWithPassword({
+    email: account.email,
+    password: currentPassword,
+  })
+  if (reauthError) throw new Error('Current password is incorrect')
+
+  const { error } = await storefrontSupabase.auth.updateUser({ password: newPassword })
+  if (error) throw error
+}
+
+export async function getMyOrders(filters?: AccountOrderFilters): Promise<AccountOrder[]> {
+  const { data, error } = await untypedRpc('get_my_storefront_orders')
+  if (error) throw error
+
+  const rows = (data as Array<Record<string, unknown>> | null) ?? []
+  let result: AccountOrder[] = rows.map((row) => {
+    const itemsRaw = (row.items as Array<Record<string, unknown>> | null) ?? []
     return {
-      id: row.invoice_no || `track-${index}`,
-      order_id: row.invoice_no,
-      store_id: 'storefront',
-      store_name: 'Glamourous by Mahi',
-      customer_name: row.customers?.name ?? 'Customer',
-      customer_phone: row.customers?.phone ?? phone,
-      delivery_address: '',
-      product_name: 'Online order',
-      quantity: 1,
-      cod_amount: Number(row.grand_total ?? 0),
-      status,
-      fraud_level: 'SAFE',
-      fraud_score: 0,
-      payment_status: Number(row.due_total ?? 0) > 0 ? 'pending' : 'collected',
-      created_at: now,
-      updated_at: now,
-    } as unknown as Order
+      id: String(row.id),
+      invoiceNo: String(row.invoice_no ?? ''),
+      status: String(row.status ?? ''),
+      fulfilmentStatus: (row.fulfilment_status as string | null) ?? null,
+      paymentStatus: (row.payment_status as string | null) ?? null,
+      grandTotal: Number(row.grand_total ?? 0),
+      dueTotal: Number(row.due_total ?? 0),
+      discount: Number(row.discount ?? 0),
+      shipping: Number(row.shipping ?? 0),
+      deliveryAddress: (row.delivery_address as string | null) ?? null,
+      deliveryDistrict: (row.delivery_district as string | null) ?? null,
+      createdAt: String(row.created_at ?? new Date().toISOString()),
+      completedAt: (row.completed_at as string | null) ?? null,
+      items: itemsRaw.map((it) => ({
+        saleItemId: String(it.sale_item_id ?? ''),
+        variantId: String(it.variant_id ?? ''),
+        qty: Number(it.qty ?? 0),
+        unitPrice: Number(it.unit_price ?? 0),
+        lineTotal: Number(it.line_total ?? 0),
+        productName: String(it.product_name ?? 'Product'),
+        imageUrl: (it.image_url as string | null) ?? null,
+      })),
+    }
   })
 
   if (filters?.search?.trim()) {
     const q = filters.search.trim().toLowerCase()
     result = result.filter(
       (o) =>
-        o.order_id.toLowerCase().includes(q) ||
-        o.product_name.toLowerCase().includes(q) ||
-        (o.tracking_id?.toLowerCase().includes(q) ?? false),
+        o.invoiceNo.toLowerCase().includes(q) ||
+        o.items.some((i) => i.productName.toLowerCase().includes(q)),
     )
   }
 
   if (filters?.status && filters.status !== 'all') {
-    result = result.filter((o) => o.status === filters.status)
+    result = result.filter((o) => mapUiStatus(o) === filters.status)
   }
 
-  return result.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+  return result
 }
 
-export function computeStats(orders: Order[], wishlistCount: number): AccountStats {
-  const delivered = orders.filter((o) => o.status === 'Delivered').length
-  const returned = orders.filter((o) => o.status === 'Returned' || o.status === 'Cancelled').length
-  const inProgress = orders.filter((o) => IN_PROGRESS.includes(o.status)).length
+export function mapUiStatus(order: AccountOrder): OrderStatus {
+  const s = `${order.fulfilmentStatus ?? ''} ${order.status}`.toLowerCase()
+  if (CANCELLED_STATUSES.has(order.status.toLowerCase()) || s.includes('return')) return 'Returned'
+  if (s.includes('cancel') || s.includes('void')) return 'Cancelled'
+  if (COMPLETED_STATUSES.has(order.status.toLowerCase()) || s.includes('deliver')) return 'Delivered'
+  if (s.includes('ship')) return 'Shipped'
+  if (s.includes('courier')) return 'Courier Booked'
+  if (s.includes('pack')) return 'Packed'
+  if (s.includes('confirm')) return 'Confirmed'
+  return 'New'
+}
+
+export function computeStats(orders: AccountOrder[], wishlistCount: number): AccountStats {
+  let pending = 0
+  let processing = 0
+  let completed = 0
+  let cancelled = 0
+
+  for (const order of orders) {
+    const status = order.status.toLowerCase()
+    const fulfilment = (order.fulfilmentStatus ?? '').toLowerCase()
+    const combined = `${status} ${fulfilment}`
+    if (CANCELLED_STATUSES.has(status) || combined.includes('cancel') || combined.includes('return')) {
+      cancelled += 1
+    } else if (COMPLETED_STATUSES.has(status) || combined.includes('deliver')) {
+      completed += 1
+    } else if (PENDING_STATUSES.has(status) || PENDING_STATUSES.has(fulfilment) || fulfilment === '') {
+      pending += 1
+    } else if (
+      PROCESSING_STATUSES.has(status) ||
+      PROCESSING_STATUSES.has(fulfilment) ||
+      [...PROCESSING_STATUSES].some((x) => combined.includes(x))
+    ) {
+      processing += 1
+    } else {
+      pending += 1
+    }
+  }
+
   const totalSpent = orders
-    .filter((o) => o.status === 'Delivered')
-    .reduce((sum, o) => sum + o.cod_amount, 0)
+    .filter((o) => COMPLETED_STATUSES.has(o.status.toLowerCase()))
+    .reduce((sum, o) => sum + o.grandTotal, 0)
 
   return {
     totalOrders: orders.length,
-    delivered,
-    inProgress,
-    returned,
+    pending,
+    processing,
+    completed,
+    cancelled,
+    delivered: completed,
+    inProgress: pending + processing,
+    returned: cancelled,
     totalSpent,
     wishlistCount,
   }
 }
 
-export function getWishlistCount(): number {
-  return cartService.getWishlist().length
+/** Guest checkout prefill helpers — local only, not auth. */
+const GUEST_PREFILL_KEY = 'oms_guest_checkout_prefill'
+
+export function getGuestPrefill(): Partial<AccountSession> | null {
+  try {
+    const raw = localStorage.getItem(GUEST_PREFILL_KEY)
+    return raw ? (JSON.parse(raw) as Partial<AccountSession>) : null
+  } catch {
+    return null
+  }
+}
+
+export function saveGuestPrefill(session: {
+  phone: string
+  name: string
+  email?: string
+  address?: string
+  district?: string
+  delivery_area?: string
+}): void {
+  localStorage.setItem(GUEST_PREFILL_KEY, JSON.stringify(session))
+}
+
+function mapAddresses(data: unknown): SavedAddress[] {
+  const rows = (data as Array<Record<string, unknown>> | null) ?? []
+  return rows.map((row) => ({
+    id: String(row.id),
+    fullName: String(row.fullName ?? row.full_name ?? ''),
+    phone: String(row.phone ?? ''),
+    district: String(row.district ?? ''),
+    area: String(row.area ?? ''),
+    address: String(row.address ?? ''),
+    label: (row.label as AddressLabel) ?? 'Other',
+    isDefault: Boolean(row.isDefault ?? row.is_default),
+  }))
+}
+
+export async function listAddresses(): Promise<SavedAddress[]> {
+  const { data, error } = await untypedRpc('list_my_storefront_addresses')
+  if (error) throw error
+  return mapAddresses(data)
+}
+
+export async function addAddress(input: Omit<SavedAddress, 'id'>): Promise<SavedAddress[]> {
+  const { data, error } = await untypedRpc('upsert_my_storefront_address', {
+    payload: {
+      fullName: input.fullName,
+      phone: input.phone,
+      district: input.district,
+      area: input.area,
+      address: input.address,
+      label: input.label,
+      isDefault: input.isDefault,
+    },
+  })
+  if (error) throw error
+  return mapAddresses(data)
+}
+
+export async function updateAddress(
+  id: string,
+  input: Partial<SavedAddress>,
+): Promise<SavedAddress[]> {
+  const { data, error } = await untypedRpc('upsert_my_storefront_address', {
+    payload: {
+      id,
+      fullName: input.fullName,
+      phone: input.phone,
+      district: input.district,
+      area: input.area,
+      address: input.address,
+      label: input.label,
+      isDefault: input.isDefault,
+    },
+  })
+  if (error) throw error
+  return mapAddresses(data)
+}
+
+export async function deleteAddress(id: string): Promise<SavedAddress[]> {
+  const { data, error } = await untypedRpc('delete_my_storefront_address', { p_id: id })
+  if (error) throw error
+  return mapAddresses(data)
+}
+
+export async function getDefaultAddress(): Promise<SavedAddress | null> {
+  const list = await listAddresses()
+  return list.find((a) => a.isDefault) ?? list[0] ?? null
+}
+
+export async function fetchWishlistProductIds(): Promise<string[]> {
+  const { data, error } = await untypedRpc('list_my_wishlist_product_ids')
+  if (error) throw error
+  if (Array.isArray(data)) return data.map(String).filter(Boolean)
+  // Some PostgREST paths wrap scalar/array oddly
+  if (data && typeof data === 'object' && Array.isArray((data as { ids?: unknown }).ids)) {
+    return ((data as { ids: unknown[] }).ids).map(String).filter(Boolean)
+  }
+  return []
+}
+
+export async function addWishlistProduct(productId: string): Promise<void> {
+  const { error } = await untypedRpc('add_my_wishlist_product', { p_product_id: productId })
+  if (error) throw error
+}
+
+export async function removeWishlistProduct(productId: string): Promise<void> {
+  const { error } = await untypedRpc('remove_my_wishlist_product', { p_product_id: productId })
+  if (error) throw error
+}
+
+async function mergeGuestWishlist(): Promise<void> {
+  const guest = cartService.getWishlist()
+  if (guest.length === 0) return
+  for (const item of guest) {
+    try {
+      await addWishlistProduct(item.productId)
+    } catch {
+      /* ignore merge conflicts */
+    }
+  }
 }
 
 export function profileCompletion(session: AccountSession | null): number {
@@ -193,4 +435,21 @@ export function getInitials(name: string): string {
     .slice(0, 2)
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('')
+}
+
+/** @deprecated Legacy phone-only guest login removed. */
+export async function loginByPhone(_phone: string): Promise<AccountSession> {
+  throw new Error('Guest phone login is no longer supported. Please register or sign in.')
+}
+
+export function getSession(): AccountSession | null {
+  return null
+}
+
+export function saveSession(_session: AccountSession): void {
+  /* no-op: auth session is Supabase-managed */
+}
+
+export function clearSession(): void {
+  /* no-op */
 }

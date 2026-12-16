@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase/client'
+import { storefrontSupabase, supabase } from '@/lib/supabase/client'
 import { brandConfig } from '@/config/brand'
 import { resolveStorefrontOrgId } from '@/features/storefront/repositories/storefront-catalog.repository'
 import { validateProductImageFile } from '@/features/products/repositories/catalog.repository'
@@ -230,7 +230,7 @@ export async function uploadNavbarLinkIcon(linkId: string, file: File): Promise<
   const path = `${orgId}/navbar/${linkId}/${safeName}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600',
+    cacheControl: '31536000',
     upsert: false,
     contentType: file.type || 'image/jpeg',
   })
@@ -240,9 +240,10 @@ export async function uploadNavbarLinkIcon(linkId: string, file: File): Promise<
 }
 
 export async function fetchPublicNavbarSettings(): Promise<PublicNavbarSettings> {
+  const publicDb = storefrontSupabase as typeof db
   try {
     const orgId = await resolveStorefrontOrgId()
-    const { data, error } = await db
+    const { data, error } = await publicDb
       .from('website_navbar_settings')
       .select(
         'location_text, phone, facebook_url, instagram_url, youtube_url, tiktok_url, menu_category_ids, nav_links',

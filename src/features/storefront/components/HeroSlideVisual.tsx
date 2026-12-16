@@ -8,6 +8,9 @@ import type { HeroSlideRow, PublicHeroSlide } from '@/features/website-settings/
 export type HeroSlideViewModel = {
   id: string
   src: string
+  /** Optional responsive sources — browser picks one via <picture>, never both downloads. */
+  mobileSrc?: string | null
+  tabletSrc?: string | null
   alt: string
   position: string
   eyebrow: string
@@ -88,6 +91,8 @@ export function mapPublicHeroSlideToView(slide: PublicHeroSlide): HeroSlideViewM
   return {
     id: slide.id,
     src: slide.desktop_image_url || '',
+    mobileSrc: slide.mobile_image_url || null,
+    tabletSrc: slide.tablet_image_url || null,
     alt: slide.image_alt || slide.heading || 'Promotional banner',
     position: heroSlideObjectPosition(slide),
     eyebrow: slide.eyebrow ?? '',
@@ -116,6 +121,12 @@ export function mapHeroSlideRowToView(slide: HeroSlideRow): HeroSlideViewModel {
   return {
     id: slide.id,
     src: heroService.mediaUrl(slide.desktop_image_path) || '',
+    mobileSrc: slide.mobile_image_path
+      ? heroService.mediaUrl(slide.mobile_image_path)
+      : null,
+    tabletSrc: slide.tablet_image_path
+      ? heroService.mediaUrl(slide.tablet_image_path)
+      : null,
     alt: slide.image_alt || slide.heading || 'Promotional banner',
     position: heroSlideObjectPosition(slide),
     eyebrow: slide.eyebrow ?? '',
@@ -253,16 +264,26 @@ export function HeroSlideVisual({
   className?: string
 }) {
   const media = slide.src ? (
-    <img
-      src={slide.src}
-      alt={slide.alt}
-      className="absolute inset-0 h-full w-full object-cover"
-      style={{ objectPosition: slide.position }}
-      loading={priority ? 'eager' : 'lazy'}
-      fetchPriority={priority ? 'high' : 'auto'}
-      decoding="async"
-      draggable={false}
-    />
+    <picture className="absolute inset-0 block h-full w-full">
+      {slide.mobileSrc ? (
+        <source media="(max-width: 639px)" srcSet={slide.mobileSrc} />
+      ) : null}
+      {slide.tabletSrc ? (
+        <source media="(max-width: 1023px)" srcSet={slide.tabletSrc} />
+      ) : null}
+      <img
+        src={slide.src}
+        alt={slide.alt}
+        className="h-full w-full object-cover"
+        style={{ objectPosition: slide.position }}
+        loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
+        decoding={priority ? 'sync' : 'async'}
+        draggable={false}
+        width={1440}
+        height={640}
+      />
+    </picture>
   ) : (
     <div className="absolute inset-0 flex items-center justify-center bg-[#4A0E1A] text-sm text-white/70">
       Upload a cover image

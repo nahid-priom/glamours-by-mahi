@@ -65,10 +65,19 @@ export function ProductGrid({
 
   const resolvedVariant = cardVariant ?? (viewMode === 'large' ? 'large' : 'default')
 
+  // First row stays eager so shop/category LCP-adjacent cards paint with real images.
+  const eagerCount = viewMode === 'large' ? 4 : 6
+
   return (
     <div className={cn('grid items-stretch gap-3', gridClasses[viewMode])}>
-      {products.map((product) => (
-        <ProductCard key={product.id} product={product} variant={resolvedVariant} className="h-full" />
+      {products.map((product, index) => (
+        <ProductCard
+          key={product.id}
+          product={product}
+          variant={resolvedVariant}
+          className="h-full"
+          imageLoading={index < eagerCount ? 'eager' : 'lazy'}
+        />
       ))}
     </div>
   )

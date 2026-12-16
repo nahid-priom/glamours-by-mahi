@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase/client'
+import { storefrontSupabase, supabase } from '@/lib/supabase/client'
 import { resolveStorefrontOrgId } from '@/features/storefront/repositories/storefront-catalog.repository'
 import {
   DEFAULT_PRODUCT_BADGES,
@@ -523,9 +523,10 @@ export async function saveHomepageSettings(
 }
 
 export async function fetchPublicHomepageSettings(): Promise<PublicHomepageSettings> {
+  const publicDb = storefrontSupabase as typeof db
   try {
     const orgId = await resolveStorefrontOrgId()
-    const full = await db
+    const full = await publicDb
       .from('website_homepage_settings')
       .select(
         'categories_enabled, categories_title, category_ids, best_selling_enabled, best_selling_title, best_selling_description, best_selling_product_ids, new_arrivals_enabled, new_arrivals_title, new_arrivals_description, new_arrivals_product_ids, trending_enabled, trending_title, trending_description, trending_product_ids, featured_enabled, featured_title, featured_description, featured_product_ids, promo_banner_enabled, promo_banners, promo_banner_desktop_path, promo_banner_mobile_path, promo_banner_link_url, promo_banner_alt, flash_enabled, flash_title, flash_subtitle, flash_ends_at, flash_link_url, custom_sections, shop_by_style_enabled, shop_by_styles, beauty_guide_enabled, beauty_guides, customer_talk, product_badge_definitions, product_badge_assignments, organization_id',
@@ -540,7 +541,7 @@ export async function fetchPublicHomepageSettings(): Promise<PublicHomepageSetti
     }
 
     // customer_talk migration not applied yet
-    const legacy = await db
+    const legacy = await publicDb
       .from('website_homepage_settings')
       .select(
         'categories_enabled, categories_title, category_ids, best_selling_enabled, best_selling_title, best_selling_description, best_selling_product_ids, new_arrivals_enabled, new_arrivals_title, new_arrivals_description, new_arrivals_product_ids, trending_enabled, trending_title, trending_description, trending_product_ids, featured_enabled, featured_title, featured_description, featured_product_ids, promo_banner_enabled, promo_banners, promo_banner_desktop_path, promo_banner_mobile_path, promo_banner_link_url, promo_banner_alt, flash_enabled, flash_title, flash_subtitle, flash_ends_at, flash_link_url, custom_sections, shop_by_style_enabled, shop_by_styles, beauty_guide_enabled, beauty_guides, product_badge_definitions, product_badge_assignments, organization_id',
@@ -575,7 +576,7 @@ export async function uploadShopByStyleImage(
   const path = `${orgId}/shop-by-style/${safeId}/${Date.now()}.${ext}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600',
+    cacheControl: '31536000',
     upsert: false,
     contentType: file.type,
   })
@@ -601,7 +602,7 @@ export async function uploadBeautyGuideImage(
   const path = `${orgId}/beauty-guide/${safeId}/${Date.now()}.${ext}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600',
+    cacheControl: '31536000',
     upsert: false,
     contentType: file.type,
   })
@@ -628,7 +629,7 @@ export async function uploadPromoBannerImage(
   const path = `${orgId}/promo-banner/${safeId}/${kind}-${Date.now()}.${ext}`
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    cacheControl: '3600',
+    cacheControl: '31536000',
     upsert: false,
     contentType: file.type,
   })

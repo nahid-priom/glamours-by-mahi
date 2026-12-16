@@ -52,8 +52,15 @@ export function ProductInfoPanel({
   const variant = selection.selectedVariant
   const stock = variant ? variant.stock : getDisplayStock(product)
   const outOfStock = stock <= 0
-  const discount = getDiscountPercent(product)
   const displayPrice = variant?.sellingPrice ?? getDisplayPrice(product)
+  const originalPrice =
+    variant?.compareAtPrice != null && variant.compareAtPrice > displayPrice
+      ? variant.compareAtPrice
+      : getOriginalPrice(product)
+  const onSale = originalPrice > displayPrice && displayPrice > 0
+  const discount = onSale
+    ? Math.round(((originalPrice - displayPrice) / originalPrice) * 100)
+    : getDiscountPercent(product)
 
   return (
     <div className="space-y-8">
@@ -79,20 +86,20 @@ export function ProductInfoPanel({
 
         <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="text-3xl font-bold text-[var(--sf-ink)]">{formatBDT(displayPrice)}</span>
-          {product.onSale && product.salePrice && (
+          {onSale && discount > 0 ? (
             <>
               <span className="text-base text-[var(--sf-muted)] line-through">
-                {formatBDT(getOriginalPrice(product))}
+                {formatBDT(originalPrice)}
               </span>
               <span className="rounded-full bg-[var(--sf-primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--sf-primary)]">
                 {discount}% OFF
               </span>
             </>
-          )}
+          ) : null}
         </div>
 
         <p className={cn('mt-3 text-sm font-medium', outOfStock ? 'text-[#FF3F7F]' : 'text-green-600')}>
-          {outOfStock ? 'Out of stock' : 'In stock'}
+          {outOfStock ? 'Currently Unavailable' : 'In stock'}
         </p>
       </div>
 

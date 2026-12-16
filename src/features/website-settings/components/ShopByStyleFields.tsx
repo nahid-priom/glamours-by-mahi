@@ -15,9 +15,9 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { ShowHideButton } from './ShowHideButton'
 import {
-  listProducts,
-  listProductsByIds,
-} from '@/features/products/repositories/catalog.repository'
+  listHomepageSelectableProducts,
+  listHomepageSelectedProductsByIds,
+} from '../repositories/homepage-selectable-products'
 import { homepageService } from '../services/homepage.service'
 import {
   createEmptyShopByStyle,
@@ -43,10 +43,10 @@ export function ShopByStyleFields({
   const { data: productsPage, isLoading: productsLoading } = useQuery({
     queryKey: ['website', 'shop-by-style-products', active?.id, search],
     queryFn: () =>
-      listProducts({
+      listHomepageSelectableProducts({
         pageSize: 80,
-        activeOnly: true,
         search: search.trim() || undefined,
+        sort: 'name',
       }),
     enabled: Boolean(active),
   })
@@ -58,7 +58,7 @@ export function ShopByStyleFields({
 
   const { data: selectedProducts = [] } = useQuery({
     queryKey: ['website', 'shop-by-style-selected', selectedIdsForLookup],
-    queryFn: () => listProductsByIds(selectedIdsForLookup),
+    queryFn: () => listHomepageSelectedProductsByIds(selectedIdsForLookup),
     enabled: selectedIdsForLookup.length > 0,
   })
 
@@ -127,7 +127,10 @@ export function ShopByStyleFields({
     setUploadError(null)
     setUploading(true)
     try {
-      const path = await homepageService.uploadShopByStyleImage(file, style.id)
+      const { optimizePublicImageFile } = await import('@/lib/images/optimize-public-image')
+      const optimized = await optimizePublicImageFile(file, 'collection')
+      const path = await homepageService.uploadShopByStyleImage(optimized.file, style.id)
+      URL.revokeObjectURL(optimized.previewUrl)
       if (style.imagePath) {
         try {
           await homepageService.removeShopByStyleImage(style.imagePath)

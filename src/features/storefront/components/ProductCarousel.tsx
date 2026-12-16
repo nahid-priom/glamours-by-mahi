@@ -10,7 +10,11 @@ interface ProductCarouselProps {
   subtitle?: string
   autoScroll?: boolean
   cardClassName?: string
+  /** Eager-load the first N card images (never fetchPriority=high — hero owns LCP). */
+  eagerImageCount?: number
 }
+
+const GAP_PX = 16
 
 /** How many full cards fit at each breakpoint (no half-cut card). */
 function cardsPerView(width: number) {
@@ -27,6 +31,7 @@ export function ProductCarousel({
   subtitle,
   autoScroll = false,
   cardClassName,
+  eagerImageCount = 0,
 }: ProductCarouselProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
@@ -42,16 +47,39 @@ export function ProductCarousel({
     setCanNext(el.scrollLeft < max - 4)
   }, [])
 
+  const measurePerView = useCallback(() => {
+    const w = trackRef.current?.clientWidth ?? 0
+    const next = cardsPerView(w > 0 ? w : window.innerWidth)
+    setPerView((prev) => (prev === next ? prev : next))
+    requestAnimationFrame(() => {
+      const el = scrollRef.current
+      if (!el) return
+      // Keep scroll aligned to whole cards after width / perView changes
+      const card = el.querySelector<HTMLElement>('[data-carousel-card]')
+      if (card) {
+        const step = card.offsetWidth + GAP_PX
+        if (step > 0) {
+          const aligned = Math.round(el.scrollLeft / step) * step
+          if (Math.abs(aligned - el.scrollLeft) > 1) {
+            el.scrollLeft = Math.min(aligned, Math.max(0, el.scrollWidth - el.clientWidth))
+          }
+        }
+      }
+      updateScrollState()
+    })
+  }, [updateScrollState])
+
   useEffect(() => {
-    const measure = () => {
-      const w = trackRef.current?.clientWidth ?? window.innerWidth
-      setPerView(cardsPerView(w))
-      requestAnimationFrame(updateScrollState)
+    measurePerView()
+    const track = trackRef.current
+    if (!track || typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measurePerView)
+      return () => window.removeEventListener('resize', measurePerView)
     }
-    measure()
-    window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
-  }, [updateScrollState, products.length])
+    const ro = new ResizeObserver(() => measurePerView())
+    ro.observe(track)
+    return () => ro.disconnect()
+  }, [measurePerView, products.length])
 
   useEffect(() => {
     const el = scrollRef.current
@@ -70,7 +98,7 @@ export function ProductCarousel({
         el.scrollTo({ left: 0, behavior: 'smooth' })
       } else {
         const card = el.querySelector<HTMLElement>('[data-carousel-card]')
-        const step = card ? card.offsetWidth + 16 : el.clientWidth * 0.85
+        const step = card ? card.offsetWidth + GAP_PX : el.clientWidth * 0.85
         el.scrollBy({ left: step, behavior: 'smooth' })
       }
     }, 4000)
@@ -81,13 +109,11 @@ export function ProductCarousel({
     const el = scrollRef.current
     if (!el) return
     const card = el.querySelector<HTMLElement>('[data-carousel-card]')
-    const step = card ? card.offsetWidth + 16 : el.clientWidth * 0.85
+    const step = card ? card.offsetWidth + GAP_PX : el.clientWidth * 0.85
     el.scrollBy({ left: dir * step, behavior: 'smooth' })
   }
 
   if (products.length === 0) return null
-
-  const gapPx = 16
 
   return (
     <div>
@@ -122,19 +148,23 @@ export function ProductCarousel({
           <div
             ref={scrollRef}
             className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth pb-1 scrollbar-hide [-webkit-overflow-scrolling:touch]"
-            style={{ gap: gapPx }}
+            style={{ gap: GAP_PX }}
           >
-            {products.map((p) => (
+            {products.map((p, index) => (
               <div
                 key={p.id}
                 data-carousel-card
                 className={cn('shrink-0 snap-start', cardClassName)}
                 style={{
                   // Exact fit: N full cards + (N-1) gaps — never a half-cut card
-                  width: `calc((100% - ${(perView - 1) * gapPx}px) / ${perView})`,
+                  width: `calc((100% - ${(perView - 1) * GAP_PX}px) / ${perView})`,
                 }}
               >
-                <ProductCard product={p} className="h-full w-full" />
+                <ProductCard
+                  product={p}
+                  className="h-full w-full"
+                  imageLoading={index < eagerImageCount ? 'eager' : 'lazy'}
+                />
               </div>
             ))}
           </div>

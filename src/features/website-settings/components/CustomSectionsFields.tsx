@@ -13,9 +13,9 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { ShowHideButton } from './ShowHideButton'
 import {
-  listProducts,
-  listProductsByIds,
-} from '@/features/products/repositories/catalog.repository'
+  listHomepageSelectableProducts,
+  listHomepageSelectedProductsByIds,
+} from '../repositories/homepage-selectable-products'
 import {
   createEmptyCustomSection,
   type CustomHomepageSection,
@@ -48,11 +48,11 @@ export function CustomSectionsFields({
       search,
     ],
     queryFn: () =>
-      listProducts({
+      listHomepageSelectableProducts({
         pageSize: 80,
-        activeOnly: true,
         search: search.trim() || undefined,
         categoryId: active?.categoryId || undefined,
+        sort: 'name',
       }),
     enabled: Boolean(active),
   })
@@ -63,7 +63,7 @@ export function CustomSectionsFields({
 
   const { data: selectedProducts = [] } = useQuery({
     queryKey: ['website', 'custom-section-selected', selectedIdsForLookup],
-    queryFn: () => listProductsByIds(selectedIdsForLookup),
+    queryFn: () => listHomepageSelectedProductsByIds(selectedIdsForLookup),
     enabled: selectedIdsForLookup.length > 0,
   })
 
@@ -307,7 +307,7 @@ export function CustomSectionsFields({
                       <div className="mt-3 max-h-72 space-y-1.5 overflow-y-auto rounded-xl border border-[var(--sf-border)] p-2">
                         {(productsPage?.items ?? []).length === 0 ? (
                           <p className="p-3 text-sm text-[var(--sf-muted)]">
-                            No products found in this category.
+                            No HQ in-stock website products found in this category.
                           </p>
                         ) : (
                           (productsPage?.items ?? []).map((product) => {
@@ -364,10 +364,10 @@ export function CustomSectionsFields({
                                     'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold',
                                     stock > 0
                                       ? 'bg-emerald-50 text-emerald-700'
-                                      : 'bg-rose-50 text-rose-700',
+                                      : 'bg-amber-50 text-amber-800',
                                   )}
                                 >
-                                  Stock {stock}
+                                  Active · {stock > 0 ? 'In Stock' : 'Out of Stock'}
                                 </span>
                               </button>
                             )

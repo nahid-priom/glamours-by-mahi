@@ -193,6 +193,11 @@ export const cartService = {
     return loadWishlist()
   },
 
+  /** Replace local wishlist mirror (used after account sync). */
+  replaceWishlist(items: WishlistItem[]): WishlistItem[] {
+    return saveWishlist(items)
+  },
+
   toggleWishlist(productId: string, slug: string): WishlistItem[] {
     const list = loadWishlist()
     const exists = list.find((w) => w.productId === productId)
@@ -205,4 +210,12 @@ export const cartService = {
   isWishlisted(productId: string): boolean {
     return loadWishlist().some((w) => w.productId === productId)
   },
+}
+
+/** Same-tab CartProvider refresh (storage events only fire cross-tab). */
+export const WISHLIST_UPDATED_EVENT = 'ggbm:wishlist-updated'
+
+export function notifyWishlistUpdated(): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent(WISHLIST_UPDATED_EVENT))
 }

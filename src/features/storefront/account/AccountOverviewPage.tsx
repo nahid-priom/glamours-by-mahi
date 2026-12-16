@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import {
-  Banknote,
   Heart,
   MapPin,
   Package,
@@ -15,7 +14,12 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { useCart } from '../cart.context'
 import { useAccount } from './account.context'
 import { AccountStatCard } from './AccountStatCard'
-import { computeStats, getDefaultAddress, getOrdersForPhone } from './account.service'
+import {
+  computeStats,
+  getDefaultAddress,
+  getMyOrders,
+  mapUiStatus,
+} from './account.service'
 import { ProductCard } from '../components/ProductCard'
 import { storefrontService } from '../storefront.service'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -23,12 +27,17 @@ import { Skeleton } from '@/components/ui/skeleton'
 export function AccountOverviewPage() {
   const { session } = useAccount()
   const { wishlistIds } = useCart()
-  const phone = session?.phone ?? ''
 
   const { data: orders = [], isLoading } = useQuery({
-    queryKey: ['account', 'orders', phone],
-    queryFn: () => getOrdersForPhone(phone),
-    enabled: phone.length >= 11,
+    queryKey: ['account', 'orders', session?.authUserId],
+    queryFn: () => getMyOrders(),
+    enabled: Boolean(session?.authUserId),
+  })
+
+  const { data: defaultAddress } = useQuery({
+    queryKey: ['account', 'default-address', session?.authUserId],
+    queryFn: () => getDefaultAddress(),
+    enabled: Boolean(session?.authUserId),
   })
 
   const wishlistIdList = [...wishlistIds]
@@ -39,7 +48,6 @@ export function AccountOverviewPage() {
   })
 
   const stats = computeStats(orders, wishlistIds.size)
-  const defaultAddress = phone ? getDefaultAddress(phone) : null
   const recentOrders = orders.slice(0, 3)
   const firstName = session?.name?.split(' ')[0] ?? 'there'
 
@@ -61,19 +69,31 @@ export function AccountOverviewPage() {
       <div className="rounded-3xl border border-[#22171C]/8 bg-white p-6 shadow-sm sm:p-8">
         <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#FF3F7F]">Dashboard</p>
         <h2 className="mt-2 font-serif text-2xl text-[#22171C] sm:text-3xl">
-          Welcome back, {firstName} 👋
+          Welcome back, {firstName}
         </h2>
         <p className="mt-2 text-sm text-[#6B7280]">
           Track deliveries, manage your profile, and shop your saved favourites.
         </p>
+        {session?.linkStatus === 'pending_historical' && (
+          <p className="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Historical ERP orders stay hidden until ownership is verified (Phone OTP provider not
+            configured). New website orders will still appear here.
+          </p>
+        )}
+        {session?.identityConflict && (
+          <p className="mt-3 rounded-2xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-900">
+            Phone and email match different ERP customers. Records were not merged. Support can help
+            resolve this securely.
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <AccountStatCard icon={Package} value={stats.totalOrders} label="Total Orders" />
-        <AccountStatCard icon={PackageCheck} value={stats.delivered} label="Delivered" tone="green" />
-        <AccountStatCard icon={Truck} value={stats.inProgress} label="In Progress" tone="blue" />
-        <AccountStatCard icon={RotateCcw} value={stats.returned} label="Returned" tone="amber" />
-        <AccountStatCard icon={Banknote} value={formatBDT(stats.totalSpent)} label="Total Spent" tone="rose" />
+        <AccountStatCard icon={Truck} value={stats.pending} label="Pending" tone="blue" />
+        <AccountStatCard icon={Truck} value={stats.processing} label="Processing" tone="amber" />
+        <AccountStatCard icon={PackageCheck} value={stats.completed} label="Completed" tone="green" />
+        <AccountStatCard icon={RotateCcw} value={stats.cancelled} label="Cancelled" tone="amber" />
         <AccountStatCard icon={Heart} value={stats.wishlistCount} label="Wishlist Items" tone="rose" />
       </div>
 
@@ -89,22 +109,26 @@ export function AccountOverviewPage() {
             <p className="mt-4 text-sm text-[#6B7280]">No orders yet. Start shopping to see them here.</p>
           ) : (
             <ul className="mt-4 space-y-3">
-              {recentOrders.map((order) => (
-                <li
-                  key={order.id}
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-[#22171C]/6 bg-[#FFF9FB]/50 p-3"
-                >
-                  <div className="min-w-0">
-                    <p className="font-mono text-xs font-semibold text-[#22171C]">{order.order_id}</p>
-                    <p className="mt-0.5 truncate text-sm text-[#6B7280]">{order.product_name}</p>
-                    <p className="mt-1 text-[10px] text-[#6B7280]">{formatDateShort(order.created_at)}</p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <StatusBadge status={order.status} />
-                    <p className="mt-1 text-sm font-semibold">{formatBDT(order.cod_amount)}</p>
-                  </div>
-                </li>
-              ))}
+              {recentOrders.map((order) => {
+                const uiStatus = mapUiStatus(order)
+                const productName = order.items[0]?.productName ?? 'Online order'
+                return (
+                  <li
+                    key={order.id}
+                    className="flex items-start justify-between gap-3 rounded-2xl border border-[#22171C]/6 bg-[#FFF9FB]/50 p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-[#22171C]">{order.invoiceNo}</p>
+                      <p className="mt-0.5 truncate text-sm text-[#6B7280]">{productName}</p>
+                      <p className="mt-1 text-[10px] text-[#6B7280]">{formatDateShort(order.createdAt)}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <StatusBadge status={uiStatus} />
+                      <p className="mt-1 text-sm font-semibold">{formatBDT(order.grandTotal)}</p>
+                    </div>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </section>

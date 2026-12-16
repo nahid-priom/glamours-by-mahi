@@ -47,6 +47,7 @@ import {
 } from '../../repositories/catalog.repository'
 import { ProductImageUploader } from '../ProductImageUploader'
 import { ProductStatusBadge } from '../ProductStatusBadge'
+import { WebsiteDiscountCard } from '../WebsiteDiscountCard'
 import { invalidateStorefrontCache } from '@/features/storefront/storefront.service'
 import { ProductEntryModeCards } from './ProductEntryModeCards'
 import { ProductWizardStepper } from './ProductWizardStepper'
@@ -952,37 +953,52 @@ export function ProductCreateWizard({
           ) : null}
 
           {step === 'stock' ? (
-            isEdit ? (
-              <div className="space-y-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2]/60 p-4">
-                <p className="text-sm text-[#9F1239]">
-                  Current on-hand:{' '}
-                  <span className="font-semibold tabular-nums">
-                    {existingVariants.reduce((s, v) => s + Number(v.stockQty ?? 0), 0)} pcs
-                  </span>
-                </p>
-                <p className="text-sm text-[#6B7280]">
-                  Opening stock is create-only. Adjust inventory through the inventory module so ledger
-                  SSOT stays intact.
-                </p>
-                <Button variant="outline" size="sm" asChild>
-                  <Link to="/inventory/adjustments">Open inventory adjustments</Link>
-                </Button>
-              </div>
-            ) : (
-              <BranchStockMatrix
-                variants={stockVariants}
-                rows={stockRows}
-                onRowsChange={setStockRows}
-                defaultBranchId={activeBranchId ?? undefined}
-                requiresExpiry={form.productKind === 'cosmetics'}
-                batchNumber={batchNumber}
-                expiresAt={expiresAt}
-                onBatchChange={(b, e) => {
-                  setBatchNumber(b)
-                  setExpiresAt(e)
-                }}
-              />
-            )
+            <div className="space-y-4">
+              {isEdit ? (
+                <div className="space-y-3 rounded-xl border border-[#FECDD3] bg-[#FFF1F2]/60 p-4">
+                  <p className="text-sm text-[#9F1239]">
+                    Current on-hand:{' '}
+                    <span className="font-semibold tabular-nums">
+                      {existingVariants.reduce((s, v) => s + Number(v.stockQty ?? 0), 0)} pcs
+                    </span>
+                  </p>
+                  <p className="text-sm text-[#6B7280]">
+                    Opening stock is create-only. Adjust inventory through the inventory module so
+                    ledger SSOT stays intact.
+                  </p>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to="/inventory/adjustments">Open inventory adjustments</Link>
+                  </Button>
+                </div>
+              ) : (
+                <BranchStockMatrix
+                  variants={stockVariants}
+                  rows={stockRows}
+                  onRowsChange={setStockRows}
+                  defaultBranchId={activeBranchId ?? undefined}
+                  requiresExpiry={form.productKind === 'cosmetics'}
+                  batchNumber={batchNumber}
+                  expiresAt={expiresAt}
+                  onBatchChange={(b, e) => {
+                    setBatchNumber(b)
+                    setExpiresAt(e)
+                  }}
+                />
+              )}
+
+              {isEdit && editing?.id ? (
+                <WebsiteDiscountCard
+                  productId={editing.id}
+                  regularPriceHint={Number(form.selling_price) || 0}
+                  compact
+                />
+              ) : (
+                <div className="rounded-xl border border-dashed border-[#FECDD3] bg-[#FFF7F9] px-3.5 py-3 text-xs text-[#9F1239]">
+                  <span className="font-semibold">Website discount</span> — product save করার পর
+                  এখানেই website-only discount সেট ও Save করা যাবে। POS price অপরিবর্তিত থাকবে।
+                </div>
+              )}
+            </div>
           ) : null}
 
           {step === 'review' ? (

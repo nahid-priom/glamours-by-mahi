@@ -233,11 +233,18 @@ export function AuthSessionProvider({ children }: { children: ReactNode }) {
 
   const queryClient = useQueryClient()
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut()
+    // Local scope only — do not revoke the independent website customer session.
+    await supabase.auth.signOut({ scope: 'local' })
     setProfile(null)
     setPermissions([])
     setBranchIds([])
-    queryClient.clear()
+    // Clear ERP/admin private cache; preserve storefront + customer account queries.
+    queryClient.removeQueries({
+      predicate: (query) => {
+        const root = String(query.queryKey[0] ?? '')
+        return root !== 'storefront' && root !== 'account'
+      },
+    })
   }, [queryClient])
 
   const value = useMemo<AuthContextValue>(

@@ -28,24 +28,20 @@ function SlideFrame({
 
   const frame = (
     <div className="overflow-hidden rounded-2xl shadow-sm ring-1 ring-[#FFC6D8]/70 transition duration-300 group-hover:shadow-md">
-      {desktopSrc ? (
+      <picture className="block w-full">
+        {mobileSrc && mobileSrc !== desktopSrc ? (
+          <source media="(max-width: 639px)" srcSet={mobileSrc} />
+        ) : null}
         <img
-          src={desktopSrc}
+          src={desktopSrc || mobileSrc || undefined}
           alt={alt}
-          className="hidden w-full object-cover transition duration-700 group-hover:scale-[1.01] sm:block"
+          className="w-full object-cover transition duration-700 group-hover:scale-[1.01]"
           loading="lazy"
           decoding="async"
+          width={960}
+          height={320}
         />
-      ) : null}
-      {mobileSrc ? (
-        <img
-          src={mobileSrc}
-          alt={alt}
-          className="block w-full object-cover sm:hidden"
-          loading="lazy"
-          decoding="async"
-        />
-      ) : null}
+      </picture>
     </div>
   )
 

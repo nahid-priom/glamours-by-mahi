@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
 import { storefrontService } from '../storefront.service'
 import { HomeFilteredProductSection } from './HomeFilteredProductSection'
 import { Skeleton } from '@/components/ui/skeleton'
 import { categoryShopUrl } from '../lib/category-links'
-import { fetchHomeCategoryCircles } from '../repositories/menu-categories.repository'
+import { usePublicStorefrontCategories } from '../hooks/usePublicStorefrontCategories'
 import type { CustomHomepageSection } from '@/features/website-settings/types/homepage.types'
 
 function SectionSkeleton() {
@@ -29,22 +29,19 @@ export function HomeCustomSections({ sections }: { sections: CustomHomepageSecti
     (s) => s.enabled && s.categoryId && s.productIds.length > 0,
   )
 
-  const { data: categories = [] } = useQuery({
-    queryKey: ['storefront', 'home-category-circles'],
-    queryFn: fetchHomeCategoryCircles,
-    staleTime: 60 * 1000,
-  })
+  // Master public categories (not navbar subset) — resolve custom section labels/links.
+  const { data: publicCategories = [] } = usePublicStorefrontCategories()
 
   const categoryById = useMemo(() => {
     const map = new Map<string, { name: string; slug: string }>()
-    for (const c of categories) {
+    for (const c of publicCategories) {
       if (!c.id) continue
       const name = c.name?.trim() || ''
       const slug = (c.slug?.trim() || (name ? toSlug(name) : '')).toLowerCase()
       if (name) map.set(c.id, { name, slug })
     }
     return map
-  }, [categories])
+  }, [publicCategories])
 
   const queries = useQueries({
     queries: enabled.map((section) => ({
@@ -61,8 +58,9 @@ export function HomeCustomSections({ sections }: { sections: CustomHomepageSecti
       {enabled.map((section, index) => {
         const query = queries[index]
         const products = query?.data ?? []
-        const loading = query?.isLoading ?? false
-        if (!loading && products.length === 0) return null
+        const loading = query?.isPending ?? false
+        const error = query?.isError ?? false
+        if (!loading && !error && products.length === 0) return null
 
         const resolved = section.categoryId
           ? categoryById.get(section.categoryId)
@@ -93,6 +91,8 @@ export function HomeCustomSections({ sections }: { sections: CustomHomepageSecti
             linkLabel={`All in ${categoryName}`}
             products={products}
             loading={loading}
+            error={error}
+            onRetry={() => void query?.refetch()}
             skeleton={<SectionSkeleton />}
           />
         )

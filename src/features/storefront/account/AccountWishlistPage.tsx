@@ -1,41 +1,66 @@
-import { useMemo } from 'react'
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Heart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCart } from '../cart.context'
-import { cartService } from '../cart.service'
 import { storefrontService } from '../storefront.service'
 import { ProductCard } from '../components/ProductCard'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAccount } from './account.context'
+import { fetchWishlistProductIds } from './account.service'
 
 export function AccountWishlistPage() {
-  const { wishlistIds } = useCart()
+  const { session } = useAccount()
+  const { syncAccountWishlist, wishlistIds } = useCart()
 
-  const wishlistEntries = useMemo(() => cartService.getWishlist(), [wishlistIds])
-  const orderedIds = useMemo(
-    () => wishlistEntries.map((w) => w.productId),
-    [wishlistEntries],
-  )
-
-  const { data: products = [], isLoading } = useQuery({
-    queryKey: ['account', 'wishlist', orderedIds],
-    queryFn: () =>
-      storefrontService.getProductsByIds(orderedIds, Math.max(orderedIds.length, 1)),
-    enabled: orderedIds.length > 0,
+  const {
+    data: orderedIds = [],
+    isLoading: idsLoading,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: ['account', 'wishlist-ids', session?.authUserId],
+    queryFn: fetchWishlistProductIds,
+    enabled: Boolean(session?.authUserId),
   })
 
-  if (wishlistIds.size === 0) {
+  useEffect(() => {
+    if (!session) return
+    void syncAccountWishlist().then(() => {
+      void refetch()
+    })
+  }, [session, syncAccountWishlist, refetch])
+
+  useEffect(() => {
+    const onChanged = () => {
+      void refetch()
+    }
+    window.addEventListener('ggbm:wishlist-account-changed', onChanged)
+    return () => window.removeEventListener('ggbm:wishlist-account-changed', onChanged)
+  }, [refetch])
+
+  // Prefer synced cart mirror (already pruned to shop-visible) when available
+  const displayIds =
+    wishlistIds.size > 0 ? [...wishlistIds] : orderedIds.length > 0 ? orderedIds : []
+
+  const { data: products = [], isLoading: productsLoading } = useQuery({
+    queryKey: ['account', 'wishlist-products', displayIds],
+    queryFn: () => storefrontService.getProductsByIds(displayIds, Math.max(displayIds.length, 1)),
+    enabled: displayIds.length > 0,
+  })
+
+  const isLoading = idsLoading || (displayIds.length > 0 && productsLoading)
+  const visibleCount = products.length
+
+  if (isError) {
     return (
-      <div className="rounded-3xl border border-dashed border-[#22171C]/15 bg-white py-16 text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#FF3F7F]/10">
-          <Heart className="h-7 w-7 text-[#FF3F7F]" />
-        </div>
-        <h2 className="mt-4 font-serif text-2xl text-[#22171C]">Your wishlist is empty</h2>
-        <p className="mt-2 text-sm text-[#6B7280]">Save pieces you love and shop them anytime.</p>
-        <Link to="/shop">
-          <Button className="mt-6 rounded-full">Explore Collection</Button>
-        </Link>
+      <div className="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-900">
+        <p>{(error as Error)?.message || 'Could not load your account wishlist.'}</p>
+        <Button className="mt-4 rounded-full" onClick={() => void refetch()}>
+          Retry
+        </Button>
       </div>
     )
   }
@@ -43,45 +68,44 @@ export function AccountWishlistPage() {
   if (isLoading) {
     return (
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-        {Array.from({ length: Math.min(wishlistIds.size, 4) }).map((_, i) => (
+        {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="aspect-[4/5] rounded-[28px]" />
         ))}
       </div>
     )
   }
 
-  const missing = wishlistIds.size - products.length
+  if (visibleCount === 0) {
+    return (
+      <div className="rounded-3xl border border-dashed border-[#22171C]/15 bg-white py-16 text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#FF3F7F]/10">
+          <Heart className="h-7 w-7 text-[#FF3F7F]" />
+        </div>
+        <h2 className="mt-4 font-serif text-2xl text-[#22171C]">Your wishlist is empty</h2>
+        <p className="mt-2 text-sm text-[#6B7280]">
+          Save pieces while signed in — they stay with your account across devices.
+        </p>
+        <Link to="/shop">
+          <Button className="mt-6 rounded-full">Explore Collection</Button>
+        </Link>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-5">
       <div className="rounded-3xl border border-[#22171C]/8 bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="font-serif text-2xl text-[#22171C]">Wishlist</h2>
+        <h2 className="font-serif text-2xl text-[#22171C]">My Wishlist</h2>
         <p className="mt-1 text-sm text-[#6B7280]">
-          {wishlistIds.size} saved item{wishlistIds.size === 1 ? '' : 's'}
+          {visibleCount} saved item{visibleCount === 1 ? '' : 's'} on your account
         </p>
-        {missing > 0 ? (
-          <p className="mt-2 text-xs text-[#9A8A92]">
-            {missing} saved item{missing === 1 ? ' is' : 's are'} no longer available in the shop.
-          </p>
-        ) : null}
       </div>
 
-      {products.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-[#22171C]/15 bg-white py-12 text-center">
-          <p className="text-sm text-[#6B7280]">
-            Saved items could not be loaded. They may be unavailable right now.
-          </p>
-          <Link to="/shop">
-            <Button className="mt-5 rounded-full">Browse shop</Button>
-          </Link>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
-          {products.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
-      )}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+        {products.map((product) => (
+          <ProductCard key={product.id} product={product} />
+        ))}
+      </div>
     </div>
   )
 }

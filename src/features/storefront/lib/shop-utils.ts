@@ -31,7 +31,15 @@ export function countActiveFilters(filters: StorefrontFilters): number {
   return count
 }
 
-export function formatShowingRange(page: number, pageSize: number, total: number, loaded: number): string {
+export function formatShowingRange(
+  page: number,
+  pageSize: number,
+  total: number,
+  loaded: number,
+  options?: { loading?: boolean },
+): string {
+  // Never show a false empty count while the catalog query is still unresolved.
+  if (options?.loading) return 'Loading products…'
   if (total === 0) return 'Showing 0 products'
   const start = (page - 1) * pageSize + 1
   const end = Math.min(loaded, total)
