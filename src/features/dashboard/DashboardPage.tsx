@@ -19,7 +19,6 @@ import { cn } from '@/lib/utils'
 import { listDashboardBranches } from './repositories/dashboard.repository'
 import { MetricCard } from './components/MetricCard'
 import { LowStockCard } from './components/LowStockCard'
-import { QuickActions } from './components/QuickActions'
 import { RecentSalesTable } from './components/RecentSalesTable'
 import { TopSellingProductsCard } from './components/TopSellingProductsCard'
 import { CourierStatusCard } from './components/CourierStatusCard'
@@ -178,7 +177,7 @@ export function DashboardPage() {
   const retry = () => void refetch()
 
   return (
-    <div className="dash-v5 mx-auto max-w-[var(--dash-max-content,1800px)] space-y-4 bg-[var(--dash-canvas)] pb-8 pt-1 sm:space-y-[var(--dash-gap,16px)]">
+    <div className="dash-v5 mx-auto max-w-[var(--dash-max-content,1800px)] space-y-4 pb-8 pt-1 sm:space-y-[var(--dash-gap,16px)]">
       <div className="lg:hidden">
         <div className="flex h-11 items-center gap-2 rounded-[var(--dash-radius-control)] border border-[var(--dash-border)] bg-white px-3 text-sm font-medium text-[var(--dash-text)] shadow-sm">
           <Calendar className="h-4 w-4 shrink-0 text-[var(--dash-muted)]" aria-hidden />
@@ -257,9 +256,6 @@ export function DashboardPage() {
           </button>
         </div>
       ) : null}
-
-      {/* 1. Quick actions */}
-      <QuickActions />
 
       {isLoading ? (
         <div className="space-y-3">
