@@ -97,7 +97,7 @@ export function ExchangesPage() {
       ) : null}
       {error ? <p className="text-sm text-danger">Failed to load exchanges.</p> : null}
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
         <Table>
           <TableHeader>
             <TableRow>

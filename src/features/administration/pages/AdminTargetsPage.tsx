@@ -1,3 +1,5 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { RecordStatusBadge } from '@/components/common/RecordStatusBadge'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AppDateField } from '@/components/date-picker'
@@ -175,19 +177,19 @@ export function AdminTargetsPage() {
           ) : items.length === 0 ? (
             <EmptyState title="No targets yet" description="Assigned targets will appear here." />
           ) : (
-            <div className="overflow-x-auto rounded-2xl border bg-white">
-              <table className="min-w-full text-sm">
-                <thead className="bg-[#F9FAFB] text-left text-xs uppercase text-[#6B7280]">
-                  <tr>
-                    <th className="px-3 py-2">Staff</th>
-                    <th className="px-3 py-2">Period</th>
-                    <th className="px-3 py-2">Target</th>
-                    <th className="px-3 py-2">Achieved</th>
-                    <th className="px-3 py-2">Window</th>
-                    <th className="px-3 py-2">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
+            <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+              <Table className="min-w-full">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Staff</TableHead>
+                    <TableHead>Period</TableHead>
+                    <TableHead>Target</TableHead>
+                    <TableHead>Achieved</TableHead>
+                    <TableHead>Window</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {items.map((row) => {
                     const salesTarget = Number(row.sales_amount) || 0
                     const orderTarget = Number(row.order_count) || 0
@@ -199,18 +201,18 @@ export function AdminTargetsPage() {
                           )
                         : 0
                     return (
-                      <tr key={row.id} className="border-t">
-                        <td className="px-3 py-2 font-medium">{row.staff_name ?? '—'}</td>
-                        <td className="px-3 py-2 capitalize">{row.target_period}</td>
-                        <td className="px-3 py-2">
+                      <TableRow key={row.id}>
+                        <TableCell className="font-medium">{row.staff_name ?? '—'}</TableCell>
+                        <TableCell className="capitalize">{row.target_period}</TableCell>
+                        <TableCell>
                           {salesTarget > 0 ? formatBDT(salesTarget) : '—'}
                           {orderTarget > 0 ? (
                             <span className="mt-0.5 block text-xs text-[#6B7280]">
                               {orderTarget} orders
                             </span>
                           ) : null}
-                        </td>
-                        <td className="px-3 py-2">
+                        </TableCell>
+                        <TableCell>
                           {salesTarget > 0 ? (
                             <>
                               {formatBDT(Number(row.achieved_sales))}
@@ -219,16 +221,18 @@ export function AdminTargetsPage() {
                           ) : (
                             '—'
                           )}
-                        </td>
-                        <td className="px-3 py-2 text-xs text-[#6B7280]">
+                        </TableCell>
+                        <TableCell className="text-xs text-[#6B7280]">
                           {formatDateShort(row.starts_at)} → {formatDateShort(row.ends_at)}
-                        </td>
-                        <td className="px-3 py-2 capitalize">{row.status}</td>
-                      </tr>
+                        </TableCell>
+                        <TableCell>
+                          <RecordStatusBadge status={row.status} />
+                        </TableCell>
+                      </TableRow>
                     )
                   })}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </section>

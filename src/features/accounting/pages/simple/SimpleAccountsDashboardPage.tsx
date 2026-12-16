@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -223,24 +224,24 @@ export function SimpleAccountsDashboardPage() {
           </p>
         ) : null}
         {(recentQuery.data?.length ?? 0) > 0 ? (
-          <div className="overflow-x-auto rounded-xl border border-border bg-white">
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead className="border-b bg-[#F9FAFB] text-xs uppercase tracking-wide text-[#6B7280]">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Reference</th>
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 font-medium">Account</th>
-                  <th className="px-3 py-2 font-medium">Note</th>
-                  <th className="px-3 py-2 font-medium text-right">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+            <Table className="min-w-[640px]">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Reference</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Account</TableHead>
+                  <TableHead>Note</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {(recentQuery.data ?? []).map((t) => (
-                  <tr key={t.id} className="border-b last:border-0">
-                    <td className="px-3 py-2 font-mono text-xs">{t.entryNo ?? t.id.slice(0, 8)}</td>
-                    <td className="px-3 py-2 text-[#6B7280]">{t.date}</td>
-                    <td className="px-3 py-2">
+                  <TableRow key={t.id}>
+                    <TableCell className="font-mono text-xs">{t.entryNo ?? t.id.slice(0, 8)}</TableCell>
+                    <TableCell className="text-[#6B7280]">{t.date}</TableCell>
+                    <TableCell>
                       <span className="inline-flex items-center gap-1">
                         {t.direction === 'in' ? (
                           <ArrowDownLeft className="h-3.5 w-3.5 text-emerald-600" />
@@ -249,21 +250,21 @@ export function SimpleAccountsDashboardPage() {
                         )}
                         {t.category ?? (t.direction === 'in' ? 'Money in' : 'Money out')}
                       </span>
-                    </td>
-                    <td className="px-3 py-2">{t.accountName ?? '—'}</td>
-                    <td className="max-w-[12rem] truncate px-3 py-2 text-[#6B7280]">{t.description}</td>
-                    <td
+                    </TableCell>
+                    <TableCell>{t.accountName ?? '—'}</TableCell>
+                    <TableCell className="max-w-[12rem] truncate text-[#6B7280]">{t.description}</TableCell>
+                    <TableCell
                       className={cn(
                         'px-3 py-2 text-right font-semibold tabular-nums',
                         t.direction === 'in' ? 'text-emerald-700' : 'text-rose-700',
                       )}
                     >
                       <Money value={t.direction === 'in' ? t.amount : -t.amount} />
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         ) : null}
       </section>

@@ -54,7 +54,7 @@ export function MobileTopBar({ onMenuClick, className }: MobileTopBarProps) {
 
       <div className="min-w-0 flex-1">
         <p className="truncate text-xs font-bold text-red-500">{APP_NAME}</p>
-        <BranchSwitcher className="mt-0.5 max-w-full border-0 bg-transparent px-0 py-0" />
+        <BranchSwitcher className="mt-0.5 h-auto max-w-full border-0 bg-transparent px-0 py-0 shadow-none" />
       </div>
 
       <div className="flex shrink-0 items-center gap-1">

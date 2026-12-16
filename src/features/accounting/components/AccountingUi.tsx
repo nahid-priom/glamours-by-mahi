@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { ReactNode } from 'react'
 import { AppDateRangeField } from '@/components/date-picker'
 import { formatBDT } from '@/lib/format'
@@ -82,29 +83,29 @@ export function DataTable({
   rows: ReactNode[][]
 }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-white">
-      <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="border-b bg-[#F9FAFB] text-xs uppercase tracking-wide text-[#6B7280]">
-          <tr>
+    <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+      <Table className="min-w-[640px]">
+        <TableHeader>
+          <TableRow>
             {headers.map((h) => (
-              <th key={h} className="px-3 py-2 font-medium">
+              <TableHead key={h}>
                 {h}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-b last:border-0">
+            <TableRow key={i}>
               {row.map((cell, j) => (
-                <td key={j} className="px-3 py-2 align-top">
+                <TableCell key={j}>
                   {cell}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }

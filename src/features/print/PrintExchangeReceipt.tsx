@@ -1,3 +1,4 @@
+import { cleanDocumentNote } from '@/lib/document-note'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
@@ -56,7 +57,7 @@ export function PrintExchangeReceiptPage() {
   const customer = data.sales?.customers
 
   return (
-    <div className="print-page mx-auto max-w-lg p-6 text-sm">
+    <div className="print-page mx-auto max-w-lg p-6 text-sm" data-pdf-filename={`Exchange-${data.exchange_no}`}>
       <header className="mb-4 border-b pb-3">
         <p className="text-xs uppercase tracking-widest text-text-muted">Exchange receipt</p>
         <h1 className="text-xl font-bold">{data.exchange_no}</h1>
@@ -89,7 +90,9 @@ export function PrintExchangeReceiptPage() {
           <dd>{formatBDT(Number(data.difference_amount))}</dd>
         </div>
       </dl>
-      {data.note ? <p className="mt-4 text-text-muted">Note: {data.note}</p> : null}
+      {cleanDocumentNote(data.note) ? (
+        <p className="mt-4 text-text-muted">Note: {cleanDocumentNote(data.note)}</p>
+      ) : null}
     </div>
   )
 }

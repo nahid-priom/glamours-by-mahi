@@ -2,7 +2,12 @@ import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { ProductInventoryViewModel } from '../lib/product-list-model'
 import { ProductInventoryCard } from './ProductInventoryCard'
-import { ProductInventoryRow, ProductInventoryTableHeader } from './ProductInventoryRow'
+import {
+  PRODUCT_INVENTORY_TABLE_MIN_WIDTH,
+  ProductInventoryColGroup,
+  ProductInventoryRow,
+  ProductInventoryTableHeader,
+} from './ProductInventoryRow'
 import type { ProductListItem } from '../repositories/catalog.repository'
 
 type Props = {
@@ -61,14 +66,8 @@ export function ProductListPanel({
 
       <div className="hidden overflow-hidden rounded-xl border border-border bg-white lg:block">
         <div className="min-w-0 overflow-x-auto">
-          <table className="w-full min-w-[720px] table-fixed border-collapse">
-            <colgroup>
-              <col className="w-[36%]" />
-              <col className="w-[20%]" />
-              <col className="w-[18%]" />
-              <col className="w-[14%]" />
-              <col className="w-[12%]" />
-            </colgroup>
+          <table className={`w-full ${PRODUCT_INVENTORY_TABLE_MIN_WIDTH} table-fixed border-collapse`}>
+            <ProductInventoryColGroup />
             <ProductInventoryTableHeader
               showCategory={showCategoryBadge}
               allSelected={allSelected}

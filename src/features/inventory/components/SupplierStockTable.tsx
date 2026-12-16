@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+
 import { queryKeys } from '@/lib/query/keys'
 import { cn } from '@/lib/utils'
 import {
@@ -33,9 +34,9 @@ export function SupplierStockTable({
   if (!isLoading && rows.length === 0) return null
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-white">
+    <div className="overflow-x-auto rounded-2xl border border-border bg-white">
       <Table>
-        <TableHeader className="sticky top-0 z-10 bg-slate-50">
+        <TableHeader className="sticky top-0 z-10">
           <TableRow>
             <TableHead className="w-10" />
             <TableHead>Supplier</TableHead>
@@ -105,7 +106,7 @@ export function SupplierStockTable({
                 </TableRow>
                 {open ? (
                   <TableRow className="bg-[#FFF1F2]/30">
-                    <TableCell colSpan={canViewCost ? 10 : 9} className="px-4 py-3">
+                    <TableCell colSpan={canViewCost ? 10 : 9}>
                       <SupplierExpandPanel
                         row={row}
                         branchId={branchId}
@@ -170,39 +171,39 @@ function SupplierExpandPanel({
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-[#FECDD3] bg-white">
-      <table className="min-w-full text-left text-xs">
-        <thead className="bg-[#FFF1F2] text-[#111827]">
-          <tr>
-            <th className="px-3 py-2 font-semibold">Product</th>
-            <th className="px-3 py-2 font-semibold">Category</th>
-            <th className="px-3 py-2 font-semibold text-right">Variants</th>
-            <th className="px-3 py-2 font-semibold text-right">Remaining</th>
+    <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+      <Table className="min-w-full text-xs">
+        <TableHeader>
+          <TableRow>
+            <TableHead>Product</TableHead>
+            <TableHead>Category</TableHead>
+            <TableHead className="text-right">Variants</TableHead>
+            <TableHead className="text-right">Remaining</TableHead>
             {canViewCost ? (
-              <th className="px-3 py-2 font-semibold text-right">Stock Cost</th>
+              <TableHead className="text-right">Stock Cost</TableHead>
             ) : null}
-            <th className="px-3 py-2 font-semibold text-right">Selling Value</th>
-          </tr>
-        </thead>
-        <tbody>
+            <TableHead className="text-right">Selling Value</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {products.map((p) => (
-            <tr key={String(p.product_id)} className="border-t border-border">
-              <td className="px-3 py-2 font-medium text-[#111827]">{String(p.product_name)}</td>
-              <td className="px-3 py-2 text-[#6B7280]">{String(p.category ?? '—')}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{Number(p.variant_count ?? 0)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{Number(p.remaining_qty ?? 0)}</td>
+            <TableRow key={String(p.product_id)}>
+              <TableCell className="font-medium text-[#111827]">{String(p.product_name)}</TableCell>
+              <TableCell className="text-[#6B7280]">{String(p.category ?? '—')}</TableCell>
+              <TableCell className="text-right tabular-nums">{Number(p.variant_count ?? 0)}</TableCell>
+              <TableCell className="text-right tabular-nums">{Number(p.remaining_qty ?? 0)}</TableCell>
               {canViewCost ? (
-                <td className="px-3 py-2 text-right">
+                <TableCell className="text-right">
                   <MoneyValue amount={p.stock_cost == null ? null : Number(p.stock_cost)} />
-                </td>
+                </TableCell>
               ) : null}
-              <td className="px-3 py-2 text-right">
+              <TableCell className="text-right">
                 <MoneyValue amount={Number(p.selling_value ?? 0)} />
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }

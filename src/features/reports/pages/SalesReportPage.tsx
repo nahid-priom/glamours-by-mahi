@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -47,61 +48,61 @@ export function SalesReportPage() {
   const s = summary.data
 
   const table = (
-    <div className="overflow-x-auto rounded-xl border bg-white">
-      <table className="w-full min-w-[720px] text-sm">
-        <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-          <tr>
-            <th className="px-3 py-2 text-left">Invoice</th>
-            <th className="px-3 py-2 text-left">Customer</th>
-            <th className="px-3 py-2 text-left">Source</th>
-            <th className="px-3 py-2 text-right">Gross</th>
-            <th className="px-3 py-2 text-right">Discount</th>
-            <th className="px-3 py-2 text-right">Net</th>
-            <th className="px-3 py-2 text-right">Paid</th>
-            <th className="px-3 py-2 text-right">Due</th>
-            <th className="px-3 py-2 text-left">Date</th>
-          </tr>
-        </thead>
-        <tbody>
+    <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+      <Table className="min-w-[720px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="text-left">Invoice</TableHead>
+            <TableHead className="text-left">Customer</TableHead>
+            <TableHead className="text-left">Source</TableHead>
+            <TableHead className="text-right">Gross</TableHead>
+            <TableHead className="text-right">Discount</TableHead>
+            <TableHead className="text-right">Net</TableHead>
+            <TableHead className="text-right">Paid</TableHead>
+            <TableHead className="text-right">Due</TableHead>
+            <TableHead className="text-left">Date</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {data.map((r) => {
             const c = r.customers as unknown as { name: string } | null
             return (
-              <tr key={r.id} className="border-b last:border-0">
-                <td className="px-3 py-2">
+              <TableRow key={r.id}>
+                <TableCell>
                   <Link
                     className="font-medium underline-offset-2 hover:underline"
                     to={`/sales/${r.id}`}
                   >
                     {r.invoice_no}
                   </Link>
-                </td>
-                <td className="px-3 py-2">{c?.name || '—'}</td>
-                <td className="px-3 py-2 capitalize">
+                </TableCell>
+                <TableCell>{c?.name || '—'}</TableCell>
+                <TableCell className="capitalize">
                   {(r.order_source || '—').replace(/_/g, ' ')}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(Number(r.subtotal ?? r.grand_total))}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(Number(r.discount ?? 0))}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(Number(r.grand_total))}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(Number(r.paid_total))}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(Number(r.due_total))}
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell>
                   {r.completed_at ? new Date(r.completed_at).toLocaleDateString() : '—'}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
       <p className="px-3 py-2 text-xs text-[#9CA3AF]">{data.length} rows · full-filter set</p>
     </div>
   )

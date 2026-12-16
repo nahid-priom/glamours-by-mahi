@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { formatBDT } from '@/lib/format'
@@ -74,39 +75,39 @@ export function ModeratorDashboardPage() {
               <EmptyState title="No orders yet" description="Create your first moderator order." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="min-w-full text-sm">
-                  <thead className="bg-[#F9FAFB] text-left text-xs uppercase text-[#6B7280]">
-                    <tr>
-                      <th className="px-3 py-2">Invoice</th>
-                      <th className="px-3 py-2">Customer</th>
-                      <th className="px-3 py-2">Status</th>
-                      <th className="px-3 py-2">Total</th>
-                      <th className="px-3 py-2">Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table className="min-w-full">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Invoice</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Total</TableHead>
+                      <TableHead>Created</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {data.recent_orders.map((row) => (
-                      <tr key={row.id} className="border-t">
-                        <td className="px-3 py-2">
+                      <TableRow key={row.id}>
+                        <TableCell>
                           <Link to={`/sales/${row.id}`} className="font-medium text-[#E11D48]">
                             {row.invoice_no}
                           </Link>
-                        </td>
-                        <td className="px-3 py-2">
+                        </TableCell>
+                        <TableCell>
                           <div>{row.customer_name ?? '—'}</div>
                           <div className="text-xs text-[#6B7280]">{row.customer_phone}</div>
-                        </td>
-                        <td className="px-3 py-2 text-xs">
+                        </TableCell>
+                        <TableCell className="text-xs">
                           {row.fulfilment_status ?? row.status}
-                        </td>
-                        <td className="px-3 py-2">{formatBDT(Number(row.grand_total))}</td>
-                        <td className="px-3 py-2 text-xs text-[#6B7280]">
+                        </TableCell>
+                        <TableCell>{formatBDT(Number(row.grand_total))}</TableCell>
+                        <TableCell className="text-xs text-[#6B7280]">
                           {new Date(row.created_at).toLocaleString()}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             )}
           </div>

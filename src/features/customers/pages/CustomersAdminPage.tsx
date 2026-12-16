@@ -259,7 +259,7 @@ export function CustomersAdminPage() {
           ))}
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-white">
           <Table>
             <TableHeader>
               <TableRow>

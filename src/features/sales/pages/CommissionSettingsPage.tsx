@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
@@ -532,39 +533,39 @@ export function CommissionSettingsPage() {
         </form>
       ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-white">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Person</th>
-              <th className="px-3 py-2 text-left">Mode</th>
-              <th className="px-3 py-2 text-left">Structure</th>
-              <th className="px-3 py-2 text-left">Effective</th>
-              <th className="px-3 py-2 text-left" />
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[720px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Person</TableHead>
+              <TableHead className="text-left">Mode</TableHead>
+              <TableHead className="text-left">Structure</TableHead>
+              <TableHead className="text-left">Effective</TableHead>
+              <TableHead className="text-left" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rules.map((rule) => (
-              <tr key={rule.id} className="border-b last:border-0">
-                <td className="px-3 py-2">
+              <TableRow key={rule.id}>
+                <TableCell>
                   <p className="font-medium">{ruleLabel(rule)}</p>
                   <p className="text-[11px] text-[#9CA3AF]">
                     {rule.subject_type === 'profile' ? 'Moderator / profile' : 'Employee'}
                   </p>
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell>
                   <Badge variant="default" className="text-[10px]">
                     {structureLabel(rule.structure_mode)}
                   </Badge>
-                </td>
-                <td className="max-w-[18rem] px-3 py-2 text-xs text-[#4B5563]">
+                </TableCell>
+                <TableCell className="max-w-[18rem] text-xs text-[#4B5563]">
                   {summarizeRule(rule)}
-                </td>
-                <td className="px-3 py-2 whitespace-nowrap text-xs">
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-xs">
                   {rule.effective_from}
                   {rule.effective_to ? ` → ${rule.effective_to}` : ''}
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell>
                   {rule.is_active ? (
                     <PermissionGate permission="sales.commission.manage">
                       <Button size="sm" variant="ghost" onClick={() => deactivate.mutate(rule.id)}>
@@ -574,11 +575,11 @@ export function CommissionSettingsPage() {
                   ) : (
                     <span className="text-xs text-[#9CA3AF]">Inactive</span>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         {!isLoading && rules.length === 0 ? (
           <p className="p-6 text-center text-sm text-[#6B7280]">No structures configured.</p>
         ) : null}

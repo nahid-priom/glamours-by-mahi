@@ -6,7 +6,7 @@ import { formatVariantCountLabel } from '../lib/product-list-model'
 import type { ProductInventoryViewModel } from '../lib/product-list-model'
 import { AvailableStockDetails } from './AvailableStockDetails'
 import { ProductActionsMenu } from './ProductActionsMenu'
-import { ProductCombinedStatusBadge } from './ProductCombinedStatusBadge'
+import { ProductStatusBadge } from './ProductStatusBadge'
 import { ProductVariantExpandRow } from './ProductVariantExpandRow'
 import type { ProductListItem } from '../repositories/catalog.repository'
 import { Fragment } from 'react'
@@ -87,7 +87,7 @@ export function ProductInventoryRow({
         <td className="px-3 py-3 align-middle">
           <button
             type="button"
-            className="text-left text-sm text-[#E11D48] hover:underline"
+            className="whitespace-nowrap text-left text-sm text-[#E11D48] hover:underline"
             onClick={() => onToggleExpand?.(item.id)}
           >
             {formatVariantCountLabel(item.variantCount)}
@@ -98,10 +98,7 @@ export function ProductInventoryRow({
           <AvailableStockDetails item={item} className="justify-end" />
         </td>
         <td className="px-3 py-3 align-middle">
-          <ProductCombinedStatusBadge
-            lifecycleStatus={item.lifecycleStatus}
-            stockStatus={item.stockStatus}
-          />
+          <ProductStatusBadge status={item.lifecycleStatus} className="whitespace-nowrap" />
         </td>
         <td className="px-3 py-3 align-middle">
           <ProductActionsMenu
@@ -114,6 +111,25 @@ export function ProductInventoryRow({
       </tr>
       {expanded ? <ProductVariantExpandRow product={item.raw} /> : null}
     </Fragment>
+  )
+}
+
+/**
+ * Shared column sizing for inventory tables. Fixed widths for the compact columns keep
+ * badges and action buttons from overflowing on narrow screens; the product column
+ * takes the remaining space.
+ */
+export const PRODUCT_INVENTORY_TABLE_MIN_WIDTH = 'min-w-[720px]'
+
+export function ProductInventoryColGroup() {
+  return (
+    <colgroup>
+      <col />
+      <col className="w-[115px]" />
+      <col className="w-[135px]" />
+      <col className="w-[90px]" />
+      <col className="w-[145px]" />
+    </colgroup>
   )
 }
 

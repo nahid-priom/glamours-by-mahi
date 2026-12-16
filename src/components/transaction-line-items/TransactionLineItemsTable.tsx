@@ -38,7 +38,7 @@ export function TransactionLineItemsTable({
   return (
     <Table className={cn('w-full table-fixed', className)}>
       <TableHeader>
-        <TableRow className="hover:bg-transparent">
+        <TableRow>
           <TableHead className={cn(headClass, itemWidth, 'text-left')}>Item</TableHead>
           <TableHead className={cn(headClass, 'w-[12%] text-center')}>Qty</TableHead>
           <TableHead className={cn(headClass, moneyWidth, 'text-right')}>

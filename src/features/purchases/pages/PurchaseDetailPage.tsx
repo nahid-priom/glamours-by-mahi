@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { enterpriseReadable } from '@/components/enterprise-readable'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
 import { TransactionLineItemsSection } from '@/components/transaction-line-items'
-import { openPurchasePrint } from '@/features/print/print.service'
+import { openPurchasePdf, openPurchasePrint } from '@/features/print/print.service'
 import { formatBDT } from '@/lib/format'
 import { queryKeys } from '@/lib/query/keys'
 import { purchasesRepository } from '../repositories/purchases.repository'
@@ -108,9 +108,9 @@ export function PurchaseDetailPage() {
               <Printer className="mr-1.5 h-3.5 w-3.5" />
               Print
             </Button>
-            <Button size="sm" variant="outline" onClick={() => openPurchasePrint(purchase.id)}>
+            <Button size="sm" variant="outline" onClick={() => openPurchasePdf(purchase.id)}>
               <Download className="mr-1.5 h-3.5 w-3.5" />
-              Download
+              Download PDF
             </Button>
           </PermissionGate>
           {Number(purchase.due_total) > 0 ? (

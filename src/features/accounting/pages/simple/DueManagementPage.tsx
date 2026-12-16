@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -399,38 +400,38 @@ export function DueManagementPage() {
                 {(detailQuery.data?.invoices.length ?? 0) === 0 ? (
                   <p className="text-[#6B7280]">No open invoices with remaining due_total.</p>
                 ) : (
-                  <div className="overflow-x-auto rounded-lg border border-border">
-                    <table className="w-full min-w-[520px] text-left text-xs">
-                      <thead className="bg-[#F9FAFB] text-[#6B7280]">
-                        <tr>
-                          <th className="px-2 py-1.5">Invoice</th>
-                          <th className="px-2 py-1.5">Date</th>
-                          <th className="px-2 py-1.5">Due date</th>
-                          <th className="px-2 py-1.5 text-right">Remaining</th>
-                          <th className="px-2 py-1.5" />
-                        </tr>
-                      </thead>
-                      <tbody>
+                  <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+                    <Table className="min-w-[520px] text-xs">
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Invoice</TableHead>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Due date</TableHead>
+                          <TableHead className="text-right">Remaining</TableHead>
+                          <TableHead />
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                         {(detailQuery.data?.invoices ?? []).map((inv) => (
-                          <tr key={inv.id} className="border-t">
-                            <td className="px-2 py-1.5 font-mono">{inv.invoiceNo}</td>
-                            <td className="px-2 py-1.5">{inv.docDate}</td>
-                            <td className="px-2 py-1.5">{inv.dueDate ?? 'Not set'}</td>
-                            <td className="px-2 py-1.5 text-right tabular-nums">
+                          <TableRow key={inv.id}>
+                            <TableCell className="font-mono">{inv.invoiceNo}</TableCell>
+                            <TableCell>{inv.docDate}</TableCell>
+                            <TableCell>{inv.dueDate ?? 'Not set'}</TableCell>
+                            <TableCell className="text-right tabular-nums">
                               {formatBDT(inv.remainingDue)}
-                            </td>
-                            <td className="px-2 py-1.5 text-right">
+                            </TableCell>
+                            <TableCell className="text-right">
                               <Link
                                 className="text-[#E11D48]"
                                 to={tab === 'customers' ? `/sales/${inv.id}` : `/purchases/${inv.id}`}
                               >
                                 View
                               </Link>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         ))}
-                      </tbody>
-                    </table>
+                      </TableBody>
+                    </Table>
                   </div>
                 )}
               </div>

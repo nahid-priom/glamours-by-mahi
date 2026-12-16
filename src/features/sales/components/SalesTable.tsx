@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Link } from 'react-router-dom'
 import {
   Copy,
@@ -78,81 +79,81 @@ export function SalesTable({
   return (
     <div className="hidden overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm md:block">
       <div className="overflow-x-auto">
-        <table className="min-w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-[#F8F6F2] text-left text-[11px] uppercase tracking-wide text-[#6B7280]">
-            <tr>
-              <th className="w-10 px-3 py-3">
+        <Table className="min-w-full">
+          <TableHeader className="sticky top-0 z-10">
+            <TableRow>
+              <TableHead className="w-10">
                 <Checkbox checked={allSelected} onCheckedChange={() => onToggleAll()} aria-label="Select all" />
-              </th>
+              </TableHead>
               {COLUMNS.filter((c) => !hiddenColumns.has(c.key)).map((col) => (
-                <th
+                <TableHead
                   key={col.key}
-                  className="cursor-pointer select-none px-3 py-3 hover:text-[#111111]"
+                  className="cursor-pointer select-none hover:text-[#111111]"
                   onClick={() => onSort(col.key)}
                 >
                   {col.label}
                   {sortKey === col.key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
-                </th>
+                </TableHead>
               ))}
-              <th className="px-3 py-3 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((row) => (
-              <tr
+              <TableRow
                 key={row.id}
                 className={cn(
                   'border-t border-[#F1F5F9] transition hover:bg-[#F8F6F2]/60',
                   row.deleted_at && 'opacity-50',
                 )}
               >
-                <td className="px-3 py-2.5">
+                <TableCell>
                   <Checkbox
                     checked={selectedIds.has(row.id)}
                     onCheckedChange={() => onToggle(row.id)}
                     aria-label={`Select ${row.saleNo}`}
                   />
-                </td>
+                </TableCell>
                 {!hiddenColumns.has('saleNo') && (
-                  <td className="px-3 py-2.5">
+                  <TableCell>
                     <Link to={`/sales/${row.id}`} className="font-semibold text-[#E11D48] hover:underline">
                       {row.saleNo}
                     </Link>
                     <p className="text-[11px] text-[#6B7280]">{formatDateShort(row.created_at)}</p>
-                  </td>
+                  </TableCell>
                 )}
                 {!hiddenColumns.has('customerName') && (
-                  <td className="px-3 py-2.5">
+                  <TableCell>
                     <p className="font-medium">{row.customerName}</p>
                     <p className="text-[11px] text-[#6B7280]">{row.customerPhone}</p>
-                  </td>
+                  </TableCell>
                 )}
-                {!hiddenColumns.has('branchName') && <td className="px-3 py-2.5">{row.branchName}</td>}
+                {!hiddenColumns.has('branchName') && <TableCell>{row.branchName}</TableCell>}
                 {!hiddenColumns.has('salespersonName') && (
-                  <td className="px-3 py-2.5">{row.salespersonName}</td>
+                  <TableCell>{row.salespersonName}</TableCell>
                 )}
-                {!hiddenColumns.has('channel') && <td className="px-3 py-2.5">{row.channel}</td>}
+                {!hiddenColumns.has('channel') && <TableCell>{row.channel}</TableCell>}
                 {!hiddenColumns.has('total') && (
-                  <td className="px-3 py-2.5 font-semibold">{formatBDT(row.total)}</td>
+                  <TableCell className="font-semibold">{formatBDT(row.total)}</TableCell>
                 )}
                 {!hiddenColumns.has('paidAmount') && (
-                  <td className="px-3 py-2.5 text-emerald-700">{formatBDT(row.paidAmount)}</td>
+                  <TableCell className="text-emerald-700">{formatBDT(row.paidAmount)}</TableCell>
                 )}
                 {!hiddenColumns.has('dueAmount') && (
-                  <td className="px-3 py-2.5 text-amber-700">{formatBDT(row.dueAmount)}</td>
+                  <TableCell className="text-amber-700">{formatBDT(row.dueAmount)}</TableCell>
                 )}
                 {!hiddenColumns.has('status') && (
-                  <td className="px-3 py-2.5">
+                  <TableCell>
                     <SaleStatusBadge status={row.status} />
-                  </td>
+                  </TableCell>
                 )}
-                <td className="px-3 py-2.5 text-right">
+                <TableCell className="text-right">
                   <RowMenu row={row} actions={actions} />
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -109,52 +110,52 @@ export function TopCustomersReportPage() {
       </div>
       {isLoading ? <p className="text-sm text-[#6B7280]">Loading…</p> : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load top customers.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Rank</th>
-              <th className="px-3 py-2 text-left">Customer</th>
-              <th className="px-3 py-2 text-left">Rating</th>
-              <th className="px-3 py-2 text-left">Orders</th>
-              <th className="px-3 py-2 text-left">Net sales</th>
-              <th className="px-3 py-2 text-left">Returns</th>
-              <th className="px-3 py-2 text-left">Due / Advance</th>
-              <th className="px-3 py-2 text-left">Last purchase</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[720px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Rank</TableHead>
+              <TableHead className="text-left">Customer</TableHead>
+              <TableHead className="text-left">Rating</TableHead>
+              <TableHead className="text-left">Orders</TableHead>
+              <TableHead className="text-left">Net sales</TableHead>
+              <TableHead className="text-left">Returns</TableHead>
+              <TableHead className="text-left">Due / Advance</TableHead>
+              <TableHead className="text-left">Last purchase</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r, i) => (
-              <tr key={r.id} className="border-b last:border-0">
-                <td className="px-3 py-2 text-[#6B7280]">{r.rank ?? page * pageSize + i + 1}</td>
-                <td className="px-3 py-2">
+              <TableRow key={r.id}>
+                <TableCell className="text-[#6B7280]">{r.rank ?? page * pageSize + i + 1}</TableCell>
+                <TableCell>
                   <Link to={`/customers/${r.id}`} className="font-medium text-[#E11D48] hover:underline">
                     {r.name}
                   </Link>
                   <p className="text-xs text-[#6B7280]">{r.phone}</p>
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell>
                   <CustomerRatingStars score={r.rating} status={r.rating_status} />
-                </td>
-                <td className="px-3 py-2">{r.completed_orders}</td>
-                <td className="px-3 py-2">{formatBDT(r.total_spent)}</td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell>{r.completed_orders}</TableCell>
+                <TableCell>{formatBDT(r.total_spent)}</TableCell>
+                <TableCell>
                   {r.return_total > 0 ? formatBDT(r.return_total) : '—'}
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell>
                   {r.current_due > 0
                     ? `Due ${formatBDT(r.current_due)}`
                     : r.current_advance > 0
                       ? `Adv ${formatBDT(r.current_advance)}`
                       : 'Settled'}
-                </td>
-                <td className="px-3 py-2 text-xs text-[#6B7280]">
+                </TableCell>
+                <TableCell className="text-xs text-[#6B7280]">
                   {r.last_purchase_at ? new Date(r.last_purchase_at).toLocaleDateString() : '—'}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
         {!isLoading && data.length === 0 ? (
           <p className="p-6 text-center text-sm text-[#6B7280]">No customers found.</p>
         ) : null}

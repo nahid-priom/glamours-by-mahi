@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { Pause, ShoppingCart } from 'lucide-react'
+import { Pause, ShoppingCart, StickyNote, Tag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -90,6 +90,7 @@ export function PosPage() {
 
   const [busy, setBusy] = useState(false)
   const [mobileCartOpen, setMobileCartOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
   /** Selected financial account id, or `null` for Due / Credit. */
   const [payAccountId, setPayAccountId] = useState<string | null>(null)
   const payAccountDefaultedRef = useRef(false)
@@ -468,6 +469,7 @@ export function PosPage() {
   }
 
   const checkoutDisabled = busy || cart.state.lines.length === 0
+  const showNote = noteOpen || Boolean(cart.state.note)
 
   const fullyPaid = cart.state.lines.length > 0 && remainingDue <= 0
   const paymentLabel = (p: { method: string; financialAccountId?: string }) => {
@@ -479,11 +481,11 @@ export function PosPage() {
 
   const paymentSection = (
     <>
-      <div className="space-y-1 rounded-xl border border-border bg-white p-1.5">
+      <div className="space-y-2 rounded-xl border border-border bg-slate-50/60 p-2">
         {cart.state.payments.map((p, i) => (
           <div
             key={`${p.financialAccountId ?? p.method}-${i}`}
-            className="flex items-center justify-between rounded-lg bg-slate-50 px-2 py-0.5 text-xs"
+            className="flex items-center justify-between rounded-lg bg-white px-2.5 py-1 text-xs shadow-sm"
           >
             <span>
               {paymentLabel(p)} · <span className="tabular-nums">{formatBDT(p.amount)}</span>
@@ -508,7 +510,7 @@ export function PosPage() {
               <MissingBranchAccountsNotice className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" />
             ) : null}
             <div
-              className="flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5"
+              className="scrollbar-thin flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-1"
               role="radiogroup"
               aria-label="Payment account"
             >
@@ -519,10 +521,10 @@ export function PosPage() {
                   role="radio"
                   aria-checked={payAccountId === a.id}
                   className={cn(
-                    'h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-medium transition-colors',
+                    'h-7 shrink-0 rounded-full border px-3 text-[11px] font-medium transition-colors',
                     payAccountId === a.id
-                      ? 'border-primary bg-primary text-white'
-                      : 'border-border bg-white text-text-primary hover:bg-slate-50',
+                      ? 'border-[#E11D48] bg-[#E11D48] text-white shadow-sm shadow-rose-500/30'
+                      : 'border-border bg-white text-text-primary hover:border-[#E11D48]/40 hover:bg-[#FFF1F2]',
                   )}
                   onClick={() => setPayAccountId(a.id)}
                 >
@@ -534,10 +536,10 @@ export function PosPage() {
                 role="radio"
                 aria-checked={payAccountId === null}
                 className={cn(
-                  'h-7 shrink-0 rounded-full border px-2.5 text-[11px] font-medium transition-colors',
+                  'h-7 shrink-0 rounded-full border px-3 text-[11px] font-medium transition-colors',
                   payAccountId === null
-                    ? 'border-primary bg-primary text-white'
-                    : 'border-border bg-white text-text-primary hover:bg-slate-50',
+                    ? 'border-[#E11D48] bg-[#E11D48] text-white shadow-sm shadow-rose-500/30'
+                    : 'border-border bg-white text-text-primary hover:border-[#E11D48]/40 hover:bg-[#FFF1F2]',
                 )}
                 onClick={() => setPayAccountId(null)}
               >
@@ -560,7 +562,7 @@ export function PosPage() {
                     }
                   }}
                   placeholder="Amount"
-                  className="h-8 pr-14 text-xs"
+                  className="h-9 rounded-xl bg-white pr-14 text-xs"
                   aria-label="Payment amount"
                   disabled={cart.state.lines.length === 0}
                 />
@@ -577,7 +579,7 @@ export function PosPage() {
               <Button
                 type="button"
                 variant="secondary"
-                className="h-8 shrink-0 px-3 text-xs"
+                className="h-9 shrink-0 rounded-xl px-4 text-xs"
                 onClick={addPayment}
                 disabled={!(Number(payAmount) > 0)}
               >
@@ -588,19 +590,37 @@ export function PosPage() {
         ) : null}
       </div>
 
-      <Input
-        value={cart.state.note}
-        onChange={(e) => cart.setNote(e.target.value)}
-        placeholder="Note"
-        aria-label="Sale note"
-        className="h-8 text-xs"
-      />
+      {showNote ? (
+        <Input
+          value={cart.state.note}
+          onChange={(e) => cart.setNote(e.target.value)}
+          placeholder="Note for this sale"
+          aria-label="Sale note"
+          className="h-9 rounded-xl text-xs"
+          autoFocus={noteOpen && !cart.state.note}
+        />
+      ) : null}
 
-      <div className="flex gap-1.5">
+      <div className="flex gap-2">
         <Button
           type="button"
           variant="outline"
-          className="h-9 flex-1 text-sm"
+          size="icon"
+          className={cn(
+            'h-11 w-11 shrink-0 rounded-xl',
+            showNote && 'border-[#E11D48]/50 bg-[#FFF1F2] text-[#E11D48]',
+          )}
+          onClick={() => setNoteOpen((v) => !v || Boolean(cart.state.note))}
+          aria-label={showNote ? 'Hide note' : 'Add note'}
+          aria-pressed={showNote}
+          title={showNote ? 'Hide note' : 'Add note'}
+        >
+          <StickyNote className="h-4 w-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 flex-1 rounded-xl text-sm"
           disabled={checkoutDisabled}
           onClick={() => void handleHold()}
         >
@@ -609,7 +629,7 @@ export function PosPage() {
         </Button>
         <Button
           type="button"
-          className="h-9 flex-1 bg-[#E11D48] text-sm hover:bg-[#be123c]"
+          className="h-11 flex-[2] rounded-xl bg-[#E11D48] text-sm font-semibold shadow-md shadow-rose-500/25 hover:bg-[#be123c]"
           disabled={checkoutDisabled}
           onClick={() => void handleComplete()}
           aria-keyshortcuts="F8"
@@ -624,15 +644,59 @@ export function PosPage() {
     </>
   )
 
+  // Typing must stay in this field: only Enter hands focus back to the scanner.
+  // Compact row inside the totals box (saves vertical space for the item list).
+  const invoiceDiscountField = canDiscount ? (
+    <div className="flex items-center justify-between gap-2">
+      <span className="flex items-center gap-1 font-semibold text-[#E11D48]">
+        <Tag className="h-3.5 w-3.5" aria-hidden />
+        Discount
+      </span>
+      <label
+        className={cn(
+          'flex h-7 w-32 items-stretch overflow-hidden rounded-full border bg-white transition',
+          'focus-within:border-[#E11D48] focus-within:ring-2 focus-within:ring-[#E11D48]/15',
+          cart.state.invoiceDiscount > 0 ? 'border-[#E11D48]/60' : 'border-rose-200',
+        )}
+      >
+        <span
+          className="flex items-center bg-[#FFF1F2] px-2.5 text-xs font-semibold text-[#E11D48]"
+          aria-hidden
+        >
+          −৳
+        </span>
+        <input
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="0.01"
+          value={cart.state.invoiceDiscount || ''}
+          placeholder="0"
+          aria-label="Invoice discount amount"
+          className="min-w-0 flex-1 bg-transparent px-2 text-right text-xs font-semibold text-[#0f172a] outline-none placeholder:font-normal placeholder:text-slate-400 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          onChange={(e) => cart.setInvoiceDiscount(Number(e.target.value) || 0)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              refocusBarcode()
+            }
+          }}
+        />
+      </label>
+    </div>
+  ) : null
+
   const cartBody = (
     <PosCartPanel
-      className="min-h-0 flex-1"
+      className="min-h-fit flex-1"
       lines={cart.state.lines}
       totals={cart.totals}
       showDiscount={canDiscount}
       onAdjustQty={withFocus(cart.adjustLineQty)}
-      onSetLineDiscount={canDiscount ? withFocus(cart.setLineDiscount) : undefined}
+      onSetLineDiscount={canDiscount ? cart.setLineDiscount : undefined}
+      onDiscountCommit={refocusBarcode}
       onRemove={withFocus(cart.removeLine)}
+      discountSlot={invoiceDiscountField}
     >
       {paymentSection}
     </PosCartPanel>
@@ -663,16 +727,16 @@ export function PosPage() {
           loading={scanLoading}
         />
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-1.5">
           <Input
-            className="h-9 sm:max-w-xs"
+            className="h-9 w-full"
             placeholder="Search name, SKU, barcode…"
             value={catalogSearch}
             onChange={(e) => setCatalogSearch(e.target.value)}
             aria-label="Filter catalogue"
           />
           {categories.length > 0 ? (
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+            <div className="scrollbar-thin flex min-w-0 gap-1.5 overflow-x-auto py-1">
               <button
                 type="button"
                 className={cn(
@@ -710,8 +774,8 @@ export function PosPage() {
           ) : null}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className="grid grid-cols-2 items-stretch gap-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        <div className="scrollbar-thin mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1">
+          <div className="grid grid-cols-2 items-stretch gap-2.5 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {catalogue.isLoading
               ? Array.from({ length: 10 }).map((_, i) => (
                   <Skeleton key={i} className="h-[292px] w-full rounded-xl" />
@@ -769,13 +833,15 @@ export function PosPage() {
       </section>
 
       <aside className="hidden h-full min-h-0 overflow-hidden lg:flex">
-        <div className="flex h-full min-h-0 w-full flex-col rounded-2xl border border-border bg-white p-3">
-          <div className="mb-2 flex shrink-0 items-center gap-2 text-sm font-semibold">
-            <ShoppingCart className="h-4 w-4" />
-            Cart
+        <div className="scrollbar-thin flex h-full min-h-0 w-full flex-col overflow-y-auto rounded-2xl border border-border bg-white p-3 shadow-sm">
+          <div className="mb-2 flex shrink-0 items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#FFF1F2] text-[#E11D48]">
+              <ShoppingCart className="h-4 w-4" />
+            </span>
+            <span className="text-sm font-semibold text-[#0f172a]">Current Bill</span>
             {cart.state.lines.length > 0 ? (
-              <span className="text-xs font-normal text-text-muted">
-                ({cart.state.lines.reduce((s, l) => s + l.qty, 0)})
+              <span className="ml-auto rounded-full bg-[#E11D48] px-2 py-0.5 text-[11px] font-semibold text-white tabular-nums">
+                {cart.state.lines.reduce((s, l) => s + l.qty, 0)} items
               </span>
             ) : null}
           </div>
@@ -793,19 +859,6 @@ export function PosPage() {
             />
           ) : null}
 
-          {canDiscount ? (
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              value={cart.state.invoiceDiscount || ''}
-              placeholder="Invoice discount"
-              aria-label="Invoice discount"
-              className="mb-2 shrink-0"
-              onChange={(e) => cart.setInvoiceDiscount(Number(e.target.value) || 0)}
-              onBlur={refocusBarcode}
-            />
-          ) : null}
 
           {cartBody}
         </div>
@@ -818,7 +871,7 @@ export function PosPage() {
       />
 
       <PosMobileCartSheet open={mobileCartOpen} onOpenChange={setMobileCartOpen}>
-        <div className="flex h-full min-h-0 flex-col">
+        <div className="scrollbar-thin flex h-full min-h-0 flex-col overflow-y-auto">
           {canReadCustomers ? (
             <PosCustomerSelect
               value={cart.state.customerId}
@@ -828,18 +881,6 @@ export function PosPage() {
               createdBy={profile?.id ?? null}
               canCreate={canCreateCustomers}
               className="mb-2"
-            />
-          ) : null}
-          {canDiscount ? (
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              value={cart.state.invoiceDiscount || ''}
-              placeholder="Invoice discount"
-              aria-label="Invoice discount"
-              className="mb-2 shrink-0"
-              onChange={(e) => cart.setInvoiceDiscount(Number(e.target.value) || 0)}
             />
           ) : null}
           {cartBody}

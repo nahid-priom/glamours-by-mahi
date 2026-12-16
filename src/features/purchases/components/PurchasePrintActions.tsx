@@ -1,7 +1,7 @@
 import { Download, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
-import { openPurchasePrint } from '@/features/print/print.service'
+import { openPurchasePdf, openPurchasePrint } from '@/features/print/print.service'
 import { cn } from '@/lib/utils'
 
 export function PurchasePrintActions({
@@ -29,8 +29,9 @@ export function PurchasePrintActions({
           variant="ghost"
           size="sm"
           className="h-8 w-8 p-0"
-          aria-label="Download purchase invoice"
-          onClick={() => openPurchasePrint(purchaseId)}
+          aria-label="Download purchase invoice as PDF"
+          title="Download PDF"
+          onClick={() => openPurchasePdf(purchaseId)}
         >
           <Download className="h-4 w-4" />
         </Button>

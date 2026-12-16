@@ -162,7 +162,7 @@ export function SubcategoriesPage() {
       ) : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load subcategories.</p> : null}
 
-      <div className="rounded-xl border border-border bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
         <Table>
           <TableHeader>
             <TableRow>

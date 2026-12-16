@@ -13,6 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { RecordStatusBadge } from '@/components/common/RecordStatusBadge'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
 import { useToast } from '@/components/ui/toast'
@@ -184,7 +185,7 @@ export function PayrollAdvancesPage() {
             {advances.length === 0 ? (
               <EmptyState title="No advances" description="Employee salary advances will appear here." />
             ) : (
-              <div className="overflow-x-auto rounded-2xl border bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-white">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -209,7 +210,9 @@ export function PayrollAdvancesPage() {
                         <TableCell>{formatBDT(row.amount)}</TableCell>
                         <TableCell>{formatBDT(row.recovered_amount)}</TableCell>
                         <TableCell>{formatBDT(row.remaining_amount)}</TableCell>
-                        <TableCell className="capitalize">{row.status}</TableCell>
+                        <TableCell>
+                          <RecordStatusBadge status={row.status} />
+                        </TableCell>
                         <TableCell>{formatDateShort(row.created_at)}</TableCell>
                         <TableCell>
                           <div className="flex flex-wrap gap-1">
@@ -255,7 +258,7 @@ export function PayrollAdvancesPage() {
             {loans.length === 0 ? (
               <EmptyState title="No loans" description="Employee loans will appear here." />
             ) : (
-              <div className="overflow-x-auto rounded-2xl border bg-white">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-white">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -281,7 +284,9 @@ export function PayrollAdvancesPage() {
                         <TableCell>{formatBDT(row.installment_amount)}</TableCell>
                         <TableCell>{formatBDT(row.paid_amount)}</TableCell>
                         <TableCell>{formatBDT(row.remaining_amount)}</TableCell>
-                        <TableCell className="capitalize">{row.status}</TableCell>
+                        <TableCell>
+                          <RecordStatusBadge status={row.status} />
+                        </TableCell>
                         <TableCell>{row.start_date}</TableCell>
                       </TableRow>
                     ))}

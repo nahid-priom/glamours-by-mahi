@@ -43,7 +43,7 @@ export function BranchStockTable({
 
   return (
     <>
-      <div className="hidden overflow-x-auto rounded-xl border border-border bg-white md:block">
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-border bg-white">
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-slate-50">
             <TableRow>

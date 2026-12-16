@@ -1,7 +1,12 @@
 import { formatNumber } from '@/lib/format'
 import type { CategoryProductGroupModel } from '../lib/product-list-model'
 import { CategoryCollapseButton } from './AvailableStockDetails'
-import { ProductInventoryRow, ProductInventoryTableHeader } from './ProductInventoryRow'
+import {
+  PRODUCT_INVENTORY_TABLE_MIN_WIDTH,
+  ProductInventoryColGroup,
+  ProductInventoryRow,
+  ProductInventoryTableHeader,
+} from './ProductInventoryRow'
 import type { ProductListItem } from '../repositories/catalog.repository'
 
 type Props = {
@@ -38,14 +43,8 @@ export function CategoryProductGroup({
       {expanded ? (
         group.products.length > 0 ? (
           <div className="min-w-0 overflow-x-auto">
-            <table className="w-full min-w-[640px] table-fixed border-collapse">
-              <colgroup>
-                <col className="w-[34%]" />
-                <col className="w-[20%]" />
-                <col className="w-[18%]" />
-                <col className="w-[12%]" />
-                <col className="w-[16%]" />
-              </colgroup>
+            <table className={`w-full ${PRODUCT_INVENTORY_TABLE_MIN_WIDTH} table-fixed border-collapse`}>
+              <ProductInventoryColGroup />
               <ProductInventoryTableHeader />
               <tbody>
                 {group.products.map((item) => (

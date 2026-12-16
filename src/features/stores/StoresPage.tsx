@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Pencil, RotateCcw, Trash2 } from 'lucide-react'
@@ -241,48 +242,48 @@ export function StoresPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-slate-50 text-left text-xs text-text-muted">
-                      <th className="px-4 py-3 font-medium sm:px-5">Store</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Type</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Prefix</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Contact</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Status</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">API</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50 text-left text-xs text-text-muted">
+                      <TableHead>Store</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Prefix</TableHead>
+                      <TableHead>Contact</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>API</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {stores.map((store) => (
-                      <tr
+                      <TableRow
                         key={store.id}
                         className={cn(
-                          'cursor-pointer border-b border-border/50 hover:bg-slate-50/50',
+                          'cursor-pointer',
                           store.deleted_at && 'opacity-60',
                         )}
                         onClick={() => setDrawerStore(store)}
                       >
-                        <td className="px-4 py-3 font-medium sm:px-5">{store.name}</td>
-                        <td className="px-4 py-3 capitalize sm:px-5">{typeLabels[store.type]}</td>
-                        <td className="px-4 py-3 font-mono text-xs sm:px-5">
+                        <TableCell className="font-medium">{store.name}</TableCell>
+                        <TableCell className="capitalize">{typeLabels[store.type]}</TableCell>
+                        <TableCell className="font-mono text-xs">
                           {store.invoice_prefix}
-                        </td>
-                        <td className="px-4 py-3 text-xs sm:px-5">
+                        </TableCell>
+                        <TableCell className="text-xs">
                           <p>{store.phone || '—'}</p>
                           <p className="text-text-muted">{store.email || ''}</p>
-                        </td>
-                        <td className="px-4 py-3 sm:px-5">
+                        </TableCell>
+                        <TableCell>
                           <Badge variant={statusVariant[store.status]} className="capitalize">
                             {store.status}
                           </Badge>
-                        </td>
-                        <td className="px-4 py-3 sm:px-5">
+                        </TableCell>
+                        <TableCell>
                           <Badge variant={apiStatusVariant[store.api_status]} className="capitalize">
                             {store.api_status.replace('_', ' ')}
                           </Badge>
-                        </td>
-                        <td className="px-4 py-3 sm:px-5" onClick={(e) => e.stopPropagation()}>
+                        </TableCell>
+                        <TableCell onClick={(e) => e.stopPropagation()}>
                           <div className="flex gap-1">
                             {canManageBranches ? (
                               !store.deleted_at ? (
@@ -319,11 +320,11 @@ export function StoresPage() {
                               )
                             ) : null}
                           </div>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
 
               <div className="space-y-3 p-4 md:hidden">

@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2 } from 'lucide-react'
@@ -7,7 +8,9 @@ import {
   type VoidPurchaseReturnMode,
 } from '../components/VoidPurchaseReturnDialog'
 import { simpleAccountingRepository } from '@/features/accounting/repositories/simple-accounting.repository'
-import { formatBDT } from '@/lib/format'
+import { formatBDT, formatInvoiceDateTime } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { RecordStatusBadge } from '@/components/common/RecordStatusBadge'
 import { queryKeys } from '@/lib/query/keys'
 import { useAuth } from '@/features/auth/auth-session'
 import { FinancialAccountSelectField } from '@/components/payments/FinancialAccountSelectField'
@@ -289,30 +292,46 @@ export function PurchaseReturnsPage() {
           No purchase returns yet.
         </div>
       ) : null}
-      <div className="overflow-x-auto rounded-xl border border-border bg-white">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Return #</th>
-              <th className="px-3 py-2 text-left">Supplier</th>
-              <th className="px-3 py-2 text-left">Status</th>
-              <th className="px-3 py-2 text-left">Total</th>
-              <th className="px-3 py-2 text-left">Date</th>
-              <th className="px-3 py-2 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[720px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Return</TableHead>
+              <TableHead>Supplier</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="sticky right-0 bg-white text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => {
               const s = r.suppliers as unknown as { name: string } | null
               const canAct = r.status === 'completed'
               return (
-                <tr key={r.id} className="border-b last:border-0">
-                  <td className="px-3 py-2">{r.return_no}</td>
-                  <td className="px-3 py-2">{s?.name || '—'}</td>
-                  <td className="px-3 py-2">{r.status}</td>
-                  <td className="px-3 py-2">{formatBDT(Number(r.total))}</td>
-                  <td className="px-3 py-2">{new Date(r.created_at).toLocaleDateString()}</td>
-                  <td className="px-3 py-2">
+                <TableRow
+                  key={r.id}
+                  className={cn(
+                    (r.status === 'voided' || r.status === 'cancelled') && 'bg-red-50/40',
+                  )}
+                >
+                  <TableCell>
+                    <span className="font-semibold text-primary">{r.return_no}</span>
+                    <p className="text-[11px] text-text-muted">
+                      {formatInvoiceDateTime(r.created_at)}
+                    </p>
+                  </TableCell>
+                  <TableCell>
+                    <p className="text-sm font-medium">{s?.name || '—'}</p>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <span className="font-bold tabular-nums text-text-primary">
+                      {formatBDT(Number(r.total))}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <RecordStatusBadge status={r.status} />
+                  </TableCell>
+                  <TableCell className="sticky right-0 bg-white">
                     {canAct ? (
                       <PermissionGate permission="purchases.return">
                         <div className="flex justify-end gap-1">
@@ -353,12 +372,12 @@ export function PurchaseReturnsPage() {
                     ) : (
                       <span className="block text-right text-xs text-[#9CA3AF]">—</span>
                     )}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       {voidTarget ? (

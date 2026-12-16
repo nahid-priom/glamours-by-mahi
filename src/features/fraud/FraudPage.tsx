@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, ShieldAlert, Loader2, Settings, Search } from 'lucide-react'
@@ -269,37 +270,37 @@ export function FraudPage() {
             <LoadingSkeleton />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-slate-50 text-left text-xs text-text-muted">
-                    <th className="px-4 py-3 font-medium sm:px-5">Rule</th>
-                    <th className="px-4 py-3 font-medium sm:px-5">Points</th>
-                    <th className="px-4 py-3 font-medium sm:px-5">Threshold</th>
-                    <th className="px-4 py-3 font-medium sm:px-5">Severity</th>
-                    <th className="px-4 py-3 font-medium sm:px-5">Status</th>
-                    <th className="px-4 py-3 font-medium sm:px-5">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50 text-left text-xs text-text-muted">
+                    <TableHead>Rule</TableHead>
+                    <TableHead>Points</TableHead>
+                    <TableHead>Threshold</TableHead>
+                    <TableHead>Severity</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {rules?.map((rule) => (
-                    <tr key={rule.id} className="border-b border-border/50 hover:bg-slate-50/50">
-                      <td className="px-4 py-3 sm:px-5">
+                    <TableRow key={rule.id}>
+                      <TableCell>
                         <p className="font-medium">{rule.name}</p>
                         <p className="text-xs text-text-muted">{rule.description}</p>
-                      </td>
-                      <td className="px-4 py-3 sm:px-5">{rule.points}</td>
-                      <td className="px-4 py-3 sm:px-5">{rule.threshold}</td>
-                      <td className="px-4 py-3 sm:px-5">
+                      </TableCell>
+                      <TableCell>{rule.points}</TableCell>
+                      <TableCell>{rule.threshold}</TableCell>
+                      <TableCell>
                         <Badge variant={severityVariant[rule.severity]} className="capitalize">
                           {rule.severity}
                         </Badge>
-                      </td>
-                      <td className="px-4 py-3 sm:px-5">
+                      </TableCell>
+                      <TableCell>
                         <Badge variant={rule.is_active ? 'success' : 'default'}>
                           {rule.is_active ? 'Active' : 'Inactive'}
                         </Badge>
-                      </td>
-                      <td className="px-4 py-3 sm:px-5">
+                      </TableCell>
+                      <TableCell>
                         <ActionDropdown
                           items={[
                             {
@@ -318,11 +319,11 @@ export function FraudPage() {
                             },
                           ]}
                         />
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </CardContent>

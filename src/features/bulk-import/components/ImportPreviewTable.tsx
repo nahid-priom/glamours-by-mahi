@@ -25,7 +25,7 @@ export function ImportPreviewTable({ adapter, rows, filter, onChangeRow }: Props
   })
 
   return (
-    <div className="rounded-xl border border-border bg-white overflow-x-auto">
+    <div className="overflow-x-auto rounded-2xl border border-border bg-white">
       <Table>
         <TableHeader>
           <TableRow>
@@ -40,8 +40,8 @@ export function ImportPreviewTable({ adapter, rows, filter, onChangeRow }: Props
         <TableBody>
           {visible.slice(0, 200).map((row) => (
             <TableRow key={row.rowNum}>
-              <TableCell className="align-top text-xs text-[#6B7280]">{row.rowNum}</TableCell>
-              <TableCell className="align-top">
+              <TableCell className="text-xs text-[#6B7280]">{row.rowNum}</TableCell>
+              <TableCell>
                 <select
                   className={`rounded-md border px-2 py-1 text-xs font-medium ${ACTION_STYLES[row.action]}`}
                   value={row.action}
@@ -57,7 +57,7 @@ export function ImportPreviewTable({ adapter, rows, filter, onChangeRow }: Props
                 </select>
               </TableCell>
               {adapter.columns.map((c) => (
-                <TableCell key={c.key} className="align-top min-w-[7rem]">
+                <TableCell key={c.key} className="min-w-[7rem]">
                   <Input
                     className="h-8 text-xs"
                     value={row.values[c.key] ?? ''}
@@ -68,7 +68,7 @@ export function ImportPreviewTable({ adapter, rows, filter, onChangeRow }: Props
                   />
                 </TableCell>
               ))}
-              <TableCell className="align-top text-xs max-w-[14rem]">
+              <TableCell className="text-xs max-w-[14rem]">
                 {row.errors.length ? (
                   <span className="text-rose-600">{row.errors.join('; ')}</span>
                 ) : (

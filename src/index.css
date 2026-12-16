@@ -298,6 +298,26 @@ body {
   display: none;
 }
 
+/* Slim, theme-tinted scrollbar (POS categories, cart list) */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #fecdd3 transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #fecdd3;
+  border-radius: 9999px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #fda4af;
+}
+
 .overflow-x-touch {
   -webkit-overflow-scrolling: touch;
 }

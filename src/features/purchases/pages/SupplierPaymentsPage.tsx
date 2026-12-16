@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,7 +15,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
-import { formatBDT } from '@/lib/format'
+import { formatBDT, formatInvoiceDateTime } from '@/lib/format'
+import { Badge } from '@/components/ui/badge'
 import { toastRpcError } from '@/lib/errors/rpc-error'
 import { invalidateSupplierPaymentCaches } from '@/lib/mutations/party-finance-cache'
 import { PaymentAccountSummary } from '@/components/payments/PaymentAccountSummary'
@@ -352,42 +354,49 @@ export function SupplierPaymentsPage() {
       {isLoading ? <p className="text-sm text-[#6B7280]">Loading…</p> : null}
       {error ? <p className="text-sm text-[#E11D48]">Could not load payments.</p> : null}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-white">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Date</th>
-              <th className="px-3 py-2 text-left">Invoice / Ref</th>
-              <th className="px-3 py-2 text-left">Supplier</th>
-              <th className="px-3 py-2 text-left">Type</th>
-              <th className="px-3 py-2 text-left">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[640px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Invoice / Ref</TableHead>
+              <TableHead>Supplier</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {payments.map((p) => (
-              <tr key={p.id} className="border-b last:border-0">
-                <td className="px-3 py-2 whitespace-nowrap">
-                  {new Date(p.created_at).toLocaleString()}
-                </td>
-                <td className="px-3 py-2 font-medium text-[#111827]" title={p.display_ref_full}>
+              <TableRow key={p.id}>
+                <TableCell title={p.display_ref_full}>
                   {p.purchase_id ? (
                     <Link
                       to={`/purchases/${p.purchase_id}`}
-                      className="text-[#111827] underline-offset-2 hover:underline"
+                      className="font-semibold text-primary underline-offset-2 hover:underline"
                     >
                       {p.display_ref}
                     </Link>
                   ) : (
-                    p.display_ref
+                    <span className="font-semibold text-primary">{p.display_ref}</span>
                   )}
-                </td>
-                <td className="px-3 py-2">{p.supplier_name || '—'}</td>
-                <td className="px-3 py-2 text-[#6B7280]">{p.method_label}</td>
-                <td className="px-3 py-2">{formatBDT(Number(p.amount))}</td>
-              </tr>
+                  <p className="text-[11px] text-text-muted">
+                    {formatInvoiceDateTime(p.created_at)}
+                  </p>
+                </TableCell>
+                <TableCell>
+                  <p className="text-sm font-medium">{p.supplier_name || '—'}</p>
+                </TableCell>
+                <TableCell>
+                  <Badge variant="info">{p.method_label}</Badge>
+                </TableCell>
+                <TableCell className="text-right">
+                  <span className="font-bold tabular-nums text-success">
+                    {formatBDT(Number(p.amount))}
+                  </span>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

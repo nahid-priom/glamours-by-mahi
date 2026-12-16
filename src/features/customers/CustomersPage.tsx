@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
@@ -284,26 +285,26 @@ export function CustomersPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-slate-50 text-left text-xs text-text-muted">
-                      <th className="px-4 py-3 font-medium sm:px-5">Customer</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Phone</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Orders</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Spent</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Return Rate</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Fraud Risk</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Status</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50 text-left text-xs text-text-muted">
+                      <TableHead>Customer</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Orders</TableHead>
+                      <TableHead>Spent</TableHead>
+                      <TableHead>Return Rate</TableHead>
+                      <TableHead>Fraud Risk</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {customers?.map((c) => (
-                      <tr
+                      <TableRow
                         key={c.id}
-                        className={`border-b border-border/50 hover:bg-slate-50/50 ${c.deleted_at ? 'opacity-60' : ''}`}
+                        className={`${c.deleted_at ? 'opacity-60' : ''}`}
                       >
-                        <td className="px-4 py-3 sm:px-5">
+                        <TableCell>
                           <button
                             type="button"
                             className="text-left font-medium hover:text-primary"
@@ -314,15 +315,15 @@ export function CustomersPage() {
                           {c.is_blacklisted && (
                             <Badge variant="danger" className="ml-2 text-[10px]">BL</Badge>
                           )}
-                        </td>
-                        <td className="px-4 py-3 sm:px-5">{c.phone}</td>
-                        <td className="px-4 py-3 sm:px-5">{c.total_orders}</td>
-                        <td className="px-4 py-3 sm:px-5">{formatBDT(c.total_spent)}</td>
-                        <td className="px-4 py-3 sm:px-5">{c.return_rate}%</td>
-                        <td className="px-4 py-3 sm:px-5">
+                        </TableCell>
+                        <TableCell>{c.phone}</TableCell>
+                        <TableCell>{c.total_orders}</TableCell>
+                        <TableCell>{formatBDT(c.total_spent)}</TableCell>
+                        <TableCell>{c.return_rate}%</TableCell>
+                        <TableCell>
                           <FraudRiskBadge level={c.fraud_level} />
-                        </td>
-                        <td className="px-4 py-3 sm:px-5">
+                        </TableCell>
+                        <TableCell>
                           <Badge
                             variant={
                               c.status === 'active'
@@ -334,21 +335,21 @@ export function CustomersPage() {
                           >
                             {c.status}
                           </Badge>
-                        </td>
-                        <td className="px-4 py-3 sm:px-5">
+                        </TableCell>
+                        <TableCell>
                           <ActionDropdown items={getActions(c)} />
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
                     {customers?.length === 0 && (
-                      <tr>
-                        <td colSpan={8} className="px-4 py-8 text-center text-text-muted sm:px-5">
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center text-text-muted">
                           No customers found
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
 
               <div className="space-y-3 p-4 md:hidden">

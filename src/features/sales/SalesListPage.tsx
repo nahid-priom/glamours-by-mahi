@@ -244,7 +244,8 @@ export function SalesListPage() {
         }}
         onExportExcel={() => exportCsv([...selectedIds])}
         onExportPdf={() => {
-          ;[...selectedIds].forEach((id) => openPrint(`/print/sales/${id}/a4`))
+          // Each selected invoice opens and downloads itself as a PDF file.
+          ;[...selectedIds].forEach((id) => openPrint(`/print/sales/${id}/a4?download=1`))
         }}
         onWhatsApp={() => {
           const first = sorted.find((r) => selectedIds.has(r.id))

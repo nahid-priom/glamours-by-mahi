@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '@/features/auth/auth-session'
 import { supabase } from '@/lib/supabase/client'
@@ -129,27 +130,27 @@ export function CourierReportPage() {
       ) : null}
 
       {data?.by_company?.length ? (
-        <div className="overflow-x-auto rounded-xl border bg-white">
-          <table className="w-full min-w-[560px] text-sm">
-            <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-              <tr>
-                <th className="px-3 py-2 text-left">Courier</th>
-                <th className="px-3 py-2 text-right">Parcels</th>
-                <th className="px-3 py-2 text-right">Delivered</th>
-                <th className="px-3 py-2 text-right">Returned</th>
-              </tr>
-            </thead>
-            <tbody>
+        <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+          <Table className="min-w-[560px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="text-left">Courier</TableHead>
+                <TableHead className="text-right">Parcels</TableHead>
+                <TableHead className="text-right">Delivered</TableHead>
+                <TableHead className="text-right">Returned</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {data.by_company.map((row) => (
-                <tr key={row.courier_company_id} className="border-b last:border-0">
-                  <td className="px-3 py-2">{row.name}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{row.parcels}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{row.delivered}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{row.returned}</td>
-                </tr>
+                <TableRow key={row.courier_company_id}>
+                  <TableCell>{row.name}</TableCell>
+                  <TableCell className="text-right tabular-nums">{row.parcels}</TableCell>
+                  <TableCell className="text-right tabular-nums">{row.delivered}</TableCell>
+                  <TableCell className="text-right tabular-nums">{row.returned}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : null}
 

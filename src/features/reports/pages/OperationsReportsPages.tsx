@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -88,42 +89,42 @@ export function PurchasesReportPage() {
       />
       {isLoading ? <p className="text-sm text-[#6B7280]">Loading…</p> : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Invoice</th>
-              <th className="px-3 py-2 text-left">Supplier</th>
-              <th className="px-3 py-2 text-right">Total</th>
-              <th className="px-3 py-2 text-right">Paid</th>
-              <th className="px-3 py-2 text-right">Due</th>
-              <th className="px-3 py-2 text-left">Date</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[640px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Invoice</TableHead>
+              <TableHead className="text-left">Supplier</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">Paid</TableHead>
+              <TableHead className="text-right">Due</TableHead>
+              <TableHead className="text-left">Date</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => {
               const sRow = r.suppliers as unknown as { name: string } | null
               return (
-                <tr key={r.id} className="border-b last:border-0">
-                  <td className="px-3 py-2">{r.invoice_no}</td>
-                  <td className="px-3 py-2">{sRow?.name || '—'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                <TableRow key={r.id}>
+                  <TableCell>{r.invoice_no}</TableCell>
+                  <TableCell>{sRow?.name || '—'}</TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {formatBDT(Number(r.grand_total))}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {formatBDT(Number(r.paid_total))}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {formatBDT(Number(r.due_total))}
-                  </td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell>
                     {r.completed_at ? new Date(r.completed_at).toLocaleDateString() : '—'}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )
@@ -221,20 +222,20 @@ export function InventoryReportPage() {
             : []),
         ]}
       />
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">SKU</th>
-              <th className="px-3 py-2 text-left">Product</th>
-              <th className="px-3 py-2 text-left">Variant</th>
-              <th className="px-3 py-2 text-left">Location</th>
-              <th className="px-3 py-2 text-right">Qty</th>
-              {canSeeCost ? <th className="px-3 py-2 text-right">WAC</th> : null}
-              {canSeeCost ? <th className="px-3 py-2 text-right">Cost</th> : null}
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[640px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">SKU</TableHead>
+              <TableHead className="text-left">Product</TableHead>
+              <TableHead className="text-left">Variant</TableHead>
+              <TableHead className="text-left">Location</TableHead>
+              <TableHead className="text-right">Qty</TableHead>
+              {canSeeCost ? <TableHead className="text-right">WAC</TableHead> : null}
+              {canSeeCost ? <TableHead className="text-right">Cost</TableHead> : null}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((r) => {
               const v = r.product_variants as unknown as {
                 sku: string
@@ -244,25 +245,25 @@ export function InventoryReportPage() {
               const loc = r.stock_locations as unknown as { name: string } | null
               const wac = Number(r.average_unit_cost ?? 0)
               return (
-                <tr key={r.id} className="border-b last:border-0">
-                  <td className="px-3 py-2 font-mono text-xs">{v?.sku}</td>
-                  <td className="px-3 py-2">{v?.products?.name || '—'}</td>
-                  <td className="px-3 py-2">{v?.name || '—'}</td>
-                  <td className="px-3 py-2">{loc?.name}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{Number(r.quantity)}</td>
+                <TableRow key={r.id}>
+                  <TableCell className="font-mono text-xs">{v?.sku}</TableCell>
+                  <TableCell>{v?.products?.name || '—'}</TableCell>
+                  <TableCell>{v?.name || '—'}</TableCell>
+                  <TableCell>{loc?.name}</TableCell>
+                  <TableCell className="text-right tabular-nums">{Number(r.quantity)}</TableCell>
                   {canSeeCost ? (
-                    <td className="px-3 py-2 text-right tabular-nums">{formatBDT(wac)}</td>
+                    <TableCell className="text-right tabular-nums">{formatBDT(wac)}</TableCell>
                   ) : null}
                   {canSeeCost ? (
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <TableCell className="text-right tabular-nums">
                       {formatBDT(Number(r.quantity) * wac)}
-                    </td>
+                    </TableCell>
                   ) : null}
-                </tr>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <div className="flex items-center gap-2">
         <Button
@@ -348,31 +349,31 @@ export function CustomerDueReportPage() {
       </p>
       {isLoading ? <p className="text-sm text-[#6B7280]">Loading…</p> : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[480px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Customer</th>
-              <th className="px-3 py-2 text-left">Phone</th>
-              <th className="px-3 py-2 text-right">Due</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[480px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Customer</TableHead>
+              <TableHead className="text-left">Phone</TableHead>
+              <TableHead className="text-right">Due</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => (
-              <tr key={r.id} className="border-b last:border-0">
-                <td className="px-3 py-2">
+              <TableRow key={r.id}>
+                <TableCell>
                   <Link className="text-primary underline" to={`/customers/${r.id}`}>
                     {r.name}
                   </Link>
-                </td>
-                <td className="px-3 py-2">{r.phone}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                </TableCell>
+                <TableCell>{r.phone}</TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(Number(r.current_due))}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )
@@ -431,31 +432,31 @@ export function SupplierDueReportPage() {
       </p>
       {isLoading ? <p className="text-sm text-[#6B7280]">Loading…</p> : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[480px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Supplier</th>
-              <th className="px-3 py-2 text-left">Phone</th>
-              <th className="px-3 py-2 text-right">Due</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[480px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Supplier</TableHead>
+              <TableHead className="text-left">Phone</TableHead>
+              <TableHead className="text-right">Due</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => (
-              <tr key={r.id} className="border-b last:border-0">
-                <td className="px-3 py-2">
+              <TableRow key={r.id}>
+                <TableCell>
                   <Link className="text-primary underline" to={`/suppliers/${r.id}`}>
                     {r.name}
                   </Link>
-                </td>
-                <td className="px-3 py-2">{r.phone || '—'}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                </TableCell>
+                <TableCell>{r.phone || '—'}</TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(Number(r.current_due))}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )

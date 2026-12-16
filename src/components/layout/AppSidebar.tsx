@@ -16,6 +16,8 @@ import {
   ChevronDown,
   Sparkles,
   Shield,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react'
 import { BrandMark } from '@/components/brand/BrandMark'
 import { PoweredByCodeBondhu } from '@/components/brand/PoweredByCodeBondhu'
@@ -320,6 +322,10 @@ function itemAllowed(
 interface AppSidebarProps {
   onNavigate?: () => void
   className?: string
+  /** Icon-only rail (desktop). Groups link to their first page; labels show as tooltips. */
+  collapsed?: boolean
+  /** When provided, shows the minimize / expand button inside the sidebar. */
+  onToggleCollapsed?: () => void
 }
 
 function isOwnerOrSuperAdmin(roleName: string | null | undefined) {
@@ -327,7 +333,12 @@ function isOwnerOrSuperAdmin(roleName: string | null | undefined) {
   return n === 'super admin' || n === 'owner'
 }
 
-export function AppSidebar({ onNavigate, className }: AppSidebarProps) {
+export function AppSidebar({
+  onNavigate,
+  className,
+  collapsed = false,
+  onToggleCollapsed,
+}: AppSidebarProps) {
   const location = useLocation()
   const { permissions, profile } = useAuth()
 
@@ -375,16 +386,78 @@ export function AppSidebar({ onNavigate, className }: AppSidebarProps) {
 
   const [expanded, setExpanded] = useState<string | null>(activeGroup ?? 'dashboard')
 
+  if (collapsed) {
+    return (
+      <aside
+        className={cn('flex h-full w-[72px] min-w-0 flex-col bg-sidebar text-white', className)}
+        style={{ background: 'linear-gradient(180deg, #0f172a 0%, #1e2139 100%)' }}
+      >
+        <div className="flex flex-col items-center gap-2 border-b border-white/10 py-3">
+          <div className="brand-gradient-border flex h-9 w-9 items-center justify-center rounded-xl bg-[#E11D48]">
+            <Sparkles className="h-5 w-5 text-white" />
+          </div>
+          {onToggleCollapsed ? (
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-[#E11D48] hover:border-[#E11D48]"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+          ) : null}
+        </div>
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-3">
+          {visibleGroups.map((group) => {
+            const Icon = group.icon
+            const target = group.to ?? group.children?.[0]?.to ?? '/'
+            const isActive = activeGroup === group.id
+            return (
+              <NavLink
+                key={group.id}
+                to={target}
+                end={group.end}
+                onClick={onNavigate}
+                title={group.label}
+                aria-label={group.label}
+                className={cn(
+                  'flex h-11 w-full items-center justify-center rounded-xl transition-all',
+                  isActive
+                    ? 'bg-gradient-to-r from-[#E11D48] to-[#ef4444] text-white shadow-lg shadow-primary/20'
+                    : 'text-white/60 hover:bg-white/10 hover:text-white',
+                )}
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+              </NavLink>
+            )
+          })}
+        </nav>
+      </aside>
+    )
+  }
+
   return (
     <aside
       className={cn('flex h-full w-[260px] min-w-0 flex-col bg-sidebar text-white', className)}
       style={{ background: 'linear-gradient(180deg, #0f172a 0%, #1e2139 100%)' }}
     >
-      <div className="flex items-center gap-2.5 border-b border-white/10 px-5 py-4">
-        <div className="brand-gradient-border flex h-9 w-9 items-center justify-center rounded-xl bg-[#E11D48]">
+      <div className="flex items-center gap-2.5 border-b border-white/10 py-4 pl-5 pr-3">
+        <div className="brand-gradient-border flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E11D48]">
           <Sparkles className="h-5 w-5 text-white" />
         </div>
-        <BrandMark variant="compact" light animate className="flex-1" />
+        <BrandMark variant="compact" light animate className="min-w-0 flex-1" />
+        {onToggleCollapsed ? (
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label="Minimize sidebar"
+            title="Minimize sidebar"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-[#E11D48] hover:border-[#E11D48]"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        ) : null}
       </div>
 
       <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-3">

@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Link, useParams } from 'react-router-dom'
 import { formatBDT } from '@/lib/format'
 import { peekDatabase } from '@/database/transaction'
@@ -37,31 +38,31 @@ export function InventoryBranchStockPage() {
   })
   return (
     <ModuleShell title="Branch Stock" subtitle="Available quantity by branch">
-      <div className="overflow-x-auto rounded-2xl border bg-white">
-        <table className="min-w-full text-sm">
-          <thead className="bg-[#F8F6F2] text-left text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-4 py-3">SKU</th>
-              <th className="px-4 py-3">Product</th>
-              <th className="px-4 py-3">Branch</th>
-              <th className="px-4 py-3">Qty</th>
-              <th className="px-4 py-3">Reserved</th>
-              <th className="px-4 py-3">Available</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-full">
+          <TableHeader>
+            <TableRow>
+              <TableHead>SKU</TableHead>
+              <TableHead>Product</TableHead>
+              <TableHead>Branch</TableHead>
+              <TableHead>Qty</TableHead>
+              <TableHead>Reserved</TableHead>
+              <TableHead>Available</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t">
-                <td className="px-4 py-3 font-mono text-xs">{r.sku}</td>
-                <td className="px-4 py-3">{r.productName}</td>
-                <td className="px-4 py-3">{r.branchName}</td>
-                <td className="px-4 py-3">{r.quantity}</td>
-                <td className="px-4 py-3">{r.reserved}</td>
-                <td className="px-4 py-3 font-semibold">{r.quantity - r.reserved}</td>
-              </tr>
+              <TableRow key={r.id}>
+                <TableCell className="font-mono text-xs">{r.sku}</TableCell>
+                <TableCell>{r.productName}</TableCell>
+                <TableCell>{r.branchName}</TableCell>
+                <TableCell>{r.quantity}</TableCell>
+                <TableCell>{r.reserved}</TableCell>
+                <TableCell className="font-semibold">{r.quantity - r.reserved}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ModuleShell>
   )
@@ -95,29 +96,29 @@ export function InventoryLedgerPage() {
   const db = peekDatabase()
   return (
     <ModuleShell title="Stock Ledger" subtitle="Recent stock movements">
-      <div className="overflow-x-auto rounded-2xl border bg-white">
-        <table className="min-w-full text-sm">
-          <thead className="bg-[#F8F6F2] text-left text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-4 py-3">Type</th>
-              <th className="px-4 py-3">Product</th>
-              <th className="px-4 py-3">Branch</th>
-              <th className="px-4 py-3">Qty</th>
-              <th className="px-4 py-3">Reference</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-full">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Type</TableHead>
+              <TableHead>Product</TableHead>
+              <TableHead>Branch</TableHead>
+              <TableHead>Qty</TableHead>
+              <TableHead>Reference</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {db.stockMovements.slice(0, 100).map((m) => (
-              <tr key={m.id} className="border-t">
-                <td className="px-4 py-3">{m.type}</td>
-                <td className="px-4 py-3">{db.products.find((p) => p.id === m.productId)?.name}</td>
-                <td className="px-4 py-3">{db.branches.find((b) => b.id === m.branchId)?.name}</td>
-                <td className="px-4 py-3">{m.quantity}</td>
-                <td className="px-4 py-3 text-xs">{m.referenceType}:{m.referenceId}</td>
-              </tr>
+              <TableRow key={m.id}>
+                <TableCell>{m.type}</TableCell>
+                <TableCell>{db.products.find((p) => p.id === m.productId)?.name}</TableCell>
+                <TableCell>{db.branches.find((b) => b.id === m.branchId)?.name}</TableCell>
+                <TableCell>{m.quantity}</TableCell>
+                <TableCell className="text-xs">{m.referenceType}:{m.referenceId}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ModuleShell>
   )
@@ -138,33 +139,33 @@ export function SuppliersListPage() {
       subtitle="Purchase, payment and due overview"
       action={<Link to="/suppliers/new"><Button className="rounded-full">Add Supplier</Button></Link>}
     >
-      <div className="overflow-x-auto rounded-2xl border bg-white">
-        <table className="min-w-full text-sm">
-          <thead className="bg-[#F8F6F2] text-left text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-4 py-3">Supplier</th>
-              <th className="px-4 py-3">Phone</th>
-              <th className="px-4 py-3">Products</th>
-              <th className="px-4 py-3">Total Purchase</th>
-              <th className="px-4 py-3">Total Paid</th>
-              <th className="px-4 py-3">Current Due</th>
-              <th className="px-4 py-3">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-full">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Supplier</TableHead>
+              <TableHead>Phone</TableHead>
+              <TableHead>Products</TableHead>
+              <TableHead>Total Purchase</TableHead>
+              <TableHead>Total Paid</TableHead>
+              <TableHead>Current Due</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((s) => (
-              <tr key={s.id} className="border-t">
-                <td className="px-4 py-3 font-medium">{s.name}</td>
-                <td className="px-4 py-3">{s.phone}</td>
-                <td className="px-4 py-3">{s.products}</td>
-                <td className="px-4 py-3">{formatBDT(s.totalPurchase)}</td>
-                <td className="px-4 py-3">{formatBDT(s.paid)}</td>
-                <td className="px-4 py-3 font-semibold text-[#E11D48]">{formatBDT(s.due)}</td>
-                <td className="px-4 py-3"><Link className="text-[#E11D48]" to={`/suppliers/${s.id}`}>View</Link></td>
-              </tr>
+              <TableRow key={s.id}>
+                <TableCell className="font-medium">{s.name}</TableCell>
+                <TableCell>{s.phone}</TableCell>
+                <TableCell>{s.products}</TableCell>
+                <TableCell>{formatBDT(s.totalPurchase)}</TableCell>
+                <TableCell>{formatBDT(s.paid)}</TableCell>
+                <TableCell className="font-semibold text-[#E11D48]">{formatBDT(s.due)}</TableCell>
+                <TableCell><Link className="text-[#E11D48]" to={`/suppliers/${s.id}`}>View</Link></TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ModuleShell>
   )

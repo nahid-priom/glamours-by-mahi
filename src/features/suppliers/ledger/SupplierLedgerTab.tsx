@@ -198,7 +198,8 @@ export function SupplierLedgerTab({ supplierId, currentDue }: Props) {
               const qs = new URLSearchParams()
               if (range.from) qs.set('from', range.from)
               if (range.to) qs.set('to', range.to)
-              const suffix = qs.toString() ? `?${qs}` : ''
+              qs.set('download', '1')
+              const suffix = `?${qs}`
               window.open(`/print/parties/supplier/${supplierId}/ledger${suffix}`, '_blank', 'noopener')
             }}
           >
@@ -214,7 +215,7 @@ export function SupplierLedgerTab({ supplierId, currentDue }: Props) {
       ) : null}
       {error ? <p className="text-sm text-[#E11D48]">Could not load supplier ledger.</p> : null}
 
-      <div className="rounded-xl border border-border bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
         <Table>
           <TableHeader>
             <TableRow>

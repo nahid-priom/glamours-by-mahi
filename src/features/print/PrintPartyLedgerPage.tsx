@@ -99,7 +99,10 @@ export function PrintPartyLedgerPage() {
       : Number(supplierStatementQuery.data?.total_payments ?? 0)
 
   return (
-    <div className="mx-auto max-w-3xl bg-white p-6 text-[#30202A] print:p-0">
+    <div
+      className="mx-auto max-w-3xl bg-white p-6 text-[#30202A] print:p-0"
+      data-pdf-filename={`${displayPartyName(party.name, kind)} Ledger`}
+    >
       <header className="border-b border-[#EEDCE2] pb-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#BE123C]">
           Glamorous Gallery By Mahi

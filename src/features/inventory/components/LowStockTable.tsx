@@ -15,7 +15,7 @@ export function LowStockTable({ rows, isLoading }: Props) {
   if (!isLoading && rows.length === 0) return null
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border bg-white">
+    <div className="overflow-x-auto rounded-2xl border border-border bg-white">
       <Table>
         <TableHeader className="sticky top-0 z-10 bg-slate-50">
           <TableRow>

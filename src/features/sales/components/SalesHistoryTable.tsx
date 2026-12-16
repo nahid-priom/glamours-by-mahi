@@ -19,10 +19,10 @@ export function SalesHistoryTable({
   const show = (key: SalesColumnKey) => visible.includes(key)
 
   return (
-    <div className="hidden overflow-x-auto rounded-2xl border border-border bg-white md:block">
+    <div className="hidden md:block overflow-x-auto rounded-2xl border border-border bg-white">
       <Table className="min-w-[880px]">
         <TableHeader className="sticky top-0 z-10 bg-white">
-          <TableRow className="hover:bg-transparent">
+          <TableRow>
             <TableHead>Invoice</TableHead>
             {show('customer') ? <TableHead>Customer</TableHead> : null}
             {show('items') ? <TableHead className="text-right">Items</TableHead> : null}

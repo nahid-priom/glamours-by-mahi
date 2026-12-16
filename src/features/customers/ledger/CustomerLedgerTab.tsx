@@ -209,7 +209,8 @@ export function CustomerLedgerTab({ customerId, currentDue }: Props) {
               const qs = new URLSearchParams()
               if (range.from) qs.set('from', range.from)
               if (range.to) qs.set('to', range.to)
-              const suffix = qs.toString() ? `?${qs}` : ''
+              qs.set('download', '1')
+              const suffix = `?${qs}`
               window.open(`/print/parties/customer/${customerId}/ledger${suffix}`, '_blank', 'noopener')
             }}
           >
