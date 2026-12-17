@@ -6,6 +6,8 @@ import {
   resolveStorefrontImageUrl,
   resolveStorefrontOrgId,
 } from './storefront-catalog.repository'
+import { CATEGORY_SELECT } from '../../../../shared/storefront-feed'
+import { readFeedShell } from '../lib/home-feed'
 
 async function resolveCategoryImageUrl(path: string | null | undefined): Promise<string | null> {
   if (!path?.trim()) return null
@@ -68,13 +70,6 @@ type RawSubcategoryRow = {
   deleted_at?: string | null
 }
 
-const ENRICHED_SELECT = `
-  id, name, slug, image_url, icon, description, sort_order, is_active, show_in_menu, deleted_at,
-  subcategories (
-    id, name, slug, sort_order, is_active, show_in_menu, deleted_at
-  )
-`
-
 // Base schema only — used before the menu-hierarchy migration is applied so the
 // header still renders the existing categories instead of showing nothing.
 const BASE_SELECT = `
@@ -84,14 +79,11 @@ const BASE_SELECT = `
   )
 `
 
-/** Longest the category list waits for image signing before it renders. */
-const CATEGORY_IMAGE_WAIT_BUDGET_MS = 300
-
 type CategoryImages = Map<string, string | null>
 
 /**
- * Sign category images, waiting at most CATEGORY_IMAGE_WAIT_BUDGET_MS. Paths missing
- * from the returned map are still signing — those categories render with their
+ * Sign category images without ever waiting on the network: only already-cached URLs are
+ * in the returned map. Paths missing from it are still signing — those categories render with their
  * placeholder and get the image filled in afterwards. A failed image resolves to null
  * (placeholder) instead of failing the whole category list.
  */
@@ -112,7 +104,8 @@ async function resolveCategoryImagesWithinBudget(rows: RawCategoryRow[]): Promis
   await Promise.race([
     signing,
     new Promise<void>((resolve) => {
-      budget = setTimeout(resolve, CATEGORY_IMAGE_WAIT_BUDGET_MS)
+      // Zero: cached URLs settle in microtasks, anything needing the network does not.
+    budget = setTimeout(resolve, 0)
     }),
   ])
   clearTimeout(budget)
@@ -182,6 +175,8 @@ export type ResolvedCategory = {
   imageUrl: string | null
   /** Slugs to match against product tags (self + active descendants). */
   filterSlugs: string[]
+  /** Set while the image is still being signed; filled in by the pending-image hydrator. */
+  pendingCategoryImagePath?: string
 }
 
 function uniqueSlugs(values: Array<string | null | undefined>): string[] {
@@ -224,6 +219,7 @@ async function mapResolvedParent(row: ResolveParentRow): Promise<ResolvedCategor
   const children = (row.subcategories ?? []).filter(
     (child) => child.is_active && !child.deleted_at,
   )
+  const images = await resolveCategoryImagesWithinBudget([row])
   return {
     id: row.id,
     name: row.name,
@@ -232,7 +228,7 @@ async function mapResolvedParent(row: ResolveParentRow): Promise<ResolvedCategor
     parentName: null,
     parentCategoryId: null,
     description: row.description ?? null,
-    imageUrl: await resolveCategoryImageUrl(row.image_url),
+    ...categoryImageFields(row, images),
     filterSlugs: uniqueSlugs([
       row.slug,
       row.code,
@@ -350,11 +346,14 @@ const shareCategoryRows = createInflightRegistry<ActiveCategoryRows>()
  */
 function fetchActiveCategoryRows(): Promise<ActiveCategoryRows> {
   return shareCategoryRows('active', async () => {
+    const primed = (await readFeedShell())?.data.categories
+    if (primed) return { rows: primed as unknown as RawCategoryRow[], enriched: true }
+
     // Org scoped by slug in the same request (no organizations round trip first).
     const enriched = await filterByStorefrontOrg(
       supabase
         .from('categories')
-        .select(`${ENRICHED_SELECT}, ${STOREFRONT_ORG_EMBED}`)
+        .select(`${CATEGORY_SELECT}, ${STOREFRONT_ORG_EMBED}`)
         .eq('is_active', true)
         .is('deleted_at', null),
     ).order('sort_order', { ascending: true })

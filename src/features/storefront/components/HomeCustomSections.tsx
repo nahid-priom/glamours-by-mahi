@@ -1,3 +1,4 @@
+import { LIVE_PRODUCT_QUERY } from '../lib/live-product-query'
 import { useMemo } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { storefrontService } from '../storefront.service'
@@ -47,7 +48,7 @@ export function HomeCustomSections({ sections }: { sections: CustomHomepageSecti
     queries: enabled.map((section) => ({
       queryKey: ['storefront', 'custom-section', section.id, section.productIds],
       queryFn: () => storefrontService.getProductsByIds(section.productIds, 16),
-      staleTime: 30 * 1000,
+      ...LIVE_PRODUCT_QUERY,
     })),
   })
 

@@ -27,6 +27,8 @@ export interface StorefrontProduct extends Product {
    * placeholder and the image fields are filled in when signing completes.
    */
   pendingImagePath?: string
+  /** Rating not loaded yet; the pending-image hydrator fills it in. */
+  pendingRating?: boolean
   gallery: string[]
   /** Premium-width gallery (same order as gallery) for PDP. */
   galleryPremium?: string[]
@@ -78,6 +80,8 @@ export interface CartItem {
   selectedOptions?: Array<{ option: string; value: string }>
   /** Human label like "Size: M • Color: Pink" */
   variantLabel?: string
+  /** Set when added before the image was signed; `image` is the placeholder until then. */
+  pendingImagePath?: string
 }
 
 export interface CartState {

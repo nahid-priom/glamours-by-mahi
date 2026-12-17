@@ -71,6 +71,7 @@ function toCartItem(
     price: options?.price ?? variant?.sellingPrice ?? product.displayPrice,
     quantity,
     image: variant?.image || resolveProductImage(product),
+    pendingImagePath: variant?.image ? undefined : product.pendingImagePath,
     alt: product.alt || safeName,
     maxStock: options?.maxStock ?? variant?.stock ?? product.stock,
     size: options?.size,
@@ -125,6 +126,17 @@ export const cartService = {
         )
       : [...cart.items, { ...draft, quantity: Math.min(quantity, maxStock) }]
 
+    return saveCart({ ...cart, items })
+  },
+
+  /** Replace the placeholder of rows that were added before their image was ready. */
+  setResolvedImage(path: string, url: string): CartState {
+    const cart = loadCart()
+    const items = cart.items.map((i) => {
+      if (i.pendingImagePath !== path) return i
+      const { pendingImagePath: _done, ...rest } = i
+      return { ...rest, image: url }
+    })
     return saveCart({ ...cart, items })
   },
 

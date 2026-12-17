@@ -11,19 +11,6 @@ export function PageLoader() {
   )
 }
 
-export function StorefrontLoader() {
-  return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      <Skeleton className="h-64 w-full rounded-xl" />
-      <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="aspect-[3/4] rounded-xl" />
-        ))}
-      </div>
-    </div>
-  )
-}
-
 export function withSuspense(Component: ComponentType, fallback?: ReactNode) {
   return (
     <Suspense fallback={fallback ?? <PageLoader />}>

@@ -7,15 +7,6 @@
   ],
   "headers": [
     {
-      "source": "/api/storefront/homepage-bootstrap",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, s-maxage=45, stale-while-revalidate=30"
-        }
-      ]
-    },
-    {
       "source": "/assets/(.*)",
       "headers": [
         {

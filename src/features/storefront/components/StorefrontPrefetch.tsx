@@ -1,7 +1,12 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { shopCatalogQueryKey } from '../hooks/useShopCatalog'
-import { storefrontService } from '../storefront.service'
+import {
+  invalidateHomepageAutoRankCache,
+  invalidateStorefrontCache,
+  storefrontService,
+} from '../storefront.service'
+import { onPriceChange } from '../repositories/storefront-catalog.repository'
 import { canSpeculativePrefetch } from '../lib/can-prefetch'
 import { installPendingImageHydrator } from '../lib/pending-image-hydrator'
 import { scheduleDeferredWork, startStorefrontCriticalPrefetch } from '../lib/critical-prefetch'
@@ -20,6 +25,18 @@ export function StorefrontPrefetch() {
 
   // Fill in product images that were still being signed when a list rendered.
   useEffect(() => installPendingImageHydrator(queryClient), [queryClient])
+
+  // A discount or price just started or ended: drop what is cached and reload what is shown.
+  useEffect(
+    () =>
+      onPriceChange(() => {
+        invalidateStorefrontCache()
+        invalidateHomepageAutoRankCache()
+        queryClient.removeQueries({ queryKey: ['storefront'], type: 'inactive' })
+        void queryClient.invalidateQueries({ queryKey: ['storefront'] })
+      }),
+    [queryClient],
+  )
 
   useEffect(() => {
     let cancelled = false

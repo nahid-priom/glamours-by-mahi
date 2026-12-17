@@ -1,3 +1,4 @@
+import { LIVE_PRODUCT_QUERY } from '../lib/live-product-query'
 import { useMemo } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { storefrontService } from '../storefront.service'
@@ -55,7 +56,7 @@ export function useShopCatalogPage(
         pageSize,
       }),
     enabled,
-    staleTime: 30_000,
+    ...LIVE_PRODUCT_QUERY,
     // Keep prior page only when filters (incl. category) are unchanged — never
     // flash products from category A while category B is loading.
     placeholderData: (previousData, previousQuery) => {
@@ -114,7 +115,7 @@ export function useShopCatalog(
     initialPageParam: 1,
     getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
     enabled,
-    staleTime: 30_000,
+    ...LIVE_PRODUCT_QUERY,
   })
 
   const products = useMemo(() => {

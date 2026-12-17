@@ -30,6 +30,22 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- Public storefront data starts before any JavaScript bundle (see lib/home-feed.ts). -->
+    <script>
+      ;(function () {
+        var path = location.pathname
+        if (!/^\/($|(shop|category|product|search|beauty-guides|cart|checkout|account|track-order|order-success|offline)(\/|$))/.test(path)) return
+        var parts =
+          path === '/' ? ['shell', 'newArrivals', 'bestSellers', 'trending', 'featured'] : ['shell']
+        var feed = (window.__sfFeed = {})
+        window.__sfFeedAt = Date.now()
+        parts.forEach(function (part) {
+          var request = fetch('/api/storefront/home-feed?part=' + part)
+          request.catch(function () {})
+          feed[part] = request
+        })
+      })()
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

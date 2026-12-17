@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router-dom'
+import { PageContentFallback } from '@/features/storefront/components/PageContentFallback'
 import { StorefrontLayout } from './lazy-layouts'
 import {
   AccountAddressesPage,
@@ -19,27 +20,26 @@ import {
   ProductDetailsPage,
   SearchPage,
   ShopPage,
-  StorefrontLoader,
   TrackOrderPage,
   withSuspense,
 } from './lazy'
 
 export const storefrontRoutes: RouteObject = {
   path: '/',
-  element: withSuspense(StorefrontLayout, <StorefrontLoader />),
+  element: withSuspense(StorefrontLayout, <></>),
   children: [
-    { index: true, element: withSuspense(HomePage, <StorefrontLoader />) },
-    { path: 'shop', element: withSuspense(ShopPage, <StorefrontLoader />) },
+    { index: true, element: withSuspense(HomePage, <PageContentFallback />) },
+    { path: 'shop', element: withSuspense(ShopPage, <PageContentFallback />) },
     {
       path: 'beauty-guides',
-      element: withSuspense(BeautyGuidesIndexPage, <StorefrontLoader />),
+      element: withSuspense(BeautyGuidesIndexPage, <PageContentFallback />),
     },
     {
       path: 'beauty-guides/:guideId',
-      element: withSuspense(BeautyGuideDetailPage, <StorefrontLoader />),
+      element: withSuspense(BeautyGuideDetailPage, <PageContentFallback />),
     },
-    { path: 'category/:slug', element: withSuspense(CategoryPage, <StorefrontLoader />) },
-    { path: 'product/:slug', element: withSuspense(ProductDetailsPage, <StorefrontLoader />) },
+    { path: 'category/:slug', element: withSuspense(CategoryPage, <PageContentFallback />) },
+    { path: 'product/:slug', element: withSuspense(ProductDetailsPage, <PageContentFallback />) },
     { path: 'cart', element: withSuspense(CartPage) },
     { path: 'checkout', element: withSuspense(CheckoutPage) },
     { path: 'order-success/:orderId', element: withSuspense(OrderSuccessPage) },
@@ -57,7 +57,7 @@ export const storefrontRoutes: RouteObject = {
         { path: 'security', element: withSuspense(AccountSecurityPage) },
       ],
     },
-    { path: 'search', element: withSuspense(SearchPage, <StorefrontLoader />) },
+    { path: 'search', element: withSuspense(SearchPage, <PageContentFallback />) },
     { path: 'offline', element: withSuspense(OfflineFallbackPage) },
   ],
 }

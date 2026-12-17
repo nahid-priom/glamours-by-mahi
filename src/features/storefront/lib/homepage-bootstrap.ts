@@ -10,6 +10,7 @@ import {
 import { fetchMenuCategories } from '../repositories/menu-categories.repository'
 import { fetchShopFilterCategories } from '../repositories/menu-categories.repository'
 import { PUBLIC_STOREFRONT_CATEGORIES_KEY } from '../hooks/usePublicStorefrontCategories'
+import { readFeedShell } from './home-feed'
 
 export type HomepageBootstrapPayload = {
   settings: PublicHomepageSettings
@@ -50,10 +51,7 @@ export function homepageSectionQueryKeys(settings: PublicHomepageSettings) {
 /**
  * Single critical-path homepage loader. Concurrent callers share one inflight promise.
  *
- * Talks to Supabase directly. The former first hop to /api/storefront/homepage-bootstrap
- * was removed: that edge route always answered `useClient: true` (no data), so every
- * visit paid a full extra round trip before any catalog request started — and on a CDN
- * miss it also ran three duplicate catalog RPCs against the database.
+ * Sections read /api/storefront/home-feed when it is available, otherwise Supabase.
  */
 export function loadHomepageBootstrap(
   publish?: HomepageSectionPublisher,
@@ -71,7 +69,10 @@ export function loadHomepageBootstrap(
 async function loadHomepageBootstrapClient(
   publish?: HomepageSectionPublisher,
 ): Promise<HomepageBootstrapPayload> {
-  void warmHomepageCriticalPath()
+  // The home feed already starts the catalog work; only without it warm Supabase directly.
+  void readFeedShell().then((feed) => {
+    if (!feed) void warmHomepageCriticalPath()
+  })
 
   const { homepageService } = await import(
     '@/features/website-settings/services/homepage.service'
@@ -126,6 +127,21 @@ async function loadHomepageBootstrapClient(
   }
 }
 
+/**
+ * Write a finished section unless the page's own query already holds it: that copy may
+ * have images and ratings filled in, which a second write would turn back into placeholders.
+ * Partial (pins-only) data is stored with updatedAt 1 and is always replaced.
+ */
+export function seedSection(
+  queryClient: QueryClient,
+  queryKey: readonly unknown[],
+  products: StorefrontProduct[],
+): void {
+  const state = queryClient.getQueryState(queryKey)
+  if (state?.data !== undefined && state.dataUpdatedAt > 1) return
+  queryClient.setQueryData(queryKey, products)
+}
+
 /** Seed TanStack Query so HomePage / badges / prefetch do not refetch immediately. */
 export function hydrateHomepageBootstrap(
   queryClient: QueryClient,
@@ -137,16 +153,16 @@ export function hydrateHomepageBootstrap(
   queryClient.setQueryData(['storefront', 'public-homepage'], settings)
 
   if (settings.bestSellingEnabled !== false) {
-    queryClient.setQueryData(keys.bestSellers, payload.bestSellers)
+    seedSection(queryClient, keys.bestSellers, payload.bestSellers)
   }
   if (settings.newArrivalsEnabled !== false) {
-    queryClient.setQueryData(keys.newArrivals, payload.newArrivals)
+    seedSection(queryClient, keys.newArrivals, payload.newArrivals)
   }
   if (settings.trendingEnabled !== false) {
-    queryClient.setQueryData(keys.trending, payload.trending)
+    seedSection(queryClient, keys.trending, payload.trending)
   }
   if (settings.featuredEnabled !== false) {
-    queryClient.setQueryData(keys.featured, payload.featured)
+    seedSection(queryClient, keys.featured, payload.featured)
   }
 }
 

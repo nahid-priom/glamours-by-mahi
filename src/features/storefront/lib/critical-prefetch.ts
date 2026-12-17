@@ -3,17 +3,15 @@ import { heroQueryKeys } from '@/features/website-settings/hooks/useHeroSlides'
 import { heroSideQueryKeys } from '@/features/website-settings/hooks/useHeroSideSettings'
 import { getPublicEnvConfig } from '@/lib/env/config'
 import { ensureSupabasePreconnect, preloadLcpImage } from './preload-lcp-image'
+import { startHomeFeed } from './home-feed'
 import {
   PUBLIC_HOME_STALE_MS,
   type HomepageSectionPublisher,
   hydrateHomepageBootstrap,
   loadHomepageBootstrap,
   prefetchHomepageShellCategories,
+  seedSection,
 } from './homepage-bootstrap'
-import {
-  resolveStorefrontFulfillmentContext,
-  resolveStorefrontOrgId,
-} from '../repositories/storefront-catalog.repository'
 
 const PUBLIC_HERO_STALE_MS = 5 * 60_000
 
@@ -39,12 +37,22 @@ export function startStorefrontCriticalPrefetch(queryClient: QueryClient): Promi
     // Env gate already surfaces missing config.
   }
 
-  // Org + HQ fulfillment context are shared by categories, settings, pins and pricing.
-  void resolveStorefrontOrgId()
-    .then((orgId) => resolveStorefrontFulfillmentContext(orgId))
-    .catch(() => {
-      // Each consumer retries on its own call.
-    })
+  const onHome = typeof window !== 'undefined' && window.location.pathname === '/'
+  // Before the queries below, so they read the feed instead of going to Supabase.
+  startHomeFeed(
+    onHome ? ['shell', 'newArrivals', 'bestSellers', 'trending', 'featured'] : ['shell'],
+  )
+
+  void queryClient.prefetchQuery({
+    queryKey: ['storefront', 'public-navbar'],
+    queryFn: async () => {
+      const { navbarService } = await import(
+        '@/features/website-settings/services/navbar.service'
+      )
+      return navbarService.fetchPublic()
+    },
+    staleTime: PUBLIC_HOME_STALE_MS,
+  })
 
   void prefetchHomepageShellCategories(queryClient)
 
@@ -98,7 +106,7 @@ export function startStorefrontCriticalPrefetch(queryClient: QueryClient): Promi
 
   const publishSection: HomepageSectionPublisher = (queryKey, products, phase) => {
     if (phase === 'final') {
-      queryClient.setQueryData(queryKey, products)
+      seedSection(queryClient, queryKey, products)
       return
     }
     // Pinned cards while the auto-ranked fill still loads. Never replaces real data, and
@@ -120,7 +128,6 @@ export function startStorefrontCriticalPrefetch(queryClient: QueryClient): Promi
   // On the Homepage the sections are the critical content. On any other entry page
   // (e.g. a direct Shop visit) they would only compete with that page's own catalog
   // request, so they warm up when the browser is idle instead.
-  const onHome = typeof window !== 'undefined' && window.location.pathname === '/'
   const homeReady = onHome
     ? runBootstrap()
     : new Promise<void>((resolve) => scheduleDeferredWork(() => void runBootstrap().finally(resolve)))

@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { CartItem, StorefrontProduct } from './storefront.types'
 
 export interface VariantSelectionTarget {
@@ -30,6 +30,30 @@ export function StorefrontUIProvider({ children }: { children: ReactNode }) {
   const [quickViewProduct, setQuickViewProduct] = useState<StorefrontProduct | null>(null)
   const [cartOpen, setCartOpen] = useState(false)
   const [variantSelection, setVariantSelection] = useState<VariantSelectionTarget | null>(null)
+
+  // Quick view / variant selector opened before the image was ready: fill it in.
+  const pending = quickViewProduct?.pendingImagePath
+    ? quickViewProduct
+    : variantSelection?.product.pendingImagePath
+      ? variantSelection.product
+      : null
+  useEffect(() => {
+    if (!pending) return
+    let cancelled = false
+    void import('./storefront.service')
+      .then((m) => m.resolvePendingProductImage(pending))
+      .then((done) => {
+        if (cancelled) return
+        setQuickViewProduct((current) => (current === pending ? done : current))
+        setVariantSelection((current) =>
+          current?.product === pending ? { ...current, product: done } : current,
+        )
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [pending])
 
   const value = useMemo<StorefrontUIContextValue>(
     () => ({
