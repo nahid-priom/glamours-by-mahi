@@ -140,7 +140,7 @@ export function PayrollReportsPage() {
       ) : rows.length === 0 ? (
         <EmptyState title="No payroll data" description="Adjust filters or create payroll runs." />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-white">
           <Table>
             <TableHeader>
               <TableRow>

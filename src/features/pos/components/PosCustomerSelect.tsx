@@ -77,12 +77,13 @@ export function PosCustomerSelect({
           <Button
             type="button"
             variant="outline"
-            className="h-9 shrink-0 gap-1 border-[#E11D48]/45 px-2.5 text-[#E11D48] hover:bg-[#FFF1F2]"
+            size="icon"
+            className="h-10 w-10 shrink-0 rounded-full border-[#E11D48]/40 bg-[#FFF1F2] text-[#E11D48] hover:bg-[#E11D48] hover:text-white"
             onClick={() => setDialogOpen(true)}
-            aria-label="Add Customer"
+            aria-label="Add customer"
+            title="Add customer"
           >
             <UserPlus className="h-4 w-4" />
-            <span className="text-xs font-semibold">+ Add</span>
           </Button>
         ) : null}
       </div>

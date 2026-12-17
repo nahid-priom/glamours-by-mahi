@@ -266,6 +266,8 @@ export type SupplierPaymentListItem = {
   /** Full string for title/tooltip / copy. */
   display_ref_full: string
   purchase_id: string | null
+  /** pay_supplier payment id (documents are attached to it); null for purchase-time payments. */
+  payment_id: string | null
 }
 
 const UUID_RE =
@@ -428,6 +430,7 @@ async function listSupplierPayments(limit = 100): Promise<SupplierPaymentListIte
 
     return {
       id: row.id,
+      payment_id: !isPurchaseRef && refId ? refId : null,
       amount: Number(row.credit ?? 0),
       method: row.entry_type,
       method_label: methodLabelFromEntryType(row.entry_type),

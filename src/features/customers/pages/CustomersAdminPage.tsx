@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PageShell } from '@/components/layout/PageShell'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
+import { DataExportMenu } from '@/components/common/DataExportMenu'
+import type { ExportColumn } from '@/lib/export/table-export'
 import { useToast } from '@/components/ui/toast'
 import { useAuth } from '@/features/auth/auth-session'
 import { formatBDT, formatNumber } from '@/lib/format'
@@ -25,6 +27,8 @@ import { CustomerDirectoryKPIs } from '../components/CustomerDirectoryKPIs'
 import type { CustomerDirectoryViewMode } from '../types/customer-profile.types'
 import { formatActivityDate } from '../utils/customer-display'
 import {
+  type CustomerExportRow,
+  listAllCustomersForExport,
   createCustomer,
   getCustomerDirectorySummary,
   listCustomerDirectoryCards,
@@ -55,6 +59,19 @@ const empty: FormState = {
 }
 
 const pageSize = 30
+
+const CUSTOMER_EXPORT_COLUMNS: ExportColumn<CustomerExportRow>[] = [
+  { header: 'Name', value: (c) => c.name },
+  { header: 'Phone', value: (c) => c.phone },
+  { header: 'Email', value: (c) => c.email },
+  { header: 'District', value: (c) => c.district },
+  { header: 'Address', value: (c) => c.address },
+  { header: 'Status', value: (c) => c.status },
+  { header: 'Total Spent', value: (c) => Number(c.total_spent ?? 0), numeric: true },
+  { header: 'Total Paid', value: (c) => Number(c.total_paid ?? 0), numeric: true },
+  { header: 'Due', value: (c) => Number(c.current_due ?? 0), numeric: true },
+  { header: 'Advance', value: (c) => Number(c.current_advance ?? 0), numeric: true },
+]
 
 function sortKeyToRpc(sort: CustomerSortKey): string {
   switch (sort) {
@@ -204,6 +221,26 @@ export function CustomersAdminPage() {
       className="mx-auto max-w-6xl"
       actions={
         <div className="flex flex-wrap gap-2">
+          <DataExportMenu
+            title="Customer Directory"
+            subtitle={[
+              status ? `Status: ${status}` : 'All statuses',
+              dueOnly ? 'Due only' : null,
+              search.trim() ? `Search: “${search.trim()}”` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            filenameBase="customers"
+            columns={CUSTOMER_EXPORT_COLUMNS}
+            fetchAll={() =>
+              listAllCustomersForExport({
+                search,
+                status: status || null,
+                dueOnly,
+                branchId: activeBranchId ?? null,
+              })
+            }
+          />
           <PermissionGate permission="customers.import">
             <Button size="sm" variant="outline" asChild>
               <Link to="/customers/import">
@@ -259,7 +296,7 @@ export function CustomersAdminPage() {
           ))}
         </div>
       ) : (
-        <div className="rounded-xl border border-border bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-white">
           <Table>
             <TableHeader>
               <TableRow>

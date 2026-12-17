@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -203,27 +204,27 @@ export function InvoicesPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto md:block">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-slate-50 text-left text-xs text-text-muted">
-                      <th className="px-4 py-3 font-medium sm:px-5">Invoice</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Customer</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Order</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Amount</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Status</th>
-                      <th className="px-4 py-3 font-medium sm:px-5">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50 text-left text-xs text-text-muted">
+                      <TableHead>Invoice</TableHead>
+                      <TableHead>Customer</TableHead>
+                      <TableHead>Order</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
                     {invoices.map((inv) => (
-                      <tr
+                      <TableRow
                         key={inv.id}
                         className={cn(
-                          'border-b border-border/50 hover:bg-slate-50/50',
+                          '',
                           inv.deleted_at && 'opacity-60',
                         )}
                       >
-                        <td className="px-4 py-3 sm:px-5">
+                        <TableCell>
                           <button
                             type="button"
                             className="font-medium text-primary hover:underline"
@@ -232,27 +233,27 @@ export function InvoicesPage() {
                             {inv.invoice_no}
                           </button>
                           <p className="text-xs text-text-muted">{formatDateShort(inv.invoice_date)}</p>
-                        </td>
-                        <td className="px-4 py-3 sm:px-5">{inv.customer_name}</td>
-                        <td className="px-4 py-3 sm:px-5">
+                        </TableCell>
+                        <TableCell>{inv.customer_name}</TableCell>
+                        <TableCell>
                           <Link
                             to={`/sales`}
                             className="text-blue-600 hover:underline"
                           >
                             {inv.order_number}
                           </Link>
-                        </td>
-                        <td className="px-4 py-3 font-medium sm:px-5">{formatBDT(inv.amount)}</td>
-                        <td className="px-4 py-3 sm:px-5">
+                        </TableCell>
+                        <TableCell className="font-medium">{formatBDT(inv.amount)}</TableCell>
+                        <TableCell>
                           <Badge variant={statusVariant[inv.status]}>{inv.status}</Badge>
-                        </td>
-                        <td className="px-4 py-3 sm:px-5">
+                        </TableCell>
+                        <TableCell>
                           <ActionDropdown items={getActions(inv)} />
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ))}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
 
               <div className="space-y-3 p-4 md:hidden">

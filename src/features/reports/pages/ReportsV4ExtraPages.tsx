@@ -1,3 +1,5 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { RecordStatusBadge } from '@/components/common/RecordStatusBadge'
 import { useMemo } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -103,20 +105,20 @@ export function SalesReturnsReportPage() {
         loading={isLoading}
       />
       {error ? <p className="text-sm text-[#E11D48]">Failed to load returns.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Return</th>
-              <th className="px-3 py-2 text-left">Invoice</th>
-              <th className="px-3 py-2 text-left">Customer</th>
-              <th className="px-3 py-2 text-left">Lines</th>
-              <th className="px-3 py-2 text-left">Status</th>
-              <th className="px-3 py-2 text-right">Total</th>
-              <th className="px-3 py-2 text-left">Date</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[720px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Return</TableHead>
+              <TableHead className="text-left">Invoice</TableHead>
+              <TableHead className="text-left">Customer</TableHead>
+              <TableHead className="text-left">Lines</TableHead>
+              <TableHead className="text-left">Status</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-left">Date</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => {
               const sale = r.sales as unknown as {
                 invoice_no?: string
@@ -139,26 +141,28 @@ export function SalesReturnsReportPage() {
                 })
                 .join('; ')
               return (
-                <tr key={r.id} className="border-b last:border-0">
-                  <td className="px-3 py-2 font-medium">{r.return_no}</td>
-                  <td className="px-3 py-2">{sale?.invoice_no || '—'}</td>
-                  <td className="px-3 py-2">{sale?.customers?.name || '—'}</td>
-                  <td className="px-3 py-2 text-xs text-[#6B7280]">
+                <TableRow key={r.id}>
+                  <TableCell className="font-medium">{r.return_no}</TableCell>
+                  <TableCell>{sale?.invoice_no || '—'}</TableCell>
+                  <TableCell>{sale?.customers?.name || '—'}</TableCell>
+                  <TableCell className="text-xs text-[#6B7280]">
                     {lineSummary || '—'}
                     {items.length > 2 ? ` +${items.length - 2}` : ''}
-                  </td>
-                  <td className="px-3 py-2 capitalize">{r.status}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  </TableCell>
+                  <TableCell>
+                          <RecordStatusBadge status={r.status} />
+                        </TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {formatBDT(Number(r.total))}
-                  </td>
-                  <td className="px-3 py-2">
+                  </TableCell>
+                  <TableCell>
                     {r.created_at ? new Date(r.created_at).toLocaleDateString() : '—'}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )
@@ -199,31 +203,31 @@ export function ChannelsReportPage() {
     >
       {isLoading ? <p className="text-sm text-[#6B7280]">Loading…</p> : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load channels.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Channel</th>
-              <th className="px-3 py-2 text-right">Orders</th>
-              <th className="px-3 py-2 text-right">Revenue</th>
-              <th className="px-3 py-2 text-right">Due</th>
-              <th className="px-3 py-2 text-right">AOV</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Channel</TableHead>
+              <TableHead className="text-right">Orders</TableHead>
+              <TableHead className="text-right">Revenue</TableHead>
+              <TableHead className="text-right">Due</TableHead>
+              <TableHead className="text-right">AOV</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => (
-              <tr key={r.channel} className="border-b last:border-0">
-                <td className="px-3 py-2 capitalize">{r.channel.replace(/_/g, ' ')}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{r.orders}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatBDT(r.revenue)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatBDT(r.due)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
+              <TableRow key={r.channel}>
+                <TableCell className="capitalize">{r.channel.replace(/_/g, ' ')}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.orders}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatBDT(r.revenue)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatBDT(r.due)}</TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(r.avgOrderValue)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )
@@ -309,35 +313,35 @@ export function InventoryValuationReportPage() {
       {branches.isError ? (
         <p className="text-sm text-[#E11D48]">Could not load branch valuation.</p>
       ) : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Branch</th>
-              <th className="px-3 py-2 text-right">Variants</th>
-              <th className="px-3 py-2 text-right">Qty</th>
-              <th className="px-3 py-2 text-right">WAC cost</th>
-              <th className="px-3 py-2 text-right">Sell value</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Branch</TableHead>
+              <TableHead className="text-right">Variants</TableHead>
+              <TableHead className="text-right">Qty</TableHead>
+              <TableHead className="text-right">WAC cost</TableHead>
+              <TableHead className="text-right">Sell value</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {(branches.data ?? []).map((b) => (
-              <tr key={b.branch_id} className="border-b last:border-0">
-                <td className="px-3 py-2">{b.branch_name}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{b.total_variants}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{b.total_stock_quantity}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
+              <TableRow key={b.branch_id}>
+                <TableCell>{b.branch_name}</TableCell>
+                <TableCell className="text-right tabular-nums">{b.total_variants}</TableCell>
+                <TableCell className="text-right tabular-nums">{b.total_stock_quantity}</TableCell>
+                <TableCell className="text-right tabular-nums">
                   {b.total_stock_purchase_cost == null
                     ? '—'
                     : formatBDT(b.total_stock_purchase_cost)}
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(b.total_stock_value)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )
@@ -418,41 +422,43 @@ export function CodSettlementReportPage() {
         ]}
       />
       {error ? <p className="text-sm text-[#E11D48]">Failed to load settlements.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Courier</th>
-              <th className="px-3 py-2 text-left">Tracking</th>
-              <th className="px-3 py-2 text-right">COD</th>
-              <th className="px-3 py-2 text-right">Charge</th>
-              <th className="px-3 py-2 text-right">Settlement</th>
-              <th className="px-3 py-2 text-left">Status</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[720px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Courier</TableHead>
+              <TableHead className="text-left">Tracking</TableHead>
+              <TableHead className="text-right">COD</TableHead>
+              <TableHead className="text-right">Charge</TableHead>
+              <TableHead className="text-right">Settlement</TableHead>
+              <TableHead className="text-left">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => {
               const company = r.courier_companies as unknown as { name?: string } | null
               const parcel = r.courier_parcels as unknown as { tracking_no?: string } | null
               return (
-                <tr key={r.id} className="border-b last:border-0">
-                  <td className="px-3 py-2">{company?.name || '—'}</td>
-                  <td className="px-3 py-2">{parcel?.tracking_no || '—'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                <TableRow key={r.id}>
+                  <TableCell>{company?.name || '—'}</TableCell>
+                  <TableCell>{parcel?.tracking_no || '—'}</TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {formatBDT(Number(r.cod_amount))}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {formatBDT(Number(r.courier_charge))}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
                     {formatBDT(Number(r.settlement_amount))}
-                  </td>
-                  <td className="px-3 py-2 capitalize">{r.status}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell>
+                          <RecordStatusBadge status={r.status} />
+                        </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )

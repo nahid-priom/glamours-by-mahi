@@ -8,9 +8,9 @@ type Props = {
 export function SupplierStockKpiGrid({ kpis }: Props) {
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <InventoryKpiCard
-          accent="primary"
+          accent="highlight"
           label="Suppliers With Stock"
           value={String(kpis.suppliers_with_stock)}
         />
@@ -29,8 +29,6 @@ export function SupplierStockKpiGrid({ kpis }: Props) {
           label="Available"
           value={kpis.available_quantity.toLocaleString('en-BD')}
         />
-      </div>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <InventoryKpiCard
           accent="cost"
           label="Remaining Stock Cost"

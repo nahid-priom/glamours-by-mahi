@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { courierRepository } from '../repositories/courier.repository'
@@ -10,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toast'
 import { toastRpcError } from '@/lib/errors/rpc-error'
 import { formatBDT } from '@/lib/format'
+import { RecordStatusBadge } from '@/components/common/RecordStatusBadge'
 import { queryKeys } from '@/lib/query/keys'
 
 export function CourierSettlementsPage() {
@@ -66,40 +68,60 @@ export function CourierSettlementsPage() {
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-white">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Courier</th>
-              <th className="px-3 py-2 text-left">Tracking</th>
-              <th className="px-3 py-2 text-left">COD</th>
-              <th className="px-3 py-2 text-left">Charge</th>
-              <th className="px-3 py-2 text-left">Settlement</th>
-              <th className="px-3 py-2 text-left">Status</th>
-              <th className="px-3 py-2 text-left" />
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[720px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Courier</TableHead>
+              <TableHead className="text-right">COD</TableHead>
+              <TableHead className="text-right">Charge</TableHead>
+              <TableHead className="text-right">Settlement</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((row) => {
               const company = row.courier_companies as unknown as { name: string } | null
               const parcel = row.courier_parcels as unknown as { tracking_no: string | null } | null
               const accountId = accountBySettlement[row.id] ?? ''
               return (
-                <tr key={row.id} className="border-b last:border-0">
-                  <td className="px-3 py-2">{company?.name || '—'}</td>
-                  <td className="px-3 py-2">{parcel?.tracking_no || '—'}</td>
-                  <td className="px-3 py-2">{formatBDT(Number(row.cod_amount))}</td>
-                  <td className="px-3 py-2">{formatBDT(Number(row.courier_charge))}</td>
-                  <td className="px-3 py-2">
-                    {row.status === 'partially_settled' && row.settled_amount != null
-                      ? `${formatBDT(Number(row.settled_amount))} / ${formatBDT(Number(row.settlement_amount))}`
-                      : formatBDT(Number(row.settlement_amount))}
-                  </td>
-                  <td className="px-3 py-2">{row.status}</td>
-                  <td className="px-3 py-2">
+                <TableRow key={row.id}>
+                  <TableCell>
+                    <span className="font-semibold text-primary">{company?.name || '—'}</span>
+                    <p className="font-mono text-[11px] text-text-muted">
+                      {parcel?.tracking_no || 'No tracking no.'}
+                    </p>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <span className="font-bold tabular-nums text-text-primary">
+                      {formatBDT(Number(row.cod_amount))}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <span className="font-medium tabular-nums text-danger">
+                      {formatBDT(Number(row.courier_charge))}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <span className="font-semibold tabular-nums text-success">
+                      {row.status === 'partially_settled' && row.settled_amount != null
+                        ? formatBDT(Number(row.settled_amount))
+                        : formatBDT(Number(row.settlement_amount))}
+                    </span>
+                    {row.status === 'partially_settled' && row.settled_amount != null ? (
+                      <p className="text-[11px] text-text-muted">
+                        of {formatBDT(Number(row.settlement_amount))}
+                      </p>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <RecordStatusBadge status={row.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
                     {row.status === 'pending' || row.status === 'partially_settled' ? (
                       <PermissionGate permission="courier.settle">
-                        <div className="flex min-w-[16rem] items-end gap-2">
+                        <div className="flex min-w-[16rem] items-end justify-end gap-2">
                           <FinancialAccountSelectField
                             label="Settle to"
                             className="min-w-0 flex-1 space-y-0.5"
@@ -139,12 +161,12 @@ export function CourierSettlementsPage() {
                         </Button>
                       </PermissionGate>
                     ) : null}
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <Dialog open={Boolean(reverseTarget)} onOpenChange={(open) => {
         if (!open && !reverse.isPending) setReverseTarget(null)

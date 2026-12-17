@@ -1,5 +1,8 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Download } from 'lucide-react'
+import { openSalePdf } from '@/features/print/print.service'
 import { formatBDT } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/components/ui/toast'
@@ -53,32 +56,32 @@ export function OnlineOrdersPage() {
         <p className="text-sm text-destructive">{(error as Error).message}</p>
       ) : null}
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-white">
-        <table className="min-w-full text-sm">
-          <thead className="bg-[#F9FAFB] text-left text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2">Invoice</th>
-              <th className="px-3 py-2">Customer</th>
-              <th className="px-3 py-2">Source</th>
-              <th className="px-3 py-2">Total</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Expires</th>
-              <th className="px-3 py-2">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-full">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Invoice</TableHead>
+              <TableHead>Customer</TableHead>
+              <TableHead>Source</TableHead>
+              <TableHead>Total</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Expires</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {isLoading ? (
-              <tr>
-                <td className="px-3 py-6 text-[#6B7280]" colSpan={7}>
+              <TableRow>
+                <TableCell className="text-[#6B7280]" colSpan={7}>
                   Loading…
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : data.length === 0 ? (
-              <tr>
-                <td className="px-3 py-6 text-[#6B7280]" colSpan={7}>
+              <TableRow>
+                <TableCell className="text-[#6B7280]" colSpan={7}>
                   No online orders found.
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               data.map((row) => {
                 const pendingApproval = row.fulfilment_status === 'pending_approval'
@@ -87,32 +90,44 @@ export function OnlineOrdersPage() {
                   row.fulfilment_status !== 'cancelled' &&
                   !pendingApproval
                 return (
-                  <tr key={row.id} className="border-t border-border">
-                    <td className="px-3 py-2">
+                  <TableRow key={row.id}>
+                    <TableCell>
                       <Link className="font-medium text-[#E11D48]" to={`/sales/${row.id}`}>
                         {row.invoice_no}
                       </Link>
                       <div className="text-xs text-[#9CA3AF]">{row.delivery_district}</div>
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <div>{row.customer_name ?? '—'}</div>
                       <div className="text-xs text-[#6B7280]">{row.customer_phone}</div>
-                    </td>
-                    <td className="px-3 py-2 text-xs capitalize">
+                    </TableCell>
+                    <TableCell className="text-xs capitalize">
                       {row.order_source ?? row.channel ?? '—'}
-                    </td>
-                    <td className="px-3 py-2">{formatBDT(Number(row.grand_total ?? 0))}</td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>{formatBDT(Number(row.grand_total ?? 0))}</TableCell>
+                    <TableCell>
                       <div>{row.fulfilment_status ?? row.status}</div>
                       <div className="text-xs text-[#9CA3AF]">{row.status}</div>
-                    </td>
-                    <td className="px-3 py-2 text-xs text-[#6B7280]">
+                    </TableCell>
+                    <TableCell className="text-xs text-[#6B7280]">
                       {row.reservation_expires_at
                         ? new Date(row.reservation_expires_at).toLocaleString()
                         : '—'}
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>
                       <div className="flex flex-wrap gap-2">
+                        <PermissionGate permission={['sales.print', 'sales.read']}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 p-0"
+                            aria-label="Download invoice as PDF"
+                            title="Download PDF"
+                            onClick={() => openSalePdf(row.id)}
+                          >
+                            <Download className="h-4 w-4" />
+                          </Button>
+                        </PermissionGate>
                         {pendingApproval ? (
                           <PermissionGate permission="orders.approve">
                             <div className="flex flex-wrap gap-2">
@@ -174,13 +189,13 @@ export function OnlineOrdersPage() {
                           </>
                         ) : null}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 )
               })
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

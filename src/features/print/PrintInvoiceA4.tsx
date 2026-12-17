@@ -6,7 +6,7 @@ export function PrintInvoiceA4({ order }: { order: PrintOrderData }) {
   const unitPrice = order.unit_price ?? (order.quantity > 0 ? order.cod_amount / order.quantity : order.cod_amount)
 
   return (
-    <div className="print-page invoice-page">
+    <div className="print-page invoice-page" data-pdf-filename={`Order-${order.order_id}`}>
       <div className="invoice-header">
         <div className="flex items-start gap-3">
           <div className="invoice-logo">R</div>

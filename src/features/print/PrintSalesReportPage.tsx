@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Download, Printer } from 'lucide-react'
+import { ArrowLeft, Printer } from 'lucide-react'
+import { DownloadPdfButton } from '@/components/common/DownloadPdfButton'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { LoadingSkeleton } from '@/components/shared/LoadingSkeleton'
@@ -32,6 +33,10 @@ export function PrintSalesReportPage() {
   useEffect(() => {
     document.title = 'Sales Report'
   }, [])
+
+  const reportRef = useRef<HTMLDivElement>(null)
+  const getReport = useCallback(() => reportRef.current, [])
+  const pdfName = `Sales-Report-${new Date().toISOString().slice(0, 10)}`
 
   if (reportQuery.isLoading) return <LoadingSkeleton rows={12} height="h-12" />
   if (reportQuery.isError || !reportQuery.data) {
@@ -74,14 +79,13 @@ export function PrintSalesReportPage() {
           <Printer className="h-3.5 w-3.5" />
           Print
         </Button>
-        <Button variant="purple" size="sm" onClick={() => printService.triggerPrint()}>
-          <Download className="h-3.5 w-3.5" />
+        <DownloadPdfButton variant="purple" size="sm" getTarget={getReport} filename={pdfName}>
           Save as PDF
-        </Button>
+        </DownloadPdfButton>
         <span className="report-print-toolbar-title">Sales Report</span>
       </div>
 
-      <div className="report-print-page">
+      <div ref={reportRef} className="report-print-page">
         <header className="report-header">
           <div className="report-brand">
             <div className="report-logo">GB</div>

@@ -1,3 +1,5 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { RecordStatusBadge } from '@/components/common/RecordStatusBadge'
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -63,33 +65,33 @@ export function BranchReportPage() {
     >
       {isLoading ? <p className="text-sm text-[#6B7280]">Loading…</p> : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Branch</th>
-              <th className="px-3 py-2 text-right">Sales</th>
-              <th className="px-3 py-2 text-right">Total</th>
-              <th className="px-3 py-2 text-right">Share</th>
-              <th className="px-3 py-2 text-right">ATV</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[640px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Branch</TableHead>
+              <TableHead className="text-right">Sales</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">Share</TableHead>
+              <TableHead className="text-right">ATV</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => (
-              <tr key={r.branchId} className="border-b last:border-0">
-                <td className="px-3 py-2">{r.branchName}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{r.sales}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatBDT(r.total)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
+              <TableRow key={r.branchId}>
+                <TableCell>{r.branchName}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.sales}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatBDT(r.total)}</TableCell>
+                <TableCell className="text-right tabular-nums">
                   {r.contributionPct.toFixed(1)}%
-                </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(r.avgTransaction)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )
@@ -123,29 +125,29 @@ export function SalespersonReportPage() {
     >
       {isLoading ? <p className="text-sm text-[#6B7280]">Loading…</p> : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[560px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Salesperson</th>
-              <th className="px-3 py-2 text-right">Sales</th>
-              <th className="px-3 py-2 text-right">Total</th>
-              <th className="px-3 py-2 text-right">ATV</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[560px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Salesperson</TableHead>
+              <TableHead className="text-right">Sales</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">ATV</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => (
-              <tr key={r.salespersonId} className="border-b last:border-0">
-                <td className="px-3 py-2">{r.salespersonName}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{r.sales}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatBDT(r.total)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">
+              <TableRow key={r.salespersonId}>
+                <TableCell>{r.salespersonName}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.sales}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatBDT(r.total)}</TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatBDT(r.avgTransaction)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )
@@ -286,49 +288,49 @@ export function ProductPerformanceReportPage() {
         ]}
       />
       {error ? <p className="text-sm text-[#E11D48]">Failed to load.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[720px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">{level === 'product' ? 'Product' : 'Variant'}</th>
-              <th className="px-3 py-2 text-left">SKU</th>
-              <th className="px-3 py-2 text-right">Sold</th>
-              <th className="px-3 py-2 text-right">Returned</th>
-              <th className="px-3 py-2 text-right">Net qty</th>
-              <th className="px-3 py-2 text-right">Revenue</th>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[720px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">{level === 'product' ? 'Product' : 'Variant'}</TableHead>
+              <TableHead className="text-left">SKU</TableHead>
+              <TableHead className="text-right">Sold</TableHead>
+              <TableHead className="text-right">Returned</TableHead>
+              <TableHead className="text-right">Net qty</TableHead>
+              <TableHead className="text-right">Revenue</TableHead>
               {showCost ? (
                 <>
-                  <th className="px-3 py-2 text-right">COGS</th>
-                  <th className="px-3 py-2 text-right">Gross</th>
-                  <th className="px-3 py-2 text-right">Margin</th>
+                  <TableHead className="text-right">COGS</TableHead>
+                  <TableHead className="text-right">Gross</TableHead>
+                  <TableHead className="text-right">Margin</TableHead>
                 </>
               ) : null}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => (
-              <tr key={r.variantId} className="border-b last:border-0">
-                <td className="px-3 py-2">{r.label}</td>
-                <td className="px-3 py-2 font-mono text-xs">{r.sku || '—'}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{r.qty}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{r.returnedQty}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{r.netQty}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{formatBDT(r.netRevenue)}</td>
+              <TableRow key={r.variantId}>
+                <TableCell>{r.label}</TableCell>
+                <TableCell className="font-mono text-xs">{r.sku || '—'}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.qty}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.returnedQty}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.netQty}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatBDT(r.netRevenue)}</TableCell>
                 {showCost ? (
                   <>
-                    <td className="px-3 py-2 text-right tabular-nums">{formatBDT(r.netCogs)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <TableCell className="text-right tabular-nums">{formatBDT(r.netCogs)}</TableCell>
+                    <TableCell className="text-right tabular-nums">
                       {formatBDT(r.grossProfit)}
-                    </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
                       {r.marginPct.toFixed(1)}%
-                    </td>
+                    </TableCell>
                   </>
                 ) : null}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )
@@ -381,31 +383,33 @@ export function CourierReturnsReportPage() {
     >
       {isLoading ? <p className="text-sm text-[#6B7280]">Loading…</p> : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load.</p> : null}
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Status</th>
-              <th className="px-3 py-2 text-left">Courier</th>
-              <th className="px-3 py-2 text-left">Tracking</th>
-              <th className="px-3 py-2 text-left">Created</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[640px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Status</TableHead>
+              <TableHead className="text-left">Courier</TableHead>
+              <TableHead className="text-left">Tracking</TableHead>
+              <TableHead className="text-left">Created</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((r) => {
               const c = r.courier_companies as unknown as { name: string } | null
               const p = r.courier_parcels as unknown as { tracking_no: string | null } | null
               return (
-                <tr key={r.id} className="border-b last:border-0">
-                  <td className="px-3 py-2 capitalize">{r.status}</td>
-                  <td className="px-3 py-2">{c?.name || '—'}</td>
-                  <td className="px-3 py-2">{p?.tracking_no || '—'}</td>
-                  <td className="px-3 py-2">{new Date(r.created_at).toLocaleDateString()}</td>
-                </tr>
+                <TableRow key={r.id}>
+                  <TableCell>
+                          <RecordStatusBadge status={r.status} />
+                        </TableCell>
+                  <TableCell>{c?.name || '—'}</TableCell>
+                  <TableCell>{p?.tracking_no || '—'}</TableCell>
+                  <TableCell>{new Date(r.created_at).toLocaleDateString()}</TableCell>
+                </TableRow>
               )
             })}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </ReportShell>
   )

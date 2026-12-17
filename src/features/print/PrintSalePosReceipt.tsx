@@ -13,6 +13,7 @@ export function PrintSalePosReceipt({
 
   return (
     <div
+      data-pdf-filename={`Receipt-${sale.saleNo}`}
       className={cn(
         'pos-receipt print-page mx-auto bg-white font-mono text-black',
         pageClass,

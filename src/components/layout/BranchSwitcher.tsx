@@ -1,6 +1,12 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2 } from 'lucide-react'
+import { Building2, Check, ChevronDown } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   AMAR_HEAD_OFFICE_BRANCH_ID,
   amarBranchSwitcherLabel,
@@ -129,36 +135,96 @@ export function BranchSwitcher({ className, size = 'sm' }: BranchSwitcherProps) 
         ? AMAR_HEAD_OFFICE_BRANCH_ID
         : (allowed[0]?.id ?? '')
 
+  const current = allowed.find((b) => b.id === value)
+  const currentLabel = current ? amarBranchSwitcherLabel(current) : 'Select branch'
+
+  const selectBranch = (next: string) => {
+    if (!next || next === value || !allowedIds.has(next)) return
+    setActiveBranchId(next)
+    invalidateBranchScopedQueries(qc)
+  }
+
   return (
-    <label
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-xl border border-border bg-slate-50',
-        size === 'sm' ? 'px-2 py-1' : 'px-3 py-1.5',
-        className,
-      )}
-    >
-      <Building2 className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden />
-      <span className="sr-only">Branch</span>
-      <select
-        className={cn(
-          'max-w-[180px] bg-transparent text-xs font-medium text-[#111111] outline-none',
-          size === 'md' && 'max-w-[220px] text-sm',
-        )}
-        value={value}
-        onChange={(e) => {
-          const next = e.target.value
-          if (!next || !allowedIds.has(next)) return
-          setActiveBranchId(next)
-          invalidateBranchScopedQueries(qc)
-        }}
-        aria-label="Select branch"
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Branch: ${currentLabel}. Change branch`}
+          disabled={allowed.length <= 1}
+          className={cn(
+            'group inline-flex min-w-0 items-center gap-2 rounded-full border border-rose-100 bg-white text-left shadow-sm transition',
+            'hover:border-[#E11D48]/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#E11D48]/40',
+            'data-[state=open]:border-[#E11D48] data-[state=open]:ring-2 data-[state=open]:ring-[#E11D48]/15',
+            'disabled:cursor-default disabled:hover:shadow-sm',
+            size === 'sm' ? 'h-9 py-1 pl-1 pr-2.5' : 'h-10 py-1 pl-1 pr-3',
+            className,
+          )}
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E11D48] to-[#be123c] text-white shadow-sm shadow-rose-500/30">
+            <Building2 className="h-3.5 w-3.5" aria-hidden />
+          </span>
+          <span className="min-w-0 leading-tight">
+            <span className="block text-[9px] font-semibold uppercase tracking-wider text-[#E11D48]">
+              Branch
+            </span>
+            <span
+              className={cn(
+                'block truncate font-semibold text-[#0f172a]',
+                size === 'sm' ? 'max-w-[150px] text-xs' : 'max-w-[200px] text-sm',
+              )}
+            >
+              {currentLabel}
+            </span>
+          </span>
+          {allowed.length > 1 ? (
+            <ChevronDown
+              className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-data-[state=open]:rotate-180 group-data-[state=open]:text-[#E11D48]"
+              aria-hidden
+            />
+          ) : null}
+        </button>
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent
+        align="start"
+        sideOffset={6}
+        className="w-64 overflow-hidden rounded-2xl border border-rose-100 p-0 shadow-xl shadow-slate-900/10"
       >
-        {allowed.map((b) => (
-          <option key={b.id} value={b.id}>
-            {amarBranchSwitcherLabel(b)}
-          </option>
-        ))}
-      </select>
-    </label>
+        <div className="bg-gradient-to-r from-[#0f172a] to-[#1e2139] px-4 py-2.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-white/50">
+            Switch branch
+          </p>
+          <p className="truncate text-xs font-medium text-white">{currentLabel}</p>
+        </div>
+        <div className="max-h-72 overflow-y-auto p-1.5">
+          {allowed.map((b) => {
+            const selected = b.id === value
+            return (
+              <DropdownMenuItem
+                key={b.id}
+                onSelect={() => selectBranch(b.id)}
+                className={cn(
+                  'flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm',
+                  selected
+                    ? 'bg-rose-50 font-semibold text-[#E11D48] focus:bg-rose-50 focus:text-[#E11D48]'
+                    : 'text-slate-700 focus:bg-slate-50',
+                )}
+              >
+                <span
+                  className={cn(
+                    'flex h-7 w-7 shrink-0 items-center justify-center rounded-full',
+                    selected ? 'bg-[#E11D48] text-white' : 'bg-slate-100 text-slate-500',
+                  )}
+                >
+                  <Building2 className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{amarBranchSwitcherLabel(b)}</span>
+                {selected ? <Check className="h-4 w-4 shrink-0" aria-hidden /> : null}
+              </DropdownMenuItem>
+            )
+          })}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

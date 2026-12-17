@@ -1,5 +1,10 @@
 import { storefrontSupabase, supabase } from '@/lib/supabase/client'
-import { resolveStorefrontOrgId } from '@/features/storefront/repositories/storefront-catalog.repository'
+import {
+  STOREFRONT_ORG_EMBED,
+  filterByStorefrontOrg,
+  resolveStorefrontOrgId,
+} from '@/features/storefront/repositories/storefront-catalog.repository'
+import { createInflightRegistry } from '@/lib/async/share-inflight'
 import {
   DEFAULT_PRODUCT_BADGES,
   normalizeBadgeAssignments,
@@ -522,7 +527,44 @@ export async function saveHomepageSettings(
   return mapRow(result.data as RawRow)
 }
 
-export async function fetchPublicHomepageSettings(): Promise<PublicHomepageSettings> {
+const sharePublicSettings = createInflightRegistry<PublicHomepageSettings>()
+
+/**
+ * Public Homepage settings. Concurrent callers (bootstrap, HomePage, categories strip)
+ * share one request while it is in flight; nothing is cached after it settles.
+ */
+export function fetchPublicHomepageSettings(): Promise<PublicHomepageSettings> {
+  return sharePublicSettings('public', loadPublicHomepageSettingsFast)
+}
+
+const PUBLIC_HOMEPAGE_COLUMNS =
+  'categories_enabled, categories_title, category_ids, best_selling_enabled, best_selling_title, best_selling_description, best_selling_product_ids, new_arrivals_enabled, new_arrivals_title, new_arrivals_description, new_arrivals_product_ids, trending_enabled, trending_title, trending_description, trending_product_ids, featured_enabled, featured_title, featured_description, featured_product_ids, promo_banner_enabled, promo_banners, promo_banner_desktop_path, promo_banner_mobile_path, promo_banner_link_url, promo_banner_alt, flash_enabled, flash_title, flash_subtitle, flash_ends_at, flash_link_url, custom_sections, shop_by_style_enabled, shop_by_styles, beauty_guide_enabled, beauty_guides, customer_talk, product_badge_definitions, product_badge_assignments, organization_id'
+
+/**
+ * Happy path in ONE request: the settings row scoped to the storefront org by slug
+ * (no organizations lookup first). Anything unusual — no row yet, a missing column on an
+ * older schema, an error — goes through the original path unchanged (defaults, legacy
+ * columns, soft-fail).
+ */
+async function loadPublicHomepageSettingsFast(): Promise<PublicHomepageSettings> {
+  try {
+    const publicDb = storefrontSupabase as typeof db
+    const { data, error } = await filterByStorefrontOrg(
+      publicDb
+        .from('website_homepage_settings')
+        .select(`${PUBLIC_HOMEPAGE_COLUMNS}, ${STOREFRONT_ORG_EMBED}`),
+    ).maybeSingle()
+    if (!error && data) {
+      const { organizations: _org, ...row } = data as RawRow & { organizations?: unknown }
+      return toPublic(mapRow({ ...(row as RawRow), id: 'public' }))
+    }
+  } catch {
+    /* fall through to the original path */
+  }
+  return loadPublicHomepageSettings()
+}
+
+async function loadPublicHomepageSettings(): Promise<PublicHomepageSettings> {
   const publicDb = storefrontSupabase as typeof db
   try {
     const orgId = await resolveStorefrontOrgId()

@@ -2,7 +2,7 @@ import type { PrintSaleData } from './print.types'
 
 export function PrintSaleGiftLabel({ sale }: { sale: PrintSaleData }) {
   return (
-    <div className="print-page gift-label-page mx-auto max-w-sm space-y-3 p-6 text-center">
+    <div data-pdf-filename={`Gift-label-${sale.saleNo}`} className="print-page gift-label-page mx-auto max-w-sm space-y-3 p-6 text-center">
       <p className="text-xs font-semibold uppercase tracking-wide text-red-500">{sale.storeName}</p>
       <p className="text-2xl font-bold">{sale.customerName}</p>
       <p className="text-sm">{sale.customerPhone}</p>

@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -78,39 +79,39 @@ export function MySalesPage({
         error={error as Error | null}
         emptyTitle="কোনো Sale পাওয়া যায়নি"
         renderTable={(rows) => (
-          <div className="overflow-x-auto rounded-xl border bg-white">
-            <table className="min-w-full text-sm">
-              <thead className="bg-[#F9FAFB] text-left text-xs uppercase text-[#6B7280]">
-                <tr>
-                  <th className="px-3 py-2">Invoice</th>
-                  <th className="px-3 py-2">Customer</th>
-                  <th className="px-3 py-2">Amount</th>
-                  <th className="px-3 py-2">Commission</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Time</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+            <Table className="min-w-full">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Invoice</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Commission</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Time</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-t">
-                    <td className="px-3 py-2">
+                  <TableRow key={r.id}>
+                    <TableCell>
                       <Link className="font-medium text-[#E11D48]" to={`/sales/${r.id}`}>
                         {r.invoice_no}
                       </Link>
-                    </td>
-                    <td className="px-3 py-2">{r.customer_name ?? '—'}</td>
-                    <td className="px-3 py-2">{formatBDT(Number(r.grand_total))}</td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell>{r.customer_name ?? '—'}</TableCell>
+                    <TableCell>{formatBDT(Number(r.grand_total))}</TableCell>
+                    <TableCell>
                       {formatBDT(Number((r as { commission_amount?: number }).commission_amount ?? 0))}
-                    </td>
-                    <td className="px-3 py-2">{r.fulfilment_status ?? r.status}</td>
-                    <td className="px-3 py-2 text-xs text-[#6B7280]">
+                    </TableCell>
+                    <TableCell>{r.fulfilment_status ?? r.status}</TableCell>
+                    <TableCell className="text-xs text-[#6B7280]">
                       {new Date(r.created_at).toLocaleString()}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         renderCard={(r) => (

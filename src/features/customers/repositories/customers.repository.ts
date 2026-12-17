@@ -353,6 +353,59 @@ export async function getCustomerDirectorySummary(params?: {
   }
 }
 
+export type CustomerExportRow = Pick<
+  Customer,
+  | 'id'
+  | 'name'
+  | 'phone'
+  | 'email'
+  | 'address'
+  | 'district'
+  | 'status'
+  | 'current_due'
+  | 'current_advance'
+  | 'total_spent'
+  | 'total_paid'
+  | 'created_at'
+>
+
+/**
+ * Every customer matching the directory filters, for CSV / print / PDF export.
+ * Reads the table in 1000-row chunks (the directory RPC caps pages at 100, which
+ * would take hundreds of calls for the full customer list).
+ */
+export async function listAllCustomersForExport(
+  filters: Pick<CustomerFilters, 'search' | 'status' | 'dueOnly'> & { branchId?: string | null } = {},
+): Promise<CustomerExportRow[]> {
+  const CHUNK = 1000
+  const search = filters.search?.trim().replace(/[,()%*\\]/g, ' ').trim()
+  const rows: CustomerExportRow[] = []
+  for (let from = 0; ; from += CHUNK) {
+    let q = supabase
+      .from('customers')
+      .select(
+        'id, name, phone, email, address, district, status, current_due, current_advance, total_spent, total_paid, created_at',
+      )
+      .is('deleted_at', null)
+      .order('name', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + CHUNK - 1)
+    if (filters.status) q = q.eq('status', filters.status)
+    if (filters.dueOnly) q = q.gt('current_due', 0)
+    if (filters.branchId) q = q.or(`branch_id.is.null,branch_id.eq.${filters.branchId}`)
+    if (search) {
+      q = q.or(
+        ['name', 'phone', 'email', 'district'].map((col) => `${col}.ilike.%${search}%`).join(','),
+      )
+    }
+    const { data, error } = await q
+    if (error) throw error
+    rows.push(...((data ?? []) as CustomerExportRow[]))
+    if (!data || data.length < CHUNK) break
+  }
+  return rows
+}
+
 export async function listCustomerDirectoryCards(
   filters: CustomerFilters & {
     sortBy?: string

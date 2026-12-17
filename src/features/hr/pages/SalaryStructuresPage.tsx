@@ -171,7 +171,7 @@ export function SalaryStructuresPage() {
           description="Add an effective-dated structure for each employee."
         />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-white">
           <Table>
             <TableHeader>
               <TableRow>

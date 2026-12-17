@@ -1,6 +1,25 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 
+/**
+ * Admin table design system (based on the Sales history table):
+ * - Frame:  <TableCard> — white, rounded-2xl, bordered, scrolls horizontally.
+ * - Header: white, small muted labels, no hover.
+ * - Rows:   bottom border, soft slate hover.
+ * - Cells:  px-3 py-2.5, vertically centred.
+ * Use these components for every admin table so the look stays consistent.
+ */
+const TableCard = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      className={cn('overflow-x-auto rounded-2xl border border-border bg-white', className)}
+      {...props}
+    />
+  ),
+)
+TableCard.displayName = 'TableCard'
+
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
     <div className="relative w-full overflow-auto">
@@ -14,7 +33,11 @@ const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn('[&_tr]:border-b', className)} {...props} />
+  <thead
+    ref={ref}
+    className={cn('bg-white [&_tr]:border-b [&_tr:hover]:bg-transparent', className)}
+    {...props}
+  />
 ))
 TableHeader.displayName = 'TableHeader'
 
@@ -25,6 +48,18 @@ const TableBody = React.forwardRef<
   <tbody ref={ref} className={cn('[&_tr:last-child]:border-0', className)} {...props} />
 ))
 TableBody.displayName = 'TableBody'
+
+const TableFooter = React.forwardRef<
+  HTMLTableSectionElement,
+  React.HTMLAttributes<HTMLTableSectionElement>
+>(({ className, ...props }, ref) => (
+  <tfoot
+    ref={ref}
+    className={cn('border-t border-border bg-slate-50/60 font-semibold', className)}
+    {...props}
+  />
+))
+TableFooter.displayName = 'TableFooter'
 
 const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(
   ({ className, ...props }, ref) => (
@@ -67,4 +102,4 @@ const TableCell = React.forwardRef<
 ))
 TableCell.displayName = 'TableCell'
 
-export { Table, TableHeader, TableBody, TableRow, TableHead, TableCell }
+export { TableCard, Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell }

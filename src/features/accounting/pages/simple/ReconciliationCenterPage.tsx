@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMemo, useState, type ReactNode } from 'react'
 import { formatBDT } from '@/lib/format'
 import { Button } from '@/components/ui/button'
@@ -373,28 +374,28 @@ function Section({
 function SimpleTable({ headers, rows }: { headers: string[]; rows: string[][] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="min-w-full text-sm">
-        <thead className="bg-[#F9FAFB] text-left text-xs uppercase text-[#6B7280]">
-          <tr>
+      <Table className="min-w-full">
+        <TableHeader>
+          <TableRow>
             {headers.map((h) => (
-              <th key={h} className="px-3 py-2">
+              <TableHead key={h}>
                 {h}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((row, i) => (
-            <tr key={i} className="border-t border-border">
+            <TableRow key={i}>
               {row.map((cell, j) => (
-                <td key={j} className="px-3 py-2">
+                <TableCell key={j}>
                   {cell}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }

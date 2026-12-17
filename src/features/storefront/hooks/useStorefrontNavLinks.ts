@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { navbarService } from '@/features/website-settings/services/navbar.service'
-import { getDefaultNavbarNavLinks } from '@/features/website-settings/lib/default-nav-links'
 import { HEADER_FIXED_NAV_PATHS, HEADER_NAV_LINKS } from '../lib/mahi-assets'
 
 export type StorefrontNavLink = {
@@ -34,11 +33,15 @@ export function useStorefrontNavLinks() {
     staleTime: 5 * 60 * 1000,
   })
 
+  const { isPending } = query
+
   const links = useMemo((): StorefrontNavLink[] => {
-    const custom =
-      navbar?.navLinks && navbar.navLinks.length > 0
-        ? navbar.navLinks
-        : getDefaultNavbarNavLinks()
+    // While the navbar config is still loading, show only the fixed links —
+    // never flash the hard-coded default links before the real ones arrive.
+    if (isPending) return FIXED_LINKS
+
+    // No configured links → only the fixed Home link (no default links).
+    const custom = navbar?.navLinks ?? []
 
     return [
       ...FIXED_LINKS,
@@ -59,7 +62,7 @@ export function useStorefrontNavLinks() {
           fixed: false,
         })),
     ]
-  }, [navbar])
+  }, [navbar, isPending])
 
   return { links, navbar, ...query }
 }

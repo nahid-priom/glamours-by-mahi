@@ -1,15 +1,17 @@
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, Upload, Printer, Download } from 'lucide-react'
+import { Plus, Upload, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PermissionGate } from '@/components/permission-gate/PermissionGate'
 import { PM } from '../lib/product-module-theme'
 
 type Props = {
   onPrintBarcodes?: () => void
-  onExport?: () => void
+  /** Export / print / PDF control for the whole product list. */
+  exportSlot?: ReactNode
 }
 
-export function ProductsPageHeader({ onPrintBarcodes, onExport }: Props) {
+export function ProductsPageHeader({ onPrintBarcodes, exportSlot }: Props) {
   return (
     <div className="product-module flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">
@@ -30,12 +32,7 @@ export function ProductsPageHeader({ onPrintBarcodes, onExport }: Props) {
             Print Barcodes
           </Button>
         ) : null}
-        {onExport ? (
-          <Button size="sm" variant="outline" type="button" onClick={onExport}>
-            <Download className="mr-1.5 h-4 w-4" />
-            Export
-          </Button>
-        ) : null}
+        {exportSlot}
         <PermissionGate permission="products.create">
           <Button size="sm" className={PM.btn} asChild>
             <Link to="/products/new">

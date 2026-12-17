@@ -32,7 +32,7 @@ export function BranchStockSummary({
   return (
     <>
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto rounded-xl border border-border bg-white md:block">
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-border bg-white">
         <Table>
           <TableHeader>
             <TableRow>

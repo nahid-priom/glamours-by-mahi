@@ -60,6 +60,31 @@ function fromLocalInputValue(value: string): string | null {
   return d.toISOString()
 }
 
+type FieldErrors = Partial<Record<'value' | 'startsAt' | 'endsAt', string>>
+
+/** Value, start and end are all required before a website discount can be switched on. */
+function getDiscountFieldErrors(form: DiscountForm, regularPrice: number): FieldErrors {
+  const errors: FieldErrors = {}
+  const raw = form.value.trim()
+  const value = Number(raw)
+  if (!raw) errors.value = 'Enter a discount value.'
+  else if (!Number.isFinite(value) || value <= 0) errors.value = 'Value must be greater than 0.'
+  else if (form.type === 'percent' && value >= 100) errors.value = 'Percent must be less than 100.'
+  else if (form.type === 'fixed' && regularPrice > 0 && value >= regularPrice) {
+    errors.value = `Must be less than the regular price (${formatBDT(regularPrice)}).`
+  }
+
+  const start = fromLocalInputValue(form.startsAt)
+  const end = fromLocalInputValue(form.endsAt)
+  if (!start) errors.startsAt = 'Select a start date & time.'
+  if (!end) errors.endsAt = 'Select an end date & time.'
+  else if (new Date(end).getTime() <= Date.now()) errors.endsAt = 'End date & time is already past.'
+  else if (start && new Date(end).getTime() <= new Date(start).getTime()) {
+    errors.endsAt = 'End must be after the start.'
+  }
+  return errors
+}
+
 export function WebsiteDiscountCard({
   productId,
   regularPriceHint = 0,
@@ -76,6 +101,8 @@ export function WebsiteDiscountCard({
     startsAt: '',
     endsAt: '',
   })
+  /** Field errors show after the first save attempt, then update live while editing. */
+  const [showErrors, setShowErrors] = useState(false)
 
   const { data: hqBranch, isLoading: branchLoading } = useQuery({
     queryKey: ['hq-branch-central'],
@@ -123,7 +150,12 @@ export function WebsiteDiscountCard({
       startsAt: toLocalInputValue(hqPrice?.website_discount_starts_at),
       endsAt: toLocalInputValue(hqPrice?.website_discount_ends_at),
     })
+    setShowErrors(false)
   }, [hqPrice])
+
+  const fieldErrors = form.enabled ? getDiscountFieldErrors(form, regularPrice) : {}
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0
+  const visibleErrors: FieldErrors = showErrors ? fieldErrors : {}
 
   const preview = applyWebsiteDiscount(regularPrice, {
     enabled: form.enabled,
@@ -139,6 +171,8 @@ export function WebsiteDiscountCard({
 
       const enabled = mode === 'deactivate' ? false : form.enabled
       if (enabled) {
+        const fieldError = Object.values(getDiscountFieldErrors(form, regularPrice))[0]
+        if (fieldError) throw new Error(fieldError)
         const err = validateWebsiteDiscountInput({
           enabled: true,
           type: form.type,
@@ -249,7 +283,14 @@ export function WebsiteDiscountCard({
               size="sm"
               className={cn(PM.btn)}
               disabled={saveMutation.isPending || loading || !hqBranch?.id}
-              onClick={() => saveMutation.mutate('save')}
+              onClick={() => {
+                if (form.enabled && hasFieldErrors) {
+                  setShowErrors(true)
+                  toast('Fill in the discount value, start and end date before saving.', 'error')
+                  return
+                }
+                saveMutation.mutate('save')
+              }}
             >
               {saveMutation.isPending && saveMutation.variables === 'save' ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -330,30 +371,39 @@ export function WebsiteDiscountCard({
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">
-                      Value {form.type === 'percent' ? '(%)' : '(৳)'}
+                      Value {form.type === 'percent' ? '(%)' : '(৳)'} *
                     </Label>
                     <Input
                       type="number"
                       min={0}
                       step="0.01"
-                      className="h-9"
+                      required
+                      aria-invalid={Boolean(visibleErrors.value)}
+                      className={cn('h-9', visibleErrors.value && 'border-[#E11D48] focus-visible:ring-[#E11D48]/30')}
                       placeholder={form.type === 'percent' ? '20' : '300'}
                       value={form.value}
                       onChange={(e) => setForm((f) => ({ ...f, value: e.target.value }))}
                     />
+                    <FieldError message={visibleErrors.value} />
                   </div>
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <AppDateTimeField
-                    label="Start (Asia/Dhaka)"
-                    value={form.startsAt}
-                    onChange={(next) => setForm((f) => ({ ...f, startsAt: next }))}
-                  />
-                  <AppDateTimeField
-                    label="End (Asia/Dhaka)"
-                    value={form.endsAt}
-                    onChange={(next) => setForm((f) => ({ ...f, endsAt: next }))}
-                  />
+                  <div>
+                    <AppDateTimeField
+                      label="Start (Asia/Dhaka) *"
+                      value={form.startsAt}
+                      onChange={(next) => setForm((f) => ({ ...f, startsAt: next }))}
+                    />
+                    <FieldError message={visibleErrors.startsAt} />
+                  </div>
+                  <div>
+                    <AppDateTimeField
+                      label="End (Asia/Dhaka) *"
+                      value={form.endsAt}
+                      onChange={(next) => setForm((f) => ({ ...f, endsAt: next }))}
+                    />
+                    <FieldError message={visibleErrors.endsAt} />
+                  </div>
                 </div>
               </div>
             ) : null}
@@ -361,5 +411,14 @@ export function WebsiteDiscountCard({
         )}
       </div>
     </PermissionGate>
+  )
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null
+  return (
+    <p className="mt-1 text-[11px] font-medium text-[#E11D48]" role="alert">
+      {message}
+    </p>
   )
 }

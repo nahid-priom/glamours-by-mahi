@@ -1,3 +1,5 @@
+import { cleanDocumentNote } from '@/lib/document-note'
+import { brandConfig } from '@/config/brand'
 import type { PrintOrderData, PrintPurchaseData, PrintSaleData } from './print.types'
 import type { Order } from '@/types'
 import { ordersService } from '@/features/storefront/legacy-oms/orders.service'
@@ -33,20 +35,13 @@ export async function saleToPrintData(saleId: string): Promise<PrintSaleData | n
   const sale = await getSale(saleId)
   if (!sale || sale.deleted_at) return null
 
-  const [{ data: org }, { data: profiles }] = await Promise.all([
-    supabase
-      .from('organizations')
-      .select('name')
-      .eq('id', sale.organization_id)
-      .maybeSingle(),
-    sale.salesperson_id
-      ? supabase
-          .from('profiles')
-          .select('full_name')
-          .eq('id', sale.salesperson_id)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-  ])
+  const { data: profiles } = sale.salesperson_id
+    ? await supabase
+        .from('profiles')
+        .select('full_name')
+        .eq('id', sale.salesperson_id)
+        .maybeSingle()
+    : { data: null }
 
   const paymentMethod =
     (sale.sale_payments ?? [])
@@ -65,7 +60,8 @@ export async function saleToPrintData(saleId: string): Promise<PrintSaleData | n
   return {
     id: sale.id,
     saleNo: sale.invoice_no,
-    storeName: org?.name || 'Store',
+    // Printed documents always carry the brand name (not the raw organisation record).
+    storeName: brandConfig.name,
     branchName: sale.branches?.name ?? '—',
     branchAddress: sale.branches?.address ?? undefined,
     branchPhone: sale.branches?.phone ?? undefined,
@@ -96,7 +92,7 @@ export async function saleToPrintData(saleId: string): Promise<PrintSaleData | n
     total: Number(sale.grand_total),
     paidAmount: Number(sale.paid_total),
     dueAmount: Number(sale.due_total),
-    note: sale.note ?? '',
+    note: cleanDocumentNote(sale.note),
     status: sale.status,
     createdAt: sale.completed_at ?? sale.created_at,
     barcodeValue: sale.invoice_no,
@@ -113,20 +109,13 @@ export async function purchaseToPrintData(purchaseId: string): Promise<PrintPurc
     address?: string | null
   } | null
 
-  const [{ data: org }, { data: branch }] = await Promise.all([
-    supabase
-      .from('organizations')
-      .select('name')
-      .eq('id', purchase.organization_id)
-      .maybeSingle(),
-    purchase.branch_id
-      ? supabase
-          .from('branches')
-          .select('name, address, phone')
-          .eq('id', purchase.branch_id)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
-  ])
+  const { data: branch } = purchase.branch_id
+    ? await supabase
+        .from('branches')
+        .select('name, address, phone')
+        .eq('id', purchase.branch_id)
+        .maybeSingle()
+    : { data: null }
 
   const paymentMethod =
     ((purchase.purchase_payments ?? []) as Array<{ method: string; deleted_at: string | null }>)
@@ -153,7 +142,8 @@ export async function purchaseToPrintData(purchaseId: string): Promise<PrintPurc
   return {
     id: purchase.id,
     purchaseNo: purchase.invoice_no,
-    storeName: org?.name || 'Store',
+    // Printed documents always carry the brand name (not the raw organisation record).
+    storeName: brandConfig.name,
     branchName: branch?.name ?? '—',
     branchAddress: branch?.address ?? undefined,
     branchPhone: branch?.phone ?? undefined,
@@ -198,7 +188,7 @@ export async function purchaseToPrintData(purchaseId: string): Promise<PrintPurc
     total: Number(purchase.grand_total),
     paidAmount: Number(purchase.paid_total),
     dueAmount: Number(purchase.due_total),
-    note: purchase.note ?? '',
+    note: cleanDocumentNote(purchase.note),
     status: purchase.status,
     paymentStatus: purchase.payment_status,
     createdAt: purchase.completed_at ?? purchase.created_at,
@@ -212,6 +202,16 @@ export function getPurchasePrintUrl(purchaseId: string) {
 
 export function openPurchasePrint(purchaseId: string) {
   window.open(getPurchasePrintUrl(purchaseId), '_blank', 'noopener,noreferrer')
+}
+
+/** Opens the purchase invoice and downloads it as a PDF file automatically. */
+export function openPurchasePdf(purchaseId: string) {
+  window.open(`${getPurchasePrintUrl(purchaseId)}?download=1`, '_blank', 'noopener,noreferrer')
+}
+
+/** Opens the A4 sales invoice and downloads it as a PDF file automatically. */
+export function openSalePdf(saleId: string) {
+  window.open(`/print/sales/${saleId}/a4?download=1`, '_blank', 'noopener,noreferrer')
 }
 
 export const printService = {

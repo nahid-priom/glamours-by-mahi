@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { PageShell } from '@/components/layout/PageShell'
@@ -84,27 +85,27 @@ function ReportTable({
 }) {
   return (
     <PageShell title={title} description={description}>
-      <div className="overflow-x-auto rounded-2xl border bg-white shadow-sm">
-        <table className="min-w-full text-sm">
-          <thead className="bg-[#F8F6F2] text-left text-[11px] uppercase text-[#6B7280]">
-            <tr>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-full">
+          <TableHeader>
+            <TableRow>
               {headers.map((h) => (
-                <th key={h} className="px-4 py-3">{h}</th>
+                <TableHead key={h}>{h}</TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((row, i) => (
-              <tr key={i} className="border-t">
+              <TableRow key={i}>
                 {row.map((cell, j) => (
-                  <td key={j} className="px-4 py-2.5">
+                  <TableCell key={j}>
                     {typeof cell === 'number' && j > 0 ? formatBDT(cell) : cell}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </PageShell>
   )
@@ -221,26 +222,26 @@ export function SalesReportProfitPage() {
           ))}
         </div>
       )}
-      <div className="overflow-x-auto rounded-2xl border bg-white shadow-sm">
-        <table className="min-w-full text-sm">
-          <thead className="bg-[#F8F6F2] text-left text-[11px] uppercase text-[#6B7280]">
-            <tr>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-full">
+          <TableHeader>
+            <TableRow>
               {['Product', 'Revenue', 'Cost', 'Profit'].map((h) => (
-                <th key={h} className="px-4 py-3">{h}</th>
+                <TableHead key={h}>{h}</TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {products.slice(0, 40).map((r) => (
-              <tr key={r.productId} className="border-t">
-                <td className="px-4 py-2.5">{r.name}</td>
-                <td className="px-4 py-2.5">{formatBDT(r.revenue)}</td>
-                <td className="px-4 py-2.5">{formatBDT(r.cost)}</td>
-                <td className="px-4 py-2.5">{formatBDT(r.profit)}</td>
-              </tr>
+              <TableRow key={r.productId}>
+                <TableCell>{r.name}</TableCell>
+                <TableCell>{formatBDT(r.revenue)}</TableCell>
+                <TableCell>{formatBDT(r.cost)}</TableCell>
+                <TableCell>{formatBDT(r.profit)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </PageShell>
   )

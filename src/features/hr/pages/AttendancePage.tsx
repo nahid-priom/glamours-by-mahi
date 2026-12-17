@@ -244,7 +244,7 @@ export function AttendancePage() {
               description="No records found for this date. Mobile and device punches summarize into daily records."
             />
           ) : (
-            <div className="overflow-x-auto rounded-2xl border bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-white">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -297,7 +297,7 @@ export function AttendancePage() {
               description="Employees register devices from the attendance app."
             />
           ) : (
-            <div className="overflow-x-auto rounded-2xl border bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-white">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -379,7 +379,7 @@ export function AttendancePage() {
         </TabsContent>
 
         <TabsContent value="attempts">
-          <div className="overflow-x-auto rounded-2xl border bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -419,7 +419,7 @@ export function AttendancePage() {
         </TabsContent>
 
         <TabsContent value="corrections">
-          <div className="overflow-x-auto rounded-2xl border bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
             <Table>
               <TableHeader>
                 <TableRow>

@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Download, ImageIcon, Loader2, RefreshCw } from 'lucide-react'
@@ -148,22 +149,22 @@ export function MediaCenterPage() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--sf-border)] text-left text-[11px] uppercase text-[var(--sf-muted)]">
-                  <th className="py-2">Metric</th>
-                  <th className="py-2 text-right">Value</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table>
+              <TableHeader>
+                <TableRow className="border-[var(--sf-border)] text-left text-[11px] uppercase text-[var(--sf-muted)]">
+                  <TableHead>Metric</TableHead>
+                  <TableHead className="text-right">Value</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {filtered.map((row) => (
-                  <tr key={row.metric} className="border-b border-[var(--sf-divider)]">
-                    <td className="py-2.5">{row.metric}</td>
-                    <td className="py-2.5 text-right tabular-nums font-medium">{row.value}</td>
-                  </tr>
+                  <TableRow key={row.metric} className="border-[var(--sf-divider)]">
+                    <TableCell>{row.metric}</TableCell>
+                    <TableCell className="text-right tabular-nums font-medium">{row.value}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
           <p className="text-xs text-[var(--sf-muted)]">

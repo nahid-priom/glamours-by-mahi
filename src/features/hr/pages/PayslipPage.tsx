@@ -1,7 +1,8 @@
-import { useRef } from 'react'
+import { useCallback, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Download, Loader2, Printer } from 'lucide-react'
+import { ArrowLeft, Loader2, Printer } from 'lucide-react'
+import { DownloadPdfButton } from '@/components/common/DownloadPdfButton'
 import { Button } from '@/components/ui/button'
 import { brandConfig } from '@/config/brand'
 import { EmptyState } from '@/components/shared/EmptyState'
@@ -26,6 +27,7 @@ export function PayslipPage() {
   })
 
   const triggerPrint = () => window.print()
+  const getPayslip = useCallback(() => printRef.current, [])
 
   if (isLoading) {
     return (
@@ -76,10 +78,14 @@ export function PayslipPage() {
           <Printer className="mr-1.5 h-3.5 w-3.5" />
           Print
         </Button>
-        <Button variant="outline" size="sm" onClick={triggerPrint}>
-          <Download className="mr-1.5 h-3.5 w-3.5" />
+        <DownloadPdfButton
+          variant="outline"
+          size="sm"
+          getTarget={getPayslip}
+          filename={`Payslip-${item.employee_name}-${run?.period_label ?? ""}`}
+        >
           Save as PDF
-        </Button>
+        </DownloadPdfButton>
       </div>
 
       <div ref={printRef} className="print-page invoice-page mx-auto max-w-[210mm] bg-white p-8 shadow-sm">

@@ -321,7 +321,7 @@ export function PayrollRunDetailPage() {
               onAction={canCalculate ? () => calculate.mutate(runId) : undefined}
             />
           ) : (
-            <div className="overflow-x-auto rounded-2xl border bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-white">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -372,7 +372,7 @@ export function PayrollRunDetailPage() {
           {items.length === 0 ? (
             <EmptyState title="No attendance data" description="Calculate payroll to snapshot attendance." />
           ) : (
-            <div className="overflow-x-auto rounded-2xl border bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-white">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -407,7 +407,7 @@ export function PayrollRunDetailPage() {
         </TabsContent>
 
         <TabsContent value="earnings">
-          <div className="overflow-x-auto rounded-2xl border bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -439,7 +439,7 @@ export function PayrollRunDetailPage() {
         </TabsContent>
 
         <TabsContent value="deductions">
-          <div className="overflow-x-auto rounded-2xl border bg-white">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -507,7 +507,7 @@ export function PayrollRunDetailPage() {
           {payments.length === 0 ? (
             <EmptyState title="No payments recorded" description="Approved payroll can be paid from a financial account." />
           ) : (
-            <div className="overflow-x-auto rounded-2xl border bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-white">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -557,7 +557,7 @@ export function PayrollRunDetailPage() {
           {logs.length === 0 ? (
             <EmptyState title="No activity yet" description="Workflow actions will appear here." />
           ) : (
-            <div className="overflow-x-auto rounded-2xl border bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-border bg-white">
               <Table>
                 <TableHeader>
                   <TableRow>

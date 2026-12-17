@@ -36,7 +36,14 @@ import {
 } from '../repositories/catalog.repository'
 import { invalidateInventoryQueries } from '@/features/inventory/lib/invalidate-inventory-queries'
 import { invalidateStorefrontCache } from '@/features/storefront/storefront.service'
-import { getInventoryStockBreakdown, type InventoryProductStockRow } from '@/features/inventory/repositories/inventory-valuation.repository'
+import {
+  exportInventoryStock,
+  getInventoryStockBreakdown,
+  type InventoryProductStockRow,
+} from '@/features/inventory/repositories/inventory-valuation.repository'
+import { DataExportMenu } from '@/components/common/DataExportMenu'
+import { fetchAllPages, type ExportColumn } from '@/lib/export/table-export'
+import type { ProductInventoryViewModel } from '../lib/product-list-model'
 import { useToast } from '@/components/ui/toast'
 import { Button } from '@/components/ui/button'
 import { queryKeys } from '@/lib/query/keys'
@@ -65,6 +72,18 @@ function productToBarcodeItems(product: ProductListItem): BarcodePrintItem[] {
     variant: v.name ?? undefined,
   }))
 }
+
+const PRODUCT_EXPORT_COLUMNS: ExportColumn<ProductInventoryViewModel>[] = [
+  { header: 'Product', value: (i) => i.name },
+  { header: 'SKU', value: (i) => i.sku },
+  { header: 'Type', value: (i) => i.productTypeLabel },
+  { header: 'Category', value: (i) => i.categoryName },
+  { header: 'Brand', value: (i) => i.brandName },
+  { header: 'Variants', value: (i) => i.variantCount, numeric: true },
+  { header: 'Stock', value: (i) => i.availableStock, numeric: true },
+  { header: 'Price', value: (i) => i.priceLabel, numeric: true },
+  { header: 'Status', value: (i) => i.lifecycleStatus },
+]
 
 export function AdminProductsPage() {
   const { toast } = useToast()
@@ -237,32 +256,20 @@ export function AdminProductsPage() {
     setBarcodeOpen(true)
   }
 
-  const exportCsv = () => {
-    const rows = viewItems.map((i) => ({
-      name: i.name,
-      sku: i.sku ?? '',
-      type: i.productTypeLabel,
-      category: i.categoryName,
-      brand: i.brandName ?? '',
-      variants: i.variantCount,
-      stock: i.availableStock,
-      price: i.priceLabel,
-      status: i.lifecycleStatus,
-    }))
-    const header = Object.keys(rows[0] ?? { name: '' })
-    const csv = [
-      header.join(','),
-      ...rows.map((r) =>
-        header.map((h) => `"${String((r as Record<string, unknown>)[h] ?? '').replace(/"/g, '""')}"`).join(','),
+  /** Every product matching the current filters (all pages), with the same stock figures as the list. */
+  const fetchAllProducts = async () => {
+    const [items, valuationAll] = await Promise.all([
+      fetchAllPages(
+        (p) => listProductsWithInventorySummary({ ...listParams, page: p, pageSize: 100, skipImages: true }),
+        100,
       ),
-    ].join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'products-export.csv'
-    a.click()
-    URL.revokeObjectURL(url)
+      listParams.stockStatus !== 'expiring_soon'
+        ? exportInventoryStock({ ...valuationFilters, scope: 'filtered' })
+        : Promise.resolve(null),
+    ])
+    const map = new Map<string, InventoryProductStockRow>()
+    for (const row of valuationAll?.items ?? []) map.set(row.product_id, row)
+    return buildProductInventoryViewModels(items, map, filters.sort).items
   }
 
   const handleDelete = (row: ProductListItem) => {
@@ -292,7 +299,24 @@ export function AdminProductsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl min-w-0 space-y-4 px-3 sm:px-4 lg:px-0">
-      <ProductsPageHeader onPrintBarcodes={openBulkBarcode} onExport={exportCsv} />
+      <ProductsPageHeader
+        onPrintBarcodes={openBulkBarcode}
+        exportSlot={
+          <DataExportMenu
+            title="Products"
+            subtitle={[
+              filters.q?.trim() ? `Search: “${filters.q.trim()}”` : null,
+              filters.status && filters.status !== 'all' ? `Status: ${filters.status}` : null,
+              filters.stock && filters.stock !== 'all' ? `Stock: ${filters.stock}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || undefined}
+            filenameBase="products"
+            columns={PRODUCT_EXPORT_COLUMNS}
+            fetchAll={fetchAllProducts}
+          />
+        }
+      />
 
       <p className="text-xs text-[#6B7280]">
         {activeBranchId

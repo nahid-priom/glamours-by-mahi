@@ -38,6 +38,46 @@ function injectBuildIdMeta(): Plugin {
   }
 }
 
+/**
+ * Storefront first visit: main.tsx dynamically imports the storefront early boot, which
+ * starts the public data requests. Without a hint the browser only discovers that chunk
+ * after the entry has downloaded, parsed and run — one extra round trip (~250 ms+ on 4G)
+ * before any product/category request. These modulepreload links fetch it (and its static
+ * imports) in parallel with the entry. Fetch only: nothing executes on ERP/POS pages.
+ */
+function preloadStorefrontEarlyBoot(): Plugin {
+  return {
+    name: 'preload-storefront-early-boot',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const bundle = ctx.bundle
+        if (!bundle) return html
+        const boot = Object.values(bundle).find(
+          (out) =>
+            out.type === 'chunk' &&
+            out.facadeModuleId?.replace(/\\/g, '/').endsWith('/src/features/storefront/early-boot.ts'),
+        )
+        if (!boot || boot.type !== 'chunk') return html
+        const files = new Set<string>()
+        const visit = (fileName: string) => {
+          if (files.has(fileName)) return
+          files.add(fileName)
+          const out = bundle[fileName]
+          if (out?.type === 'chunk') out.imports.forEach(visit)
+        }
+        visit(boot.fileName)
+        const links = [...files]
+          .filter((file) => !html.includes(`/${file}"`))
+          .map((file) => `    <link rel="modulepreload" crossorigin href="/${file}">`)
+        if (links.length === 0) return html
+        return html.replace('</head>', `${links.join('\n')}\n  </head>`)
+      },
+    },
+  }
+}
+
 export default defineConfig({
   base: '/',
   define: {
@@ -45,6 +85,7 @@ export default defineConfig({
   },
   plugins: [
     injectBuildIdMeta(),
+    preloadStorefrontEarlyBoot(),
     react({
       jsxRuntime: 'automatic',
     }),
@@ -199,6 +240,12 @@ export default defineConfig({
             {
               name: 'vendor-recharts',
               test: /node_modules[\\/](recharts|d3-[^/]+|internmap|victory-vendor)[\\/]/,
+              // Default (true) also pulls recharts' own dependencies into this chunk —
+              // including `clsx`, which the global `cn()` util imports. That made the
+              // ~390 KB chart chunk a modulepreload of index.html for every storefront
+              // visitor. Shared deps now land in their own chunks; charts still load
+              // only on the ERP pages that render them.
+              includeDependenciesRecursively: false,
             },
             {
               // Keep AVIF WASM encoder out of the public storefront shell.

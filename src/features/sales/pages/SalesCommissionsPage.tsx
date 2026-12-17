@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -413,11 +414,11 @@ export function SalesCommissionsPage() {
         </p>
       ) : null}
 
-      <div className="hidden overflow-x-auto rounded-xl border border-border bg-white md:block">
-        <table className="w-full min-w-[1040px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">
+      <div className="hidden md:block overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[1040px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">
                 <input
                   type="checkbox"
                   aria-label="Select all pending"
@@ -427,22 +428,22 @@ export function SalesCommissionsPage() {
                     else setSelected((prev) => prev.filter((id) => !pendingIds.includes(id)))
                   }}
                 />
-              </th>
-              <th className="px-3 py-2 text-left">Employee</th>
-              <th className="px-3 py-2 text-left">Product</th>
-              <th className="px-3 py-2 text-left">Event</th>
-              <th className="px-3 py-2 text-left">Invoice</th>
-              <th className="px-3 py-2 text-left">Base</th>
-              <th className="px-3 py-2 text-left">Commission</th>
-              <th className="px-3 py-2 text-left">Status</th>
-              <th className="px-3 py-2 text-left">Date</th>
-              <th className="px-3 py-2 text-left" />
-            </tr>
-          </thead>
-          <tbody>
+              </TableHead>
+              <TableHead className="text-left">Employee</TableHead>
+              <TableHead className="text-left">Product</TableHead>
+              <TableHead className="text-left">Event</TableHead>
+              <TableHead className="text-left">Invoice</TableHead>
+              <TableHead className="text-left">Base</TableHead>
+              <TableHead className="text-left">Commission</TableHead>
+              <TableHead className="text-left">Status</TableHead>
+              <TableHead className="text-left">Date</TableHead>
+              <TableHead className="text-left" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-b last:border-0">
-                <td className="px-3 py-2">
+              <TableRow key={row.id}>
+                <TableCell>
                   {isApprovable(row.status) ? (
                     <input
                       type="checkbox"
@@ -451,9 +452,9 @@ export function SalesCommissionsPage() {
                       aria-label={`Select ${row.id}`}
                     />
                   ) : null}
-                </td>
-                <td className="px-3 py-2">{employeeName(row)}</td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell>{employeeName(row)}</TableCell>
+                <TableCell>
                   <p className="font-medium">{row.product_name ?? '—'}</p>
                   {row.variant_name ? (
                     <p className="text-[11px] text-[#9CA3AF]">
@@ -461,19 +462,19 @@ export function SalesCommissionsPage() {
                       {row.qty != null ? ` · qty ${row.qty}` : ''}
                     </p>
                   ) : null}
-                </td>
-                <td className="px-3 py-2">{eventTypeLabel(row.event_type)}</td>
-                <td className="px-3 py-2">{row.sales?.invoice_no ?? '—'}</td>
-                <td className="px-3 py-2 tabular-nums">{formatBDT(Number(row.base_amount))}</td>
-                <td className="px-3 py-2 tabular-nums">
+                </TableCell>
+                <TableCell>{eventTypeLabel(row.event_type)}</TableCell>
+                <TableCell>{row.sales?.invoice_no ?? '—'}</TableCell>
+                <TableCell className="tabular-nums">{formatBDT(Number(row.base_amount))}</TableCell>
+                <TableCell className="tabular-nums">
                   {formatBDT(Number(row.commission_amount))}
                   {Number(row.reversed_amount ?? 0) > 0 ? (
                     <span className="mt-0.5 block text-[11px] text-[#9CA3AF]">
                       −{formatBDT(Number(row.reversed_amount))} reversed
                     </span>
                   ) : null}
-                </td>
-                <td className="px-3 py-2">
+                </TableCell>
+                <TableCell>
                   <span
                     className={cn(
                       'rounded-full px-2 py-0.5 text-xs font-medium capitalize',
@@ -482,15 +483,15 @@ export function SalesCommissionsPage() {
                   >
                     {statusLabel(row.status, Number(row.reversed_amount ?? 0))}
                   </span>
-                </td>
-                <td className="px-3 py-2 text-xs text-[#6B7280]">
+                </TableCell>
+                <TableCell className="text-xs text-[#6B7280]">
                   {formatDateShort(row.created_at)}
-                </td>
-                <td className="px-3 py-2">{renderActions(row)}</td>
-              </tr>
+                </TableCell>
+                <TableCell>{renderActions(row)}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
 
       <div className="space-y-2 md:hidden">

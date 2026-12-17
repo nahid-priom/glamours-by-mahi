@@ -9,9 +9,9 @@ type Props = {
 export function InventoryKpiGrid({ summary, canViewCost }: Props) {
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <InventoryKpiCard
-          accent="primary"
+          accent="highlight"
           label="Total Stock Quantity"
           value={summary.total_stock_quantity.toLocaleString('en-BD')}
         />
@@ -38,8 +38,6 @@ export function InventoryKpiGrid({ summary, canViewCost }: Props) {
               : '—'
           }
         />
-      </div>
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <InventoryKpiCard
           accent="primary"
           label="Unique Catalog Products"

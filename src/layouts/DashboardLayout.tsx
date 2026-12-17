@@ -10,8 +10,27 @@ import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 import { FloatingAILauncher } from '@/features/ai-studio/components/FloatingAILauncher'
 
+const SIDEBAR_COLLAPSED_KEY = 'mahi.sidebar.collapsed'
+
 export function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const toggleSidebarCollapsed = () =>
+    setSidebarCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
+      } catch {
+        /* storage unavailable — keep in-memory state */
+      }
+      return next
+    })
   const location = useLocation()
   const chromeRef = useRef<HTMLDivElement>(null)
   const isPosRoute =
@@ -51,7 +70,10 @@ export function DashboardLayout() {
     <BreadcrumbLabelsProvider>
       <div className="flex h-screen overflow-hidden bg-background">
         <div className="hidden lg:block no-print">
-          <AppSidebar className="fixed left-0 top-0 z-40 h-screen" />
+          <AppSidebar
+            collapsed={sidebarCollapsed}
+            onToggleCollapsed={toggleSidebarCollapsed}
+            className="fixed left-0 top-0 z-40 h-screen" />
         </div>
 
         <Sheet open={sidebarOpen} onOpenChange={setSidebarOpen}>
@@ -60,7 +82,12 @@ export function DashboardLayout() {
           </SheetContent>
         </Sheet>
 
-        <div className="flex min-w-0 flex-1 flex-col lg:ml-[260px] print:ml-0">
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 flex-col transition-[margin] duration-200 print:ml-0',
+            sidebarCollapsed ? 'lg:ml-[72px]' : 'lg:ml-[260px]',
+          )}
+        >
           <div ref={chromeRef} className="no-print shrink-0">
             <MobileTopBar onMenuClick={() => setSidebarOpen(true)} />
             <TopHeader />

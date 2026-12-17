@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { formatBDT } from '@/lib/format'
@@ -115,49 +116,49 @@ export function MyCommissionPage() {
         error={entries.error as Error | null}
         emptyTitle="Commission entry নেই"
         renderTable={(rows) => (
-          <div className="overflow-x-auto rounded-xl border bg-white">
-            <table className="min-w-full text-sm">
-              <thead className="bg-[#F9FAFB] text-left text-xs uppercase text-[#6B7280]">
-                <tr>
-                  <th className="px-3 py-2">Product</th>
-                  <th className="px-3 py-2">Variant</th>
-                  <th className="px-3 py-2">Qty</th>
-                  <th className="px-3 py-2">Event</th>
-                  <th className="px-3 py-2">Invoice</th>
-                  <th className="px-3 py-2">Commission</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Date</th>
-                </tr>
-              </thead>
-              <tbody>
+          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+            <Table className="min-w-full">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Product</TableHead>
+                  <TableHead>Variant</TableHead>
+                  <TableHead>Qty</TableHead>
+                  <TableHead>Event</TableHead>
+                  <TableHead>Invoice</TableHead>
+                  <TableHead>Commission</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Date</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((r) => {
                   const reversed = Number(r.reversed_amount ?? 0)
                   return (
-                    <tr key={r.id} className="border-t">
-                      <td className="px-3 py-2 font-medium">{r.product_name ?? '—'}</td>
-                      <td className="px-3 py-2">{r.variant_name ?? '—'}</td>
-                      <td className="px-3 py-2 tabular-nums">{r.qty ?? '—'}</td>
-                      <td className="px-3 py-2">{eventTypeLabel(r.event_type)}</td>
-                      <td className="px-3 py-2">{r.invoice_no ?? '—'}</td>
-                      <td className="px-3 py-2 font-semibold">
+                    <TableRow key={r.id}>
+                      <TableCell className="font-medium">{r.product_name ?? '—'}</TableCell>
+                      <TableCell>{r.variant_name ?? '—'}</TableCell>
+                      <TableCell className="tabular-nums">{r.qty ?? '—'}</TableCell>
+                      <TableCell>{eventTypeLabel(r.event_type)}</TableCell>
+                      <TableCell>{r.invoice_no ?? '—'}</TableCell>
+                      <TableCell className="font-semibold">
                         {formatBDT(Number(r.commission_amount))}
                         {reversed > 0 ? (
                           <span className="mt-0.5 block text-[11px] font-normal text-[#9CA3AF]">
                             −{formatBDT(reversed)} reverse
                           </span>
                         ) : null}
-                      </td>
-                      <td className="px-3 py-2 capitalize">
+                      </TableCell>
+                      <TableCell className="capitalize">
                         {commissionStatusLabel(r.status, reversed)}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-[#6B7280]">
+                      </TableCell>
+                      <TableCell className="text-xs text-[#6B7280]">
                         {new Date(r.created_at).toLocaleDateString()}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
         renderCard={(r) => (

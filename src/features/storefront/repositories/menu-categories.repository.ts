@@ -1,12 +1,17 @@
-import { storefrontSupabase, storefrontSupabase as supabase } from '@/lib/supabase/client'
-import { resolveStorageUrl } from '@/features/products/repositories/catalog.repository'
-import { resolveStorefrontOrgId } from './storefront-catalog.repository'
+import { storefrontSupabase as supabase } from '@/lib/supabase/client'
+import { createInflightRegistry } from '@/lib/async/share-inflight'
+import {
+  STOREFRONT_ORG_EMBED,
+  filterByStorefrontOrg,
+  resolveStorefrontImageUrl,
+  resolveStorefrontOrgId,
+} from './storefront-catalog.repository'
 
 async function resolveCategoryImageUrl(path: string | null | undefined): Promise<string | null> {
   if (!path?.trim()) return null
   // Category circles are ~88–104px; thumb transform keeps legacy JPEG/PNG small.
-  // Prebuilt AVIF paths skip transforms inside resolveStorageUrl.
-  return resolveStorageUrl(path.trim(), 'thumb', storefrontSupabase)
+  // Prebuilt AVIF paths skip transforms. Shared signer: batched, cached across refreshes.
+  return resolveStorefrontImageUrl(path.trim(), 'thumb')
 }
 
 export type MenuSubcategory = {
@@ -23,6 +28,11 @@ export type MenuCategory = {
   icon: string | null
   description: string | null
   children: MenuSubcategory[]
+  /**
+   * Set while the category image is still being signed (imageUrl is null meanwhile).
+   * The storefront pending-image hydrator fills imageUrl in and removes this field.
+   */
+  pendingCategoryImagePath?: string
 }
 
 function toSlug(value: string): string {
@@ -74,13 +84,73 @@ const BASE_SELECT = `
   )
 `
 
+/** Longest the category list waits for image signing before it renders. */
+const CATEGORY_IMAGE_WAIT_BUDGET_MS = 300
+
+type CategoryImages = Map<string, string | null>
+
+/**
+ * Sign category images, waiting at most CATEGORY_IMAGE_WAIT_BUDGET_MS. Paths missing
+ * from the returned map are still signing — those categories render with their
+ * placeholder and get the image filled in afterwards. A failed image resolves to null
+ * (placeholder) instead of failing the whole category list.
+ */
+async function resolveCategoryImagesWithinBudget(rows: RawCategoryRow[]): Promise<CategoryImages> {
+  const images: CategoryImages = new Map()
+  const paths = [
+    ...new Set(rows.map((row) => row.image_url?.trim()).filter((p): p is string => Boolean(p))),
+  ]
+  if (paths.length === 0) return images
+  const signing = Promise.all(
+    paths.map((path) =>
+      resolveCategoryImageUrl(path)
+        .then((url) => void images.set(path, url))
+        .catch(() => void images.set(path, null)),
+    ),
+  )
+  let budget: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    signing,
+    new Promise<void>((resolve) => {
+      budget = setTimeout(resolve, CATEGORY_IMAGE_WAIT_BUDGET_MS)
+    }),
+  ])
+  clearTimeout(budget)
+  return new Map(images)
+}
+
+function categoryImageFields(
+  row: RawCategoryRow,
+  images: CategoryImages,
+): Pick<MenuCategory, 'imageUrl' | 'pendingCategoryImagePath'> {
+  const path = row.image_url?.trim()
+  if (!path) return { imageUrl: null }
+  if (images.has(path)) return { imageUrl: images.get(path) ?? null }
+  return { imageUrl: null, pendingCategoryImagePath: path }
+}
+
+/** Sign (or reuse) the image of a category returned with pendingCategoryImagePath. */
+export async function resolvePendingCategoryImage<T extends MenuCategory>(category: T): Promise<T> {
+  const path = category.pendingCategoryImagePath
+  if (!path) return category
+  let imageUrl: string | null = null
+  try {
+    imageUrl = await resolveCategoryImageUrl(path)
+  } catch {
+    /* keep placeholder */
+  }
+  const { pendingCategoryImagePath: _done, ...rest } = category
+  return { ...rest, imageUrl } as T
+}
+
 async function mapRows(rows: RawCategoryRow[]): Promise<MenuCategory[]> {
+  const images = await resolveCategoryImagesWithinBudget(rows)
   return Promise.all(
     rows.map(async (row) => ({
       id: row.id,
       name: row.name,
       slug: row.slug || toSlug(row.code || row.name),
-      imageUrl: await resolveCategoryImageUrl(row.image_url),
+      ...categoryImageFields(row, images),
       icon: row.icon ?? null,
       description: row.description ?? null,
       children: (row.subcategories ?? [])
@@ -262,40 +332,60 @@ export async function resolveCategoryBySlug(slug: string): Promise<ResolvedCateg
   return null
 }
 
+type ActiveCategoryRows = {
+  rows: RawCategoryRow[]
+  /** false when the menu-hierarchy columns are missing (base-schema fallback). */
+  enriched: boolean
+}
+
+const shareCategoryRows = createInflightRegistry<ActiveCategoryRows>()
+
 /**
- * One query for the whole menu hierarchy (categories with embedded
- * subcategories). Anon read is covered by the storefront RLS policies.
+ * All active categories (+ subcategories) in one query. The Navbar menu and the
+ * Homepage/Shop category list both read this, so a cold visit sends one categories
+ * request instead of two. Anon read is covered by the storefront RLS policies.
  *
  * Falls back to a base-schema query when the menu-hierarchy migration hasn't
  * been applied yet, so the Categories menu never silently disappears.
  */
+function fetchActiveCategoryRows(): Promise<ActiveCategoryRows> {
+  return shareCategoryRows('active', async () => {
+    // Org scoped by slug in the same request (no organizations round trip first).
+    const enriched = await filterByStorefrontOrg(
+      supabase
+        .from('categories')
+        .select(`${ENRICHED_SELECT}, ${STOREFRONT_ORG_EMBED}`)
+        .eq('is_active', true)
+        .is('deleted_at', null),
+    ).order('sort_order', { ascending: true })
+
+    if (!enriched.error) {
+      return { rows: (enriched.data ?? []) as unknown as RawCategoryRow[], enriched: true }
+    }
+
+    // Missing columns (migration not applied) → retry against the base schema.
+    const orgId = await resolveStorefrontOrgId()
+    const base = await supabase
+      .from('categories')
+      .select(BASE_SELECT)
+      .eq('organization_id', orgId)
+      .eq('is_active', true)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true })
+
+    if (base.error) throw base.error
+    return { rows: (base.data ?? []) as unknown as RawCategoryRow[], enriched: false }
+  })
+}
+
+/**
+ * Navbar menu hierarchy: categories marked `show_in_menu` (same rule the former
+ * `.eq('show_in_menu', true)` query applied). Base schema has no such column, so every
+ * active category shows — unchanged fallback behaviour.
+ */
 export async function fetchMenuCategories(): Promise<MenuCategory[]> {
-  const orgId = await resolveStorefrontOrgId()
-
-  const enriched = await supabase
-    .from('categories')
-    .select(ENRICHED_SELECT)
-    .eq('organization_id', orgId)
-    .eq('is_active', true)
-    .eq('show_in_menu', true)
-    .is('deleted_at', null)
-    .order('sort_order', { ascending: true })
-
-  if (!enriched.error) {
-    return mapRows((enriched.data ?? []) as unknown as RawCategoryRow[])
-  }
-
-  // Missing columns (migration not applied) → retry against the base schema.
-  const base = await supabase
-    .from('categories')
-    .select(BASE_SELECT)
-    .eq('organization_id', orgId)
-    .eq('is_active', true)
-    .is('deleted_at', null)
-    .order('sort_order', { ascending: true })
-
-  if (base.error) throw base.error
-  return mapRows((base.data ?? []) as unknown as RawCategoryRow[])
+  const { rows, enriched } = await fetchActiveCategoryRows()
+  return mapRows(enriched ? rows.filter((row) => row.show_in_menu === true) : rows)
 }
 
 /**
@@ -304,39 +394,18 @@ export async function fetchMenuCategories(): Promise<MenuCategory[]> {
  * category appears in the Category selector.
  */
 export async function fetchShopFilterCategories(): Promise<MenuCategory[]> {
-  const orgId = await resolveStorefrontOrgId()
-
-  const enriched = await supabase
-    .from('categories')
-    .select(ENRICHED_SELECT)
-    .eq('organization_id', orgId)
-    .eq('is_active', true)
-    .is('deleted_at', null)
-    .order('sort_order', { ascending: true })
-
-  if (!enriched.error) {
-    return mapShopFilterRows((enriched.data ?? []) as unknown as RawCategoryRow[])
-  }
-
-  const base = await supabase
-    .from('categories')
-    .select(BASE_SELECT)
-    .eq('organization_id', orgId)
-    .eq('is_active', true)
-    .is('deleted_at', null)
-    .order('sort_order', { ascending: true })
-
-  if (base.error) throw base.error
-  return mapShopFilterRows((base.data ?? []) as unknown as RawCategoryRow[])
+  const { rows } = await fetchActiveCategoryRows()
+  return mapShopFilterRows(rows)
 }
 
 async function mapShopFilterRows(rows: RawCategoryRow[]): Promise<MenuCategory[]> {
+  const images = await resolveCategoryImagesWithinBudget(rows)
   return Promise.all(
     rows.map(async (row) => ({
       id: row.id,
       name: row.name,
       slug: row.slug || toSlug(row.code || row.name),
-      imageUrl: await resolveCategoryImageUrl(row.image_url),
+      ...categoryImageFields(row, images),
       icon: row.icon ?? null,
       description: row.description ?? null,
       children: (row.subcategories ?? [])

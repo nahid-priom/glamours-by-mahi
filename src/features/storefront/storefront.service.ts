@@ -8,12 +8,17 @@ import {
   fetchPublishedProductsByIds,
   fetchStorefrontCatalogPage,
   invalidateStorefrontOrgCache,
+  peekStorefrontCoverMedia,
   resolveStorefrontCoverMedia,
+  type CatalogProductRow,
   type StorefrontCatalogPageItem,
+  type StorefrontCoverMedia,
 } from './repositories/storefront-catalog.repository'
 import { trackOnlineSale } from './repositories/storefront-orders.repository'
 import { fetchProductRatingSummaries } from '@/features/product-reviews/repositories/product-reviews.repository'
 import {
+  catalogRowImagePaths,
+  mapCatalogRowWithoutImages,
   mapCatalogRowsToStorefront,
   mapCatalogToStorefront,
 } from './utils/map-catalog-product'
@@ -40,8 +45,22 @@ import {
   setCachedHomepageAutoRank,
   type HomepageAutoRankSort,
 } from './lib/homepage-smart-selection'
+import { createInflightRegistry } from '@/lib/async/share-inflight'
+import { createMicroBatcher } from '@/lib/async/micro-batch'
 
 const delay = (ms = 80) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * Warm-up, homepage bootstrap and HomePage queries ask for the same sections at the
+ * same time. These registries make concurrent identical calls share one pipeline
+ * (catalog RPC + images + ratings). Nothing is cached after settle — see share-inflight.
+ */
+const shareAutoRank = createInflightRegistry<StorefrontProduct[]>()
+const shareSection = createInflightRegistry<StorefrontProduct[]>()
+
+function sectionKey(name: string, limit: number, selectedIds?: string[]): string {
+  return `${name}|${limit}|${selectedIds === undefined ? '*' : JSON.stringify(selectedIds)}`
+}
 
 export { invalidateHomepageAutoRankCache }
 
@@ -168,8 +187,6 @@ function mapCatalogPageItemToStorefront(
   const displayPrice = Number(item.price ?? 0)
   const compareAt = item.compareAtPrice != null ? Number(item.compareAtPrice) : null
   const onSale = compareAt != null && compareAt > displayPrice
-  const imageUrl = media.card
-  const premiumUrl = media.premium ?? imageUrl
 
   const categoryLabel = item.categoryName?.trim() || ''
   const filterSlug = categoryLabel
@@ -204,12 +221,7 @@ function mapCatalogPageItemToStorefront(
     ],
     style: 'casual',
     description: '',
-    image: imageUrl ?? PRODUCT_PLACEHOLDER,
-    imageSrcSet: media.srcSet,
-    imagePremium: premiumUrl ?? PRODUCT_PLACEHOLDER,
-    hoverImage: imageUrl ?? PRODUCT_PLACEHOLDER,
-    gallery: imageUrl ? [imageUrl] : [PRODUCT_PLACEHOLDER],
-    galleryPremium: premiumUrl ? [premiumUrl] : imageUrl ? [imageUrl] : [PRODUCT_PLACEHOLDER],
+    ...storefrontCoverMediaFields(media),
     alt: item.name,
     isNew: (() => {
       if (!item.publishedAt) return false
@@ -234,13 +246,56 @@ function mapCatalogPageItemToStorefront(
 }
 
 /** Map RPC page items with batched signed image URLs (cached). */
+const EMPTY_COVER_MEDIA: StorefrontCoverMedia = { card: null, srcSet: null, premium: null }
+
+/**
+ * Longest a product list waits for image signing. With batched/cached signing this is
+ * normally enough for every image; anything slower renders with its placeholder and is
+ * filled in afterwards (useHydratePendingProductImages), so images never block a section.
+ */
+const IMAGE_WAIT_BUDGET_MS = 250
+
+/** The image fields of a storefront product for a resolved cover (placeholder when missing). */
+export function storefrontCoverMediaFields(media: StorefrontCoverMedia) {
+  const imageUrl = media.card
+  const premiumUrl = media.premium ?? imageUrl
+  return {
+    image: imageUrl ?? PRODUCT_PLACEHOLDER,
+    imageSrcSet: media.srcSet,
+    imagePremium: premiumUrl ?? PRODUCT_PLACEHOLDER,
+    hoverImage: imageUrl ?? PRODUCT_PLACEHOLDER,
+    gallery: imageUrl ? [imageUrl] : [PRODUCT_PLACEHOLDER],
+    galleryPremium: premiumUrl ? [premiumUrl] : imageUrl ? [imageUrl] : [PRODUCT_PLACEHOLDER],
+  }
+}
+
+/** Sign (or reuse) the cover for a product that was returned with pendingImagePath. */
+export async function resolvePendingProductImage(
+  product: StorefrontProduct,
+): Promise<StorefrontProduct> {
+  if (!product.pendingImagePath) return product
+  const full = pendingFullMappings.get(product.id)
+  if (full) {
+    const mapped = await full
+    if (mapped) {
+      // Exactly what the curated path would have returned without the time budget.
+      return { ...mapped, rating: product.rating, reviewCount: product.reviewCount }
+    }
+  }
+  let media = EMPTY_COVER_MEDIA
+  try {
+    media = await resolveStorefrontCoverMedia(product.pendingImagePath)
+  } catch {
+    /* keep placeholder — one failed image never affects other products */
+  }
+  const { pendingImagePath: _done, ...rest } = product
+  return { ...rest, ...storefrontCoverMediaFields(media) }
+}
+
 async function mapCatalogPageItemsToStorefront(
   items: StorefrontCatalogPageItem[],
 ): Promise<StorefrontProduct[]> {
-  const mediaByPath = new Map<
-    string,
-    { card: string | null; srcSet: string | null; premium: string | null }
-  >()
+  const mediaByPath = new Map<string, StorefrontCoverMedia>()
   const paths = [
     ...new Set(
       items
@@ -251,40 +306,84 @@ async function mapCatalogPageItemsToStorefront(
   // Soft-fail per image — a single Storage/sign error must never drop the
   // whole catalog page into the PostgREST slice fallback (which showed
   // "277 products" while rendering only HQ-sellable rows).
-  await Promise.all(
-    paths.map(async (path) => {
-      try {
-        mediaByPath.set(path, await resolveStorefrontCoverMedia(path))
-      } catch {
-        mediaByPath.set(path, { card: null, srcSet: null, premium: null })
-      }
-    }),
-  )
+  const pending: Promise<void>[] = []
+  for (const path of paths) {
+    const cached = peekStorefrontCoverMedia(path)
+    if (cached) {
+      mediaByPath.set(path, cached)
+      continue
+    }
+    pending.push(
+      resolveStorefrontCoverMedia(path)
+        .then((media) => void mediaByPath.set(path, media))
+        .catch(() => void mediaByPath.set(path, EMPTY_COVER_MEDIA)),
+    )
+  }
+  if (pending.length > 0) {
+    let budget: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      Promise.all(pending),
+      new Promise<void>((resolve) => {
+        budget = setTimeout(resolve, IMAGE_WAIT_BUDGET_MS)
+      }),
+    ])
+    clearTimeout(budget)
+  }
   return items.map((item) => {
     const path = item.thumbnailPath?.trim() || ''
-    return mapCatalogPageItemToStorefront(
-      item,
-      path
-        ? (mediaByPath.get(path) ?? { card: null, srcSet: null, premium: null })
-        : { card: null, srcSet: null, premium: null },
-    )
+    if (!path) return mapCatalogPageItemToStorefront(item, EMPTY_COVER_MEDIA)
+    const media = mediaByPath.get(path)
+    if (media) return mapCatalogPageItemToStorefront(item, media)
+    // Still signing: render the card now (name, price, discount, stock) with its placeholder.
+    return { ...mapCatalogPageItemToStorefront(item, EMPTY_COVER_MEDIA), pendingImagePath: path }
   })
+}
+
+/** Rating lookups from all sections in the same tick go out as one RPC. */
+const loadRatingSummaries = createMicroBatcher<{ average: number; count: number }>(
+  async (ids) => new Map(Object.entries(await fetchProductRatingSummaries(ids))),
+  { maxBatchSize: 200 },
+)
+
+type RatingSummaryMap = Map<string, { average: number; count: number }>
+
+function applyReviewRatings(
+  products: StorefrontProduct[],
+  map: RatingSummaryMap | null,
+): StorefrontProduct[] {
+  if (!map) return products
+  return products.map((p) => {
+    const sum = map.get(p.id)
+    if (!sum) return p
+    return { ...p, rating: sum.average, reviewCount: sum.count }
+  })
+}
+
+/**
+ * Ratings only need product ids. Starting them together with image signing (instead of
+ * after it) removes one network round trip before a product list can render.
+ * Soft-fails to null — products then keep their unrated values, as before.
+ */
+function startReviewRatings(ids: string[]): Promise<RatingSummaryMap | null> {
+  if (ids.length === 0) return Promise.resolve(null)
+  return loadRatingSummaries(ids).catch(() => null)
 }
 
 async function enrichProductsWithReviewRatings(
   products: StorefrontProduct[],
 ): Promise<StorefrontProduct[]> {
   if (products.length === 0) return products
-  try {
-    const map = await fetchProductRatingSummaries(products.map((p) => p.id))
-    return products.map((p) => {
-      const sum = map[p.id]
-      if (!sum) return p
-      return { ...p, rating: sum.average, reviewCount: sum.count }
-    })
-  } catch {
-    return products
-  }
+  return applyReviewRatings(products, await startReviewRatings(products.map((p) => p.id)))
+}
+
+/** Catalog RPC items → cards, with ratings fetched in parallel to image signing. */
+async function mapCatalogPageItemsWithRatings(
+  items: StorefrontCatalogPageItem[],
+  keep: (product: StorefrontProduct) => boolean = () => true,
+): Promise<StorefrontProduct[]> {
+  const ratings = startReviewRatings(items.map((item) => item.productId))
+  const products = (await mapCatalogPageItemsToStorefront(items)).filter(keep)
+  return applyReviewRatings(products, await ratings)
 }
 
 async function listFastShopProducts(
@@ -313,15 +412,20 @@ async function listHomepageAutoRankedProducts(
   const cached = getCachedHomepageAutoRank(sort, limit)
   if (cached) return cached
 
+  return shareAutoRank(`${sort}|${limit}`, () => loadHomepageAutoRankedProducts(sort, limit))
+}
+
+async function loadHomepageAutoRankedProducts(
+  sort: HomepageAutoRankSort,
+  limit: number,
+): Promise<StorefrontProduct[]> {
   try {
     const rpc = await fetchStorefrontCatalogPage({
       sort: mapSortToCatalogRpc(sort),
       page: 1,
       pageSize: Math.min(Math.max(limit, 1), 48),
     })
-    const products = await enrichProductsWithReviewRatings(
-      (await mapCatalogPageItemsToStorefront(rpc.items)).filter(isListingEligible),
-    )
+    const products = await mapCatalogPageItemsWithRatings(rpc.items, isListingEligible)
     const sliced = products.slice(0, limit)
     setCachedHomepageAutoRank(sort, limit, sliced)
     return sliced
@@ -349,10 +453,57 @@ async function hydrateCuratedSectionProducts(
   if (productIds.length === 0 || limit <= 0) return []
   // Fetch all saved pins (capped) so early HQ-OOS IDs do not skip later eligible pins.
   const rows = await fetchPublishedProductsByIds(productIds.slice(0, 48))
-  const curated = await enrichProductsWithReviewRatings(
-    (await mapCatalogRowsToStorefront(rows)).filter(eligible),
-  )
+  const ratings = startReviewRatings(rows.map((row) => row.id))
+  const mapped = (await mapCatalogRowsWithinImageBudget(rows)).filter(eligible)
+  const curated = applyReviewRatings(mapped, await ratings)
   return orderProductsByIds(curated, productIds).slice(0, limit)
+}
+
+/**
+ * Full mappings still signing after the time budget, by product id. The pending-image
+ * hydrator swaps each placeholder card for its finished mapping (see
+ * resolvePendingProductImage). Entries expire shortly after they settle.
+ */
+const pendingFullMappings = new Map<string, Promise<StorefrontProduct | null>>()
+const PENDING_FULL_MAPPING_TTL_MS = 60_000
+
+/**
+ * Curated (manually pinned) rows sign every gallery + variant image before they map.
+ * Same rule as catalog RPC items: wait at most IMAGE_WAIT_BUDGET_MS for signing, then
+ * render the cards (name, price, stock, discount) with placeholders and fill images in.
+ * Without a slow signer the result is identical to mapCatalogRowsToStorefront.
+ */
+async function mapCatalogRowsWithinImageBudget(
+  rows: CatalogProductRow[],
+): Promise<StorefrontProduct[]> {
+  if (rows.length === 0) return []
+  const full = mapCatalogRowsToStorefront(rows)
+  let budget: ReturnType<typeof setTimeout> | undefined
+  const inTime = await Promise.race([
+    full.catch(() => null),
+    new Promise<null>((resolve) => {
+      budget = setTimeout(() => resolve(null), IMAGE_WAIT_BUDGET_MS)
+    }),
+  ])
+  clearTimeout(budget)
+  if (inTime) return inTime
+
+  const byId = full
+    .then((list) => new Map(list.map((product) => [product.id, product] as const)))
+    .catch(() => new Map<string, StorefrontProduct>())
+  return rows.map((row) => {
+    const product = mapCatalogRowWithoutImages(row)
+    const firstPath = catalogRowImagePaths(row)[0]
+    if (!firstPath) return product // no image at all — placeholder is final
+    const settled = byId.then((map) => map.get(row.id) ?? null)
+    pendingFullMappings.set(row.id, settled)
+    void settled.finally(() => {
+      setTimeout(() => {
+        if (pendingFullMappings.get(row.id) === settled) pendingFullMappings.delete(row.id)
+      }, PENDING_FULL_MAPPING_TTL_MS)
+    })
+    return { ...product, pendingImagePath: firstPath }
+  })
 }
 
 async function resolveUnifiedHomepageSection(opts: {
@@ -365,6 +516,8 @@ async function resolveUnifiedHomepageSection(opts: {
    */
   manualEligible?: (product: StorefrontProduct) => boolean
   excludeNames?: Set<string>
+  /** Called with the manual pins (a prefix of the final list) while auto-rank still runs. */
+  onPartial?: (products: StorefrontProduct[]) => void
 }): Promise<StorefrontProduct[]> {
   const {
     selectedIds,
@@ -372,6 +525,7 @@ async function resolveUnifiedHomepageSection(opts: {
     autoSort,
     excludeNames,
     manualEligible = isListingEligible,
+    onPartial,
   } = opts
   const ids = selectedIds.map((id) => id.trim()).filter(Boolean)
   const autoFetchLimit = Math.min(48, Math.max(limit * 2, limit + ids.length))
@@ -383,33 +537,50 @@ async function resolveUnifiedHomepageSection(opts: {
       ? Promise.resolve([])
       : hydrateCuratedSectionProducts(ids, limit, manualEligible).catch(() => [])
 
-  const autoPromise = listHomepageAutoRankedProducts(autoSort, autoFetchLimit)
+  const autoPromise = listHomepageAutoRankedProducts(autoSort, autoFetchLimit).catch(
+    () => [] as StorefrontProduct[],
+  )
 
-  let [manual, automatic] = await Promise.all([manualPromise, autoPromise])
+  const notExcluded = (p: StorefrontProduct) =>
+    !excludeNames?.size || !excludeNames.has(p.name.trim().toLowerCase())
 
-  if (excludeNames?.size) {
-    manual = manual.filter((p) => !excludeNames.has(p.name.trim().toLowerCase()))
-    automatic = automatic.filter(
-      (p) => !excludeNames.has(p.name.trim().toLowerCase()),
-    )
-  }
-
+  const manual = (await manualPromise).filter(notExcluded)
+  // Pins already fill the section: auto-rank cannot change the result, so don't wait for it.
   if (manual.length >= limit) return manual.slice(0, limit)
+
+  // mergeManualThenAuto keeps the pins first, in order, so they are an exact prefix of
+  // the final list — they can be shown now and the auto fill appended when it arrives.
+  if (manual.length > 0) onPartial?.(manual)
+
+  const automatic = (await autoPromise).filter(notExcluded)
   return mergeManualThenAuto(manual, automatic, limit)
 }
 
-/** Warm org/fulfillment + auto-rank caches without waiting on homepage settings. */
+export type HomepageSectionOptions = {
+  /**
+   * Receives the section's manual pins as soon as they are ready, while the auto-ranked
+   * fill is still loading. Only the caller that starts the section receives it (identical
+   * concurrent calls share one run).
+   */
+  onPartial?: (products: StorefrontProduct[]) => void
+}
+
+/**
+ * Warm org/fulfillment + auto-rank caches without waiting on homepage settings.
+ * The catalog RPC resolves org + HQ branch server-side (by slug) and returns final
+ * website prices, so the auto-rank requests start immediately instead of queueing
+ * behind the org → fulfillment round trips.
+ */
 export async function warmHomepageCriticalPath(): Promise<void> {
-  const { resolveStorefrontOrgId, resolveStorefrontFulfillmentContext } =
-    await import('./repositories/storefront-catalog.repository')
-  try {
+  const fulfillment = (async () => {
+    const { resolveStorefrontOrgId, resolveStorefrontFulfillmentContext } =
+      await import('./repositories/storefront-catalog.repository')
     const orgId = await resolveStorefrontOrgId()
     await resolveStorefrontFulfillmentContext(orgId)
-  } catch {
-    /* soft-fail — section loaders still resolve independently */
-  }
+  })()
 
   await Promise.allSettled([
+    fulfillment, // soft-fail — section loaders still resolve independently
     listHomepageAutoRankedProducts('new_arrivals', 20),
     listHomepageAutoRankedProducts('homepage_bestselling', 20),
     listHomepageAutoRankedProducts('trending', 24),
@@ -433,14 +604,9 @@ async function listShopProductsViaRpcPage(
   // Successful RPC (including empty) is authoritative — map/enrich soft-fail only.
   let products: StorefrontProduct[] = []
   try {
-    products = await mapCatalogPageItemsToStorefront(rpc.items)
+    products = await mapCatalogPageItemsWithRatings(rpc.items)
   } catch {
     products = []
-  }
-  try {
-    products = await enrichProductsWithReviewRatings(products)
-  } catch {
-    /* keep unenriched products */
   }
   const total = rpc.total_count
   return {
@@ -862,60 +1028,68 @@ export const storefrontService = {
   async getNewArrivals(
     limit = 12,
     selectedIds?: string[],
+    options?: HomepageSectionOptions,
   ): Promise<StorefrontProduct[]> {
-    // Explicit selectedIds (even []) skips settings re-fetch — caller already resolved CMS.
-    let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
-    let enabled = true
+    return shareSection(sectionKey('getNewArrivals', limit, selectedIds), async () => {
+      // Explicit selectedIds (even []) skips settings re-fetch — caller already resolved CMS.
+      let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
+      let enabled = true
 
-    if (selectedIds === undefined) {
-      try {
-        const { homepageService } = await import(
-          '@/features/website-settings/services/homepage.service'
-        )
-        const settings = await homepageService.fetchPublic()
-        enabled = settings.newArrivalsEnabled
-        productIds = settings.newArrivalsProductIds.map((id) => id.trim()).filter(Boolean)
-      } catch {
-        /* fall through to auto when settings unavailable */
+      if (selectedIds === undefined) {
+        try {
+          const { homepageService } = await import(
+            '@/features/website-settings/services/homepage.service'
+          )
+          const settings = await homepageService.fetchPublic()
+          enabled = settings.newArrivalsEnabled
+          productIds = settings.newArrivalsProductIds.map((id) => id.trim()).filter(Boolean)
+        } catch {
+          /* fall through to auto when settings unavailable */
+        }
       }
-    }
 
-    if (!enabled) return []
+      if (!enabled) return []
 
-    return resolveUnifiedHomepageSection({
-      selectedIds: productIds,
-      limit,
-      autoSort: 'new_arrivals',
+      return resolveUnifiedHomepageSection({
+        selectedIds: productIds,
+        limit,
+        autoSort: 'new_arrivals',
+        onPartial: options?.onPartial,
+      })
     })
   },
 
   async getTrending(
     limit = 12,
     selectedIds?: string[],
+    options?: HomepageSectionOptions,
   ): Promise<StorefrontProduct[]> {
-    let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
-    let enabled = true
+    return shareSection(sectionKey('getTrending', limit, selectedIds), async () => {
+      let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
+      let enabled = true
 
-    if (selectedIds === undefined) {
-      try {
-        const { homepageService } = await import(
-          '@/features/website-settings/services/homepage.service'
-        )
-        const settings = await homepageService.fetchPublic()
-        enabled = settings.trendingEnabled
-        // Manual pins only — HOT badges are labels, not selection IDs.
-        productIds = settings.trendingProductIds.map((id) => id.trim()).filter(Boolean)
-      } catch {
-        /* fall through to auto when settings unavailable */
+      if (selectedIds === undefined) {
+        try {
+          const { homepageService } = await import(
+            '@/features/website-settings/services/homepage.service'
+          )
+          const settings = await homepageService.fetchPublic()
+          enabled = settings.trendingEnabled
+          // Manual pins only — HOT badges are labels, not selection IDs.
+          productIds = settings.trendingProductIds.map((id) => id.trim()).filter(Boolean)
+        } catch {
+          /* fall through to auto when settings unavailable */
+        }
       }
-    }
 
-    if (!enabled) return []
+      if (!enabled) return []
 
-    return resolveUnifiedHomepageSection({
-      selectedIds: productIds,
-      limit,
-      autoSort: 'trending',
+      return resolveUnifiedHomepageSection({
+        selectedIds: productIds,
+        limit,
+        autoSort: 'trending',
+        onPartial: options?.onPartial,
+      })
     })
   },
 
@@ -923,36 +1097,38 @@ export const storefrontService = {
     limit = 4,
     selectedIds?: string[],
   ): Promise<StorefrontProduct[]> {
-    let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
-    let enabled = true
+    return shareSection(sectionKey('getFeatured', limit, selectedIds), async () => {
+      let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
+      let enabled = true
 
-    if (selectedIds === undefined) {
-      try {
-        const { homepageService } = await import(
-          '@/features/website-settings/services/homepage.service'
-        )
-        const settings = await homepageService.fetchPublic()
-        enabled = settings.featuredEnabled
-        productIds = settings.featuredProductIds.map((id) => id.trim()).filter(Boolean)
-      } catch {
-        /* fall through to auto when settings unavailable */
+      if (selectedIds === undefined) {
+        try {
+          const { homepageService } = await import(
+            '@/features/website-settings/services/homepage.service'
+          )
+          const settings = await homepageService.fetchPublic()
+          enabled = settings.featuredEnabled
+          productIds = settings.featuredProductIds.map((id) => id.trim()).filter(Boolean)
+        } catch {
+          /* fall through to auto when settings unavailable */
+        }
       }
-    }
 
-    if (!enabled) return []
+      if (!enabled) return []
 
-    // Start fallback in parallel; return curated as soon as it has eligible pins.
-    const fallbackPromise = listFastShopProducts('newest', limit)
-    if (productIds.length > 0) {
-      const curated = await hydrateCuratedSectionProducts(
-        productIds,
-        limit,
-        isListingEligible,
-      ).catch(() => [] as StorefrontProduct[])
-      if (curated.length > 0) return curated
-    }
+      // Curated pins win when any is eligible; only then is the newest-fallback RPC needed.
+      // (Previously the fallback catalog RPC ran on every load and was discarded.)
+      if (productIds.length > 0) {
+        const curated = await hydrateCuratedSectionProducts(
+          productIds,
+          limit,
+          isListingEligible,
+        ).catch(() => [] as StorefrontProduct[])
+        if (curated.length > 0) return curated
+      }
 
-    return fallbackPromise
+      return listFastShopProducts('newest', limit)
+    })
   },
 
   async getProductsByIds(
@@ -975,33 +1151,37 @@ export const storefrontService = {
   async getBestSellers(
     limit = 16,
     selectedIds?: string[],
+    options?: HomepageSectionOptions,
   ): Promise<StorefrontProduct[]> {
-    let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
-    let enabled = true
+    return shareSection(sectionKey('getBestSellers', limit, selectedIds), async () => {
+      let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
+      let enabled = true
 
-    if (selectedIds === undefined) {
-      try {
-        const { homepageService } = await import(
-          '@/features/website-settings/services/homepage.service'
-        )
-        const settings = await homepageService.fetchPublic()
-        enabled = settings.bestSellingEnabled
-        productIds = settings.bestSellingProductIds.map((id) => id.trim()).filter(Boolean)
-      } catch {
-        /* fall through to auto when settings unavailable */
+      if (selectedIds === undefined) {
+        try {
+          const { homepageService } = await import(
+            '@/features/website-settings/services/homepage.service'
+          )
+          const settings = await homepageService.fetchPublic()
+          enabled = settings.bestSellingEnabled
+          productIds = settings.bestSellingProductIds.map((id) => id.trim()).filter(Boolean)
+        } catch {
+          /* fall through to auto when settings unavailable */
+        }
       }
-    }
 
-    if (!enabled) return []
+      if (!enabled) return []
 
-    // Best Selling exception: manual pins stay visible without HQ stock
-    // (Currently Unavailable). Auto fill remains HQ in-stock only.
-    return resolveUnifiedHomepageSection({
-      selectedIds: productIds,
-      limit,
-      autoSort: 'homepage_bestselling',
-      manualEligible: isBestSellingEligible,
-      excludeNames: BEST_SELLER_EXCLUDED_NAMES,
+      // Best Selling exception: manual pins stay visible without HQ stock
+      // (Currently Unavailable). Auto fill remains HQ in-stock only.
+      return resolveUnifiedHomepageSection({
+        selectedIds: productIds,
+        limit,
+        autoSort: 'homepage_bestselling',
+        manualEligible: isBestSellingEligible,
+        excludeNames: BEST_SELLER_EXCLUDED_NAMES,
+        onPartial: options?.onPartial,
+      })
     })
   },
 

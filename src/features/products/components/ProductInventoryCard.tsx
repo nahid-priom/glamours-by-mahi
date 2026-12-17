@@ -6,7 +6,7 @@ import { formatNumber } from '@/lib/format'
 import { formatVariantCountLabel } from '../lib/product-list-model'
 import type { ProductInventoryViewModel } from '../lib/product-list-model'
 import { ProductActionsMenu } from './ProductActionsMenu'
-import { ProductCombinedStatusBadge } from './ProductCombinedStatusBadge'
+import { ProductStatusBadge } from './ProductStatusBadge'
 import type { ProductListItem } from '../repositories/catalog.repository'
 
 type Props = {
@@ -45,11 +45,7 @@ export function ProductInventoryCard({
             >
               {item.name}
             </Link>
-            <ProductCombinedStatusBadge
-              lifecycleStatus={item.lifecycleStatus}
-              stockStatus={item.stockStatus}
-              className="shrink-0"
-            />
+            <ProductStatusBadge status={item.lifecycleStatus} className="shrink-0" />
           </div>
           <p className="truncate text-xs text-[#6B7280]">{item.sku ?? '—'}</p>
           {showCategoryBadge ? (

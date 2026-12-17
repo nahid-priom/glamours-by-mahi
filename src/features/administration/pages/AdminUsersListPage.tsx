@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -44,36 +45,36 @@ export function AdminUsersListPage() {
       ) : null}
       {error ? <p className="text-sm text-[#E11D48]">Failed to load users.</p> : null}
 
-      <div className="overflow-x-auto rounded-xl border bg-white">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="border-b bg-[#F9FAFB] text-xs uppercase text-[#6B7280]">
-            <tr>
-              <th className="px-3 py-2 text-left">Name</th>
-              <th className="px-3 py-2 text-left">Username</th>
-              <th className="px-3 py-2 text-left">Email</th>
-              <th className="px-3 py-2 text-left">Role</th>
-              <th className="px-3 py-2 text-left">Status</th>
-            </tr>
-          </thead>
-          <tbody>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-white">
+        <Table className="min-w-[640px]">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-left">Name</TableHead>
+              <TableHead className="text-left">Username</TableHead>
+              <TableHead className="text-left">Email</TableHead>
+              <TableHead className="text-left">Role</TableHead>
+              <TableHead className="text-left">Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.map((u) => (
-              <tr key={u.id} className="border-b last:border-0">
-                <td className="px-3 py-2">
+              <TableRow key={u.id}>
+                <TableCell>
                   <Link className="font-medium hover:underline" to={`/administration/users/${u.id}`}>
                     {u.full_name}
                   </Link>
                   {u.employee_code ? (
                     <div className="text-xs text-[#9CA3AF]">{u.employee_code}</div>
                   ) : null}
-                </td>
-                <td className="px-3 py-2">{u.username ?? '—'}</td>
-                <td className="px-3 py-2">{u.email}</td>
-                <td className="px-3 py-2">{u.role_name ?? '—'}</td>
-                <td className="px-3 py-2">{u.is_active ? 'Active' : 'Inactive'}</td>
-              </tr>
+                </TableCell>
+                <TableCell>{u.username ?? '—'}</TableCell>
+                <TableCell>{u.email}</TableCell>
+                <TableCell>{u.role_name ?? '—'}</TableCell>
+                <TableCell>{u.is_active ? 'Active' : 'Inactive'}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
     </div>
   )

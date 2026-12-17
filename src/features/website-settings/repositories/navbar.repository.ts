@@ -251,10 +251,14 @@ export async function fetchPublicNavbarSettings(): Promise<PublicNavbarSettings>
       .eq('organization_id', orgId)
       .maybeSingle()
 
-    if (error || !data) return toPublic(defaults(orgId))
+    // Storefront never shows the hard-coded default nav links: when no links are
+    // configured, the header shows only the fixed Home link.
+    if (error || !data) return { ...toPublic(defaults(orgId)), navLinks: [] }
 
-    return toPublic(mapRow({ ...(data as RawRow), id: 'public', organization_id: orgId }))
+    const row = data as RawRow
+    const settings = toPublic(mapRow({ ...row, id: 'public', organization_id: orgId }))
+    return Array.isArray(row.nav_links) ? settings : { ...settings, navLinks: [] }
   } catch {
-    return toPublic(defaults('public'))
+    return { ...toPublic(defaults('public')), navLinks: [] }
   }
 }

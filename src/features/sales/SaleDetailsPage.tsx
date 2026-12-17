@@ -1,4 +1,5 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { TransactionDocumentsPanel } from '@/components/documents/TransactionDocumentsPanel'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Copy,
@@ -317,7 +318,7 @@ export function SaleDetailsPage() {
 
             <TabsContent value="attachments">
               <Section title="Attachments">
-                <p className="text-sm text-[#6B7280]">No attachments uploaded for this sale.</p>
+                <TransactionDocumentsPanel entity="sale" entityId={sale.id} bare />
               </Section>
             </TabsContent>
           </Tabs>

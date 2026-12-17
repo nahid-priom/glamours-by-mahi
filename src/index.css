@@ -178,6 +178,106 @@ body {
   background: transparent;
 }
 
+/* Report print / PDF: header + footer only appear on paper and in the PDF file. */
+.report-print-only {
+  display: none;
+}
+.report-capturing {
+  background: #fff;
+  padding: 16px;
+}
+.report-capturing .report-print-only {
+  display: block;
+}
+.report-capturing * {
+  overflow: visible !important;
+  max-height: none !important;
+}
+.report-print-header {
+  border-bottom: 2px solid #4a0e1a;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+}
+.report-print-brand {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4a0e1a;
+}
+.report-print-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #111827;
+}
+.report-print-meta {
+  font-size: 11px;
+  color: #6b7280;
+}
+.report-print-footer {
+  border-top: 1px solid #f1dfe5;
+  padding-top: 8px;
+  text-align: center;
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+.report-print-footer a {
+  color: #e11d48;
+  font-weight: 600;
+  text-decoration: none;
+}
+.report-print-footer p {
+  font-weight: 700;
+  color: #7a6870;
+}
+
+/* "Export all" list printouts / PDFs (built off-screen by lib/export/table-export). */
+.data-export-host {
+  position: fixed;
+  left: -100000px;
+  top: 0;
+  pointer-events: none;
+}
+.data-export-doc {
+  background: #fff;
+  color: #111827;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.data-export-pdf-page {
+  width: 794px; /* A4 at 96dpi */
+  padding: 28px 30px;
+  box-sizing: border-box;
+}
+.data-export-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 10px;
+  line-height: 1.35;
+}
+.data-export-table th {
+  background: #4a0e1a;
+  color: #fff;
+  font-weight: 600;
+  text-align: left;
+  padding: 5px 6px;
+}
+.data-export-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #f1dfe5;
+  vertical-align: top;
+  word-break: break-word;
+}
+.data-export-table tbody tr:nth-child(even) td {
+  background: #fff5f8;
+}
+.data-export-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 @media print {
   .no-print {
     display: none !important;
@@ -296,6 +396,26 @@ body {
 
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
+}
+
+/* Slim, theme-tinted scrollbar (POS categories, cart list) */
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #fecdd3 transparent;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #fecdd3;
+  border-radius: 9999px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #fda4af;
 }
 
 .overflow-x-touch {
