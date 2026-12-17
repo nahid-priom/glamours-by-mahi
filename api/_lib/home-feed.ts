@@ -4,8 +4,8 @@
  * manual/auto merge and pricing stay in the client. Never uses a service key and never
  * reads auth, customer, cart or order data.
  */
-import { STOREFRONT_ORG_SLUG } from '../../src/config/catalog.ts'
-import { transformOptionsForPreset } from '../../src/lib/images/product-image-presets.ts'
+import { STOREFRONT_ORG_SLUG } from '../../src/config/catalog.js'
+import { transformOptionsForPreset } from '../../src/lib/images/product-image-presets.js'
 import {
   autoFetchLimit,
   catalogPageArgs,
@@ -21,7 +21,7 @@ import {
   type HomeFeedSection,
   type HomeFeedShell,
   type HomeSectionName,
-} from '../../shared/storefront-feed.ts'
+} from '../../shared/storefront-feed.js'
 
 export type FeedEnv = { supabaseUrl?: string; anonKey?: string }
 
