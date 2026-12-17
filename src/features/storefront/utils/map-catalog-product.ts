@@ -227,6 +227,20 @@ export async function mapCatalogToStorefront(
   return mapRowWithUrls(row, cardMap, premiumMap, coverSrcSets.get(row.id) ?? null)
 }
 
+/**
+ * Same mapping as mapCatalogRowsToStorefront but with no signed URLs yet (placeholder
+ * images). Stock, price, variants and eligibility inputs are identical — only the image
+ * fields differ until the images are signed.
+ */
+export function mapCatalogRowWithoutImages(row: CatalogProductRow): StorefrontProduct {
+  return mapRowWithUrls(row, new Map(), new Map(), null)
+}
+
+/** Image paths the full mapping signs for a row (gallery + variant images). */
+export function catalogRowImagePaths(row: CatalogProductRow): string[] {
+  return pathsForRow(row)
+}
+
 /** Map many rows with one batched signed-URL resolve (cached ~50 min). */
 export async function mapCatalogRowsToStorefront(
   rows: CatalogProductRow[],

@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -50,50 +51,131 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true)
   const [isAuthenticating, setIsAuthenticating] = useState(false)
 
-  const refresh = useCallback(async () => {
-    try {
-      let next = await fetchMyAccount()
-      if (next?.provisioningStatus === 'incomplete') {
-        await resumeMyProvisioningSafe()
-        next = await fetchMyAccount()
+  const mountedRef = useRef(false)
+  /** Bumped when the signed-in identity changes; results from older generations are dropped. */
+  const authGenerationRef = useRef(0)
+  /** Last user id seen in an auth event (`undefined` = none seen yet). */
+  const lastAuthUserIdRef = useRef<string | null | undefined>(undefined)
+  const inflightRef = useRef<{ generation: number; promise: Promise<void> } | null>(null)
+  /** An auth event arrived while a refresh for the same identity was already running. */
+  const rerunRequestedRef = useRef(false)
+  const deferredTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const loadAccount = useCallback(
+    async (generation: number) => {
+      const isCurrent = () => mountedRef.current && authGenerationRef.current === generation
+      try {
+        let next = await fetchMyAccount()
+        if (!isCurrent()) return
+        if (next?.provisioningStatus === 'incomplete') {
+          await resumeMyProvisioningSafe()
+          if (!isCurrent()) return
+          next = await fetchMyAccount()
+          if (!isCurrent()) return
+        }
+        setSession(next)
+        setIsLoading(false)
+        if (next) {
+          queryClient.invalidateQueries({ queryKey: ['account', 'wishlist-ids'] })
+          // CartProvider listens to auth and syncs account wishlist ↔ local mirror
+        }
+      } catch {
+        if (isCurrent()) {
+          setSession(null)
+          setIsLoading(false)
+        }
       }
-      setSession(next)
-      if (next) {
-        queryClient.invalidateQueries({ queryKey: ['account', 'wishlist-ids'] })
-        // CartProvider listens to auth and syncs account wishlist ↔ local mirror
+    },
+    [queryClient],
+  )
+
+  /**
+   * Loads the account for the current auth identity. Concurrent callers share one
+   * in-flight request; a result that arrives after logout / identity change is ignored.
+   */
+  const refresh = useCallback((): Promise<void> => {
+    const generation = authGenerationRef.current
+    const inflight = inflightRef.current
+    if (inflight && inflight.generation === generation) return inflight.promise
+
+    rerunRequestedRef.current = false
+    const promise: Promise<void> = loadAccount(generation).finally(() => {
+      if (inflightRef.current?.promise !== promise) return
+      inflightRef.current = null
+      if (
+        rerunRequestedRef.current &&
+        mountedRef.current &&
+        authGenerationRef.current === generation
+      ) {
+        rerunRequestedRef.current = false
+        void refresh()
       }
-    } catch {
-      setSession(null)
-    }
-  }, [queryClient])
+    })
+    inflightRef.current = { generation, promise }
+    return promise
+  }, [loadAccount])
 
   useEffect(() => {
-    let mounted = true
+    mountedRef.current = true
 
-    const init = async () => {
-      setIsLoading(true)
-      try {
-        await refresh()
-      } finally {
-        if (mounted) setIsLoading(false)
+    const cancelDeferredRefresh = () => {
+      if (deferredTimerRef.current !== null) {
+        clearTimeout(deferredTimerRef.current)
+        deferredTimerRef.current = null
       }
     }
 
-    void init()
+    /**
+     * Run the account refresh outside the Supabase auth callback. supabase-js awaits
+     * onAuthStateChange callbacks while it is still initializing / refreshing the token;
+     * calling Supabase from inside the callback waits on that same initialization
+     * (getSession → initializePromise) and deadlocks every storefront request.
+     */
+    const scheduleRefresh = () => {
+      if (inflightRef.current?.generation === authGenerationRef.current) {
+        // Same identity already loading — re-run once afterwards for fresh data.
+        rerunRequestedRef.current = true
+        return
+      }
+      cancelDeferredRefresh()
+      deferredTimerRef.current = setTimeout(() => {
+        deferredTimerRef.current = null
+        if (mountedRef.current) void refresh()
+      }, 0)
+    }
 
-    const { data: sub } = storefrontSupabase.auth.onAuthStateChange(async (event) => {
+    // isLoading is cleared by the first refresh whose result is applied (or by SIGNED_OUT),
+    // so a result dropped after an identity change cannot end the loading state early.
+    setIsLoading(true)
+    void refresh()
+
+    // Must stay synchronous: never await Supabase work in here (see scheduleRefresh).
+    const { data: sub } = storefrontSupabase.auth.onAuthStateChange((event, authSession) => {
       if (event === 'SIGNED_OUT') {
+        authGenerationRef.current += 1
+        lastAuthUserIdRef.current = null
+        rerunRequestedRef.current = false
+        cancelDeferredRefresh()
         setSession(null)
+        setIsLoading(false)
         queryClient.removeQueries({ queryKey: ['account'] })
         return
       }
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-        await refresh()
+        const userId = authSession?.user?.id ?? null
+        if (userId !== lastAuthUserIdRef.current) {
+          // Different identity: drop any in-flight result that belongs to the previous one.
+          authGenerationRef.current += 1
+          lastAuthUserIdRef.current = userId
+        }
+        scheduleRefresh()
       }
     })
 
     return () => {
-      mounted = false
+      mountedRef.current = false
+      cancelDeferredRefresh()
+      rerunRequestedRef.current = false
       sub.subscription.unsubscribe()
     }
   }, [queryClient, refresh])

@@ -2,7 +2,11 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { PublicHomepageSettings } from '@/features/website-settings/types/homepage.types'
 import type { StorefrontProduct } from '../storefront.types'
 import { trimProductIds, trendingIdsFromSettings } from './home-section-ids'
-import { storefrontService, warmHomepageCriticalPath } from '../storefront.service'
+import {
+  storefrontService,
+  warmHomepageCriticalPath,
+  type HomepageSectionOptions,
+} from '../storefront.service'
 import { fetchMenuCategories } from '../repositories/menu-categories.repository'
 import { fetchShopFilterCategories } from '../repositories/menu-categories.repository'
 import { PUBLIC_STOREFRONT_CATEGORIES_KEY } from '../hooks/usePublicStorefrontCategories'
@@ -23,64 +27,50 @@ const PUBLIC_HOME_STALE_MS = 5 * 60_000
 let bootstrapInflight: Promise<HomepageBootstrapPayload> | null = null
 
 /**
- * Single critical-path homepage loader. Concurrent callers share one inflight promise.
- * Prefers same-origin edge cache when available; falls back to existing client services.
+ * Receives each Homepage section as soon as it is ready instead of after all four:
+ * 'partial' = the section's manual pins while its auto-ranked fill is still loading
+ * (an exact prefix of the final list), 'final' = the finished section.
  */
-export function loadHomepageBootstrap(): Promise<HomepageBootstrapPayload> {
+export type HomepageSectionPublisher = (
+  queryKey: readonly unknown[],
+  products: StorefrontProduct[],
+  phase: 'partial' | 'final',
+) => void
+
+/** TanStack Query keys of the Homepage sections — identical to the keys HomePage reads. */
+export function homepageSectionQueryKeys(settings: PublicHomepageSettings) {
+  return {
+    bestSellers: ['storefront', 'best-sellers', trimProductIds(settings.bestSellingProductIds)],
+    newArrivals: ['storefront', 'new-arrivals', trimProductIds(settings.newArrivalsProductIds)],
+    trending: ['storefront', 'trending', trendingIdsFromSettings(settings)],
+    featured: ['storefront', 'featured', trimProductIds(settings.featuredProductIds)],
+  } as const
+}
+
+/**
+ * Single critical-path homepage loader. Concurrent callers share one inflight promise.
+ *
+ * Talks to Supabase directly. The former first hop to /api/storefront/homepage-bootstrap
+ * was removed: that edge route always answered `useClient: true` (no data), so every
+ * visit paid a full extra round trip before any catalog request started — and on a CDN
+ * miss it also ran three duplicate catalog RPCs against the database.
+ */
+export function loadHomepageBootstrap(
+  publish?: HomepageSectionPublisher,
+): Promise<HomepageBootstrapPayload> {
   if (bootstrapInflight) return bootstrapInflight
-  bootstrapInflight = (async () => {
-    try {
-      const edge = await tryEdgeBootstrap()
-      if (edge) return edge
-      return await loadHomepageBootstrapClient()
-    } finally {
-      // Keep resolved value via TanStack cache; allow retry after failure only.
-      // Successful payload is not stored here — QueryClient is authoritative.
-    }
-  })().catch((err) => {
+  // Successful payload is not stored here beyond this promise — QueryClient is
+  // authoritative. A failure clears it so the next caller retries.
+  bootstrapInflight = loadHomepageBootstrapClient(publish).catch((err) => {
     bootstrapInflight = null
     throw err
   })
   return bootstrapInflight
 }
 
-async function tryEdgeBootstrap(): Promise<HomepageBootstrapPayload | null> {
-  if (typeof window === 'undefined') return null
-  try {
-    const res = await fetch('/api/storefront/homepage-bootstrap', {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      credentials: 'omit',
-    })
-    if (!res.ok) return null
-    const json = (await res.json()) as {
-      ok?: boolean
-      useClient?: boolean
-      settings?: PublicHomepageSettings
-      bestSellers?: StorefrontProduct[]
-      newArrivals?: StorefrontProduct[]
-      trending?: StorefrontProduct[]
-      featured?: StorefrontProduct[]
-      asOf?: string
-    }
-    // Edge may signal that it only warmed CDN metadata — client remains authoritative.
-    if (json.useClient || !json.settings) return null
-    if (!Array.isArray(json.bestSellers)) return null
-    return {
-      settings: json.settings,
-      bestSellers: json.bestSellers ?? [],
-      newArrivals: json.newArrivals ?? [],
-      trending: json.trending ?? [],
-      featured: json.featured ?? [],
-      source: 'edge',
-      asOf: json.asOf ?? new Date().toISOString(),
-    }
-  } catch {
-    return null
-  }
-}
-
-async function loadHomepageBootstrapClient(): Promise<HomepageBootstrapPayload> {
+async function loadHomepageBootstrapClient(
+  publish?: HomepageSectionPublisher,
+): Promise<HomepageBootstrapPayload> {
   void warmHomepageCriticalPath()
 
   const { homepageService } = await import(
@@ -92,20 +82,37 @@ async function loadHomepageBootstrapClient(): Promise<HomepageBootstrapPayload> 
   const newIds = trimProductIds(settings.newArrivalsProductIds)
   const trendIds = trendingIdsFromSettings(settings)
   const featuredIds = trimProductIds(settings.featuredProductIds)
+  const keys = homepageSectionQueryKeys(settings)
+
+  // Each section publishes on its own — a slow auto-rank RPC in one section no longer
+  // holds back the sections (or the pinned cards) that are already ready.
+  const section = (
+    enabled: boolean,
+    queryKey: readonly unknown[],
+    run: (options: HomepageSectionOptions) => Promise<StorefrontProduct[]>,
+  ): Promise<StorefrontProduct[]> => {
+    if (!enabled) return Promise.resolve([] as StorefrontProduct[])
+    return run({ onPartial: (products) => publish?.(queryKey, products, 'partial') }).then(
+      (products) => {
+        publish?.(queryKey, products, 'final')
+        return products
+      },
+    )
+  }
 
   const [bestSellers, newArrivals, trending, featured] = await Promise.all([
-    settings.bestSellingEnabled !== false
-      ? storefrontService.getBestSellers(10, bestIds)
-      : Promise.resolve([] as StorefrontProduct[]),
-    settings.newArrivalsEnabled !== false
-      ? storefrontService.getNewArrivals(10, newIds)
-      : Promise.resolve([] as StorefrontProduct[]),
-    settings.trendingEnabled !== false
-      ? storefrontService.getTrending(12, trendIds)
-      : Promise.resolve([] as StorefrontProduct[]),
-    settings.featuredEnabled !== false
-      ? storefrontService.getFeatured(4, featuredIds)
-      : Promise.resolve([] as StorefrontProduct[]),
+    section(settings.bestSellingEnabled !== false, keys.bestSellers, (o) =>
+      storefrontService.getBestSellers(10, bestIds, o),
+    ),
+    section(settings.newArrivalsEnabled !== false, keys.newArrivals, (o) =>
+      storefrontService.getNewArrivals(10, newIds, o),
+    ),
+    section(settings.trendingEnabled !== false, keys.trending, (o) =>
+      storefrontService.getTrending(12, trendIds, o),
+    ),
+    section(settings.featuredEnabled !== false, keys.featured, () =>
+      storefrontService.getFeatured(4, featuredIds),
+    ),
   ])
 
   return {
@@ -125,24 +132,21 @@ export function hydrateHomepageBootstrap(
   payload: HomepageBootstrapPayload,
 ): void {
   const { settings } = payload
-  const bestIds = trimProductIds(settings.bestSellingProductIds)
-  const newIds = trimProductIds(settings.newArrivalsProductIds)
-  const trendIds = trendingIdsFromSettings(settings)
-  const featuredIds = trimProductIds(settings.featuredProductIds)
+  const keys = homepageSectionQueryKeys(settings)
 
   queryClient.setQueryData(['storefront', 'public-homepage'], settings)
 
   if (settings.bestSellingEnabled !== false) {
-    queryClient.setQueryData(['storefront', 'best-sellers', bestIds], payload.bestSellers)
+    queryClient.setQueryData(keys.bestSellers, payload.bestSellers)
   }
   if (settings.newArrivalsEnabled !== false) {
-    queryClient.setQueryData(['storefront', 'new-arrivals', newIds], payload.newArrivals)
+    queryClient.setQueryData(keys.newArrivals, payload.newArrivals)
   }
   if (settings.trendingEnabled !== false) {
-    queryClient.setQueryData(['storefront', 'trending', trendIds], payload.trending)
+    queryClient.setQueryData(keys.trending, payload.trending)
   }
   if (settings.featuredEnabled !== false) {
-    queryClient.setQueryData(['storefront', 'featured', featuredIds], payload.featured)
+    queryClient.setQueryData(keys.featured, payload.featured)
   }
 }
 

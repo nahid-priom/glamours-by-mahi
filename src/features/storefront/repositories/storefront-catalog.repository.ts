@@ -1,10 +1,14 @@
 import { storefrontSupabase, storefrontSupabase as supabase } from '@/lib/supabase/client'
 import { STOREFRONT_ORG_SLUG } from '@/config/catalog'
+import { createInflightRegistry } from '@/lib/async/share-inflight'
 import {
-  resolveProductImageSrcSet,
+  PRODUCT_IMAGE_BUCKET,
+  PRODUCT_IMAGE_SIGNED_URL_TTL_SEC,
   resolveStorageUrl,
   type ProductImagePreset,
 } from '@/features/products/repositories/catalog.repository'
+import { PRODUCT_IMAGE_PRESET_WIDTH } from '@/lib/images/product-image-presets'
+import { createMicroBatcher } from '@/lib/async/micro-batch'
 import {
   buildWebsitePriceIndex,
   resolveWebsitePriceFromIndex,
@@ -86,6 +90,20 @@ let fulfillmentInflight: Promise<{
   websitePriceIndex: WebsitePriceIndex
 }> | null = null
 let fulfillmentInflightOrgId: string | null = null
+
+/**
+ * PostgREST embed that scopes a public table to the storefront org by slug, in the same
+ * request — no separate organizations lookup round trip first. Same rows as
+ * `.eq('organization_id', await resolveStorefrontOrgId())`: it inner-joins the org row the
+ * `storefront_organizations_select` RLS policy exposes (this slug, not deleted).
+ * Use with filterByStorefrontOrg(). Needs a single FK from the table to organizations.
+ */
+export const STOREFRONT_ORG_EMBED = 'organizations!inner(id, slug, deleted_at)'
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function filterByStorefrontOrg<Q extends { eq: any; is: any }>(query: Q): Q {
+  return query.eq('organizations.slug', STOREFRONT_ORG_SLUG).is('organizations.deleted_at', null)
+}
 
 export async function resolveStorefrontOrgId(): Promise<string> {
   if (cachedOrgId) return cachedOrgId
@@ -668,7 +686,38 @@ export async function fetchPublishedProductBySlugHint(
 
 const PRODUCT_ROW_TTL_MS = 60_000
 const productRowCache = new Map<string, { row: CatalogProductRow; at: number }>()
-const productRowsByIdsInflight = new Map<string, Promise<CatalogProductRow[]>>()
+/** Per-id in-flight dedupe — overlapping callers never fetch the same product twice. */
+const productRowInflight = new Map<string, Promise<CatalogProductRow | null>>()
+
+/**
+ * Pinned-product rows requested in the same tick (e.g. Best Selling, New Arrivals,
+ * Trending and Featured pins on a cold Homepage) go out as ONE products query instead of
+ * one heavy embedded query per section. The query starts together with the HQ
+ * fulfillment lookup (both only need the org id); rows are mapped once both are back.
+ */
+const loadProductRowsBatch = createMicroBatcher<CatalogProductRow>(
+  async (ids) => {
+    const orgId = await resolveStorefrontOrgId()
+    const [fulfillment, { data, error }] = await Promise.all([
+      resolveStorefrontFulfillmentContext(orgId),
+      applyPublicationFilters(
+        supabase.from('products').select(PRODUCT_SELECT).eq('organization_id', orgId).in('id', ids),
+      ),
+    ])
+    if (error) throw error
+    const mapped = await Promise.all(
+      ((data ?? []) as unknown as RawProduct[]).map((row) => mapRawProduct(row, fulfillment)),
+    )
+    const fetchedAt = Date.now()
+    const byId = new Map<string, CatalogProductRow>()
+    for (const row of mapped) {
+      productRowCache.set(row.id, { row, at: fetchedAt })
+      byId.set(row.id, row)
+    }
+    return byId
+  },
+  { maxBatchSize: 60 },
+)
 
 export async function fetchPublishedProductsByIds(ids: string[]): Promise<CatalogProductRow[]> {
   const uniqueIds = [...new Set(ids.map((id) => id.trim()).filter(Boolean))]
@@ -686,62 +735,158 @@ export async function fetchPublishedProductsByIds(ids: string[]): Promise<Catalo
     }
   }
 
-  if (missing.length === 0) {
-    return uniqueIds
-      .map((id) => fromCache.get(id))
-      .filter((row): row is CatalogProductRow => Boolean(row))
-  }
-
-  const inflightKey = missing.slice().sort().join(',')
-  let fetchMissing = productRowsByIdsInflight.get(inflightKey)
-  if (!fetchMissing) {
-    fetchMissing = (async () => {
-      try {
-        const orgId = await resolveStorefrontOrgId()
-        const fulfillment = await resolveStorefrontFulfillmentContext(orgId)
-        const { data, error } = await applyPublicationFilters(
-          supabase
-            .from('products')
-            .select(PRODUCT_SELECT)
-            .eq('organization_id', orgId)
-            .in('id', missing),
-        )
-        if (error) throw error
-        const mapped = await Promise.all(
-          ((data ?? []) as unknown as RawProduct[]).map((row) => mapRawProduct(row, fulfillment)),
-        )
-        const fetchedAt = Date.now()
-        for (const row of mapped) {
-          productRowCache.set(row.id, { row, at: fetchedAt })
-        }
-        return mapped
-      } finally {
-        productRowsByIdsInflight.delete(inflightKey)
+  if (missing.length > 0) {
+    const toFetch = missing.filter((id) => !productRowInflight.has(id))
+    if (toFetch.length > 0) {
+      const batch = loadProductRowsBatch(toFetch)
+      for (const id of toFetch) {
+        const pending = batch.then((rows) => rows.get(id) ?? null)
+        productRowInflight.set(id, pending)
+        void pending
+          .finally(() => {
+            if (productRowInflight.get(id) === pending) productRowInflight.delete(id)
+          })
+          .catch(() => {
+            // Rejection is delivered to the awaiting caller below.
+          })
       }
-    })()
-    productRowsByIdsInflight.set(inflightKey, fetchMissing)
+    }
+    const fetched = await Promise.all(missing.map((id) => productRowInflight.get(id) ?? null))
+    for (const row of fetched) {
+      if (row) fromCache.set(row.id, row)
+    }
   }
 
-  const fetched = await fetchMissing
-  for (const row of fetched) {
-    fromCache.set(row.id, row)
-  }
   return uniqueIds
     .map((id) => fromCache.get(id) ?? productRowCache.get(id)?.row)
     .filter((row): row is CatalogProductRow => Boolean(row))
 }
 
-/** In-memory signed URL cache — bucket is private, public URLs 403. */
+/**
+ * Signed URL cache — product-images is private, so cards need signed URLs.
+ * Entries are kept until 10 min before the real 60 min expiry (`expiresAt`).
+ * The cache is mirrored to localStorage so a normal refresh can reuse still-valid
+ * URLs (no re-signing, and the browser image cache hits because the URL is identical).
+ * Only signed URLs of storefront catalog images are stored — never session/customer data.
+ */
+const SIGNED_URL_REUSE_MS = 50 * 60 * 1000
+const SIGNED_URL_STORE_KEY = 'ggbm-sf-signed-urls:v1'
+const SIGNED_URL_STORE_MAX = 600
 const signedUrlCache = new Map<string, { url: string; expiresAt: number }>()
 /** Concurrent sign requests for the same path+preset share one Storage call. */
 const signedUrlInflight = new Map<string, Promise<string | null>>()
 
-function cacheKey(path: string, preset: ProductImagePreset): string {
-  return preset === 'original' ? path : `${path}::${preset}`
+function browserStore(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null
+  } catch {
+    return null
+  }
+}
+
+;(function restoreSignedUrlCache() {
+  const store = browserStore()
+  if (!store) return
+  try {
+    const raw = store.getItem(SIGNED_URL_STORE_KEY)
+    if (!raw) return
+    const entries = JSON.parse(raw) as Record<string, [string, number]>
+    const now = Date.now()
+    for (const [key, [url, expiresAt]] of Object.entries(entries)) {
+      if (typeof url === 'string' && typeof expiresAt === 'number' && expiresAt > now) {
+        signedUrlCache.set(key, { url, expiresAt })
+      }
+    }
+  } catch {
+    /* corrupt / unavailable storage — start empty */
+  }
+})()
+
+let persistTimer: ReturnType<typeof setTimeout> | null = null
+function persistSignedUrlCache() {
+  if (persistTimer || !browserStore()) return
+  persistTimer = setTimeout(() => {
+    persistTimer = null
+    const store = browserStore()
+    if (!store) return
+    const now = Date.now()
+    const live = [...signedUrlCache.entries()]
+      .filter(([, v]) => v.expiresAt > now)
+      .sort((a, b) => b[1].expiresAt - a[1].expiresAt)
+      .slice(0, SIGNED_URL_STORE_MAX)
+    try {
+      store.setItem(
+        SIGNED_URL_STORE_KEY,
+        JSON.stringify(Object.fromEntries(live.map(([k, v]) => [k, [v.url, v.expiresAt]]))),
+      )
+    } catch {
+      /* quota exceeded / private mode — in-memory cache still works */
+    }
+  }, 500)
+}
+
+function rememberSignedUrl(key: string, url: string) {
+  signedUrlCache.set(key, { url, expiresAt: Date.now() + SIGNED_URL_REUSE_MS })
+  persistSignedUrlCache()
+}
+
+function peekSignedUrl(key: string): string | null {
+  const hit = signedUrlCache.get(key)
+  if (!hit) return null
+  if (hit.expiresAt <= Date.now()) {
+    signedUrlCache.delete(key)
+    return null
+  }
+  return hit.url
 }
 
 /**
- * Resolve a storefront image path via signed URL (cached ~50 min).
+ * AVIF paths are never transformed (see resolveStorageUrl), so every preset of an AVIF
+ * path yields the same object URL — sign it once, without a transform.
+ */
+function effectivePreset(path: string, preset: ProductImagePreset): ProductImagePreset {
+  return path.toLowerCase().endsWith('.avif') ? 'original' : preset
+}
+
+function cacheKey(path: string, preset: ProductImagePreset): string {
+  const p = effectivePreset(path, preset)
+  return p === 'original' ? path : `${path}::${p}`
+}
+
+/**
+ * Untransformed signing for many paths in one Storage request (createSignedUrls).
+ * Same bucket, same expiry, same authorization as single createSignedUrl.
+ */
+const signUntransformedBatch = createMicroBatcher<string>(
+  async (paths) => {
+    const out = new Map<string, string>()
+    const { data, error } = await storefrontSupabase.storage
+      .from(PRODUCT_IMAGE_BUCKET)
+      .createSignedUrls(paths, PRODUCT_IMAGE_SIGNED_URL_TTL_SEC)
+    if (error || !data) return out // callers fall back to single signing
+    for (const row of data) {
+      if (!row.error && row.signedUrl && row.path) out.set(row.path, row.signedUrl)
+    }
+    return out
+  },
+  { maxBatchSize: 100 },
+)
+
+async function signStorefrontPath(path: string, preset: ProductImagePreset): Promise<string | null> {
+  if (effectivePreset(path, preset) === 'original') {
+    try {
+      const signed = (await signUntransformedBatch([path])).get(path)
+      if (signed) return signed
+    } catch {
+      /* fall through to the single-path signer (keeps its public-URL fallback) */
+    }
+    return resolveStorageUrl(path, 'original', storefrontSupabase)
+  }
+  return resolveStorageUrl(path, preset, storefrontSupabase)
+}
+
+/**
+ * Resolve a storefront image path via signed URL (cached ~50 min, shared across refreshes).
  * Default preset `card` keeps grid/list payloads small via Storage transforms.
  * Do not use getPublicUrl — product-images is private.
  */
@@ -760,18 +905,16 @@ export async function resolveStorefrontImageUrl(
   }
 
   const key = cacheKey(path, preset)
-  const cached = signedUrlCache.get(key)
-  if (cached && cached.expiresAt > Date.now()) return cached.url
+  const cached = peekSignedUrl(key)
+  if (cached) return cached
 
   const existing = signedUrlInflight.get(key)
   if (existing) return existing
 
   const pending = (async () => {
     try {
-      const url = await resolveStorageUrl(path, preset, storefrontSupabase)
-      if (url) {
-        signedUrlCache.set(key, { url, expiresAt: Date.now() + 50 * 60 * 1000 })
-      }
+      const url = await signStorefrontPath(path, preset)
+      if (url) rememberSignedUrl(key, url)
       return url
     } finally {
       signedUrlInflight.delete(key)
@@ -803,23 +946,85 @@ export type CoverDerivatives = {
   detail?: string
 }
 
-/** Card URL + responsive srcset + premium URL for PDP. Prefers prebuilt AVIF derivatives when present. */
-export async function resolveStorefrontCoverMedia(
+export type StorefrontCoverMedia = {
+  card: string | null
+  srcSet: string | null
+  premium: string | null
+}
+
+const SRCSET_PRESETS: Array<Exclude<ProductImagePreset, 'original'>> = ['thumb', 'card', 'premium']
+
+function isDirectUrl(path: string): boolean {
+  return (
+    path.startsWith('/') ||
+    path.startsWith('http://') ||
+    path.startsWith('https://') ||
+    path.startsWith('blob:')
+  )
+}
+
+/** Same output as resolveProductImageSrcSet(path, 'card'), built from the shared cache. */
+function buildSrcSet(urls: Array<string | null>): string | null {
+  const ok = SRCSET_PRESETS.map((preset, i) =>
+    urls[i] ? `${urls[i]} ${PRODUCT_IMAGE_PRESET_WIDTH[preset]}w` : null,
+  ).filter((part): part is string => Boolean(part))
+  return ok.length < 2 ? null : ok.join(', ')
+}
+
+function buildDerivativeMedia(
+  card: string | null,
+  premium: string | null,
+  thumb: string | null,
+): StorefrontCoverMedia {
+  const parts: string[] = []
+  if (thumb) parts.push(`${thumb} 320w`)
+  if (card) parts.push(`${card} 640w`)
+  if (premium) parts.push(`${premium} 1200w`)
+  return {
+    card: card ?? premium,
+    srcSet: parts.length > 1 ? parts.join(', ') : null,
+    premium: premium ?? card,
+  }
+}
+
+/**
+ * Cover media from the signed-URL cache only (no network). Returns null when any
+ * part still needs signing — callers then render the card with its placeholder.
+ */
+export function peekStorefrontCoverMedia(
   path: string | null | undefined,
   derivatives?: CoverDerivatives | null,
-): Promise<{ card: string | null; srcSet: string | null; premium: string | null }> {
+): StorefrontCoverMedia | null {
   if (!path?.trim() && !derivatives?.card && !derivatives?.detail) {
     return { card: null, srcSet: null, premium: null }
   }
   const trimmed = path?.trim() ?? ''
-  if (
-    trimmed.startsWith('/') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('https://') ||
-    trimmed.startsWith('blob:')
-  ) {
-    return { card: trimmed, srcSet: null, premium: trimmed }
+  if (isDirectUrl(trimmed)) return { card: trimmed, srcSet: null, premium: trimmed }
+
+  if (derivatives?.card || derivatives?.detail || derivatives?.thumb) {
+    const cardPath = derivatives?.card || trimmed
+    const premiumPath = derivatives?.detail || derivatives?.card || trimmed
+    const thumbPath = derivatives?.thumb || derivatives?.card || trimmed
+    const urls = [cardPath, premiumPath, thumbPath].map((p) => peekSignedUrl(cacheKey(p, 'original')))
+    if (urls.some((u) => !u)) return null
+    return buildDerivativeMedia(urls[0], urls[1], urls[2])
   }
+
+  const urls = SRCSET_PRESETS.map((preset) => peekSignedUrl(cacheKey(trimmed, preset)))
+  if (urls.some((u) => !u)) return null
+  return { card: urls[1], srcSet: buildSrcSet(urls), premium: urls[2] }
+}
+
+/** Card URL + responsive srcset + premium URL for PDP. Prefers prebuilt AVIF derivatives when present. */
+export async function resolveStorefrontCoverMedia(
+  path: string | null | undefined,
+  derivatives?: CoverDerivatives | null,
+): Promise<StorefrontCoverMedia> {
+  if (!path?.trim() && !derivatives?.card && !derivatives?.detail) {
+    return { card: null, srcSet: null, premium: null }
+  }
+  const trimmed = path?.trim() ?? ''
+  if (isDirectUrl(trimmed)) return { card: trimmed, srcSet: null, premium: trimmed }
 
   const cardPath = derivatives?.card || trimmed
   const premiumPath = derivatives?.detail || derivatives?.card || trimmed
@@ -832,33 +1037,16 @@ export async function resolveStorefrontCoverMedia(
       resolveStorefrontImageUrl(premiumPath, 'original'),
       resolveStorefrontImageUrl(thumbPath, 'original'),
     ])
-    const parts: string[] = []
-    if (thumb) parts.push(`${thumb} 320w`)
-    if (card) parts.push(`${card} 640w`)
-    if (premium) parts.push(`${premium} 1200w`)
-    return {
-      card: card ?? premium,
-      srcSet: parts.length > 1 ? parts.join(', ') : null,
-      premium: premium ?? card,
-    }
+    return buildDerivativeMedia(card, premium, thumb)
   }
 
   try {
-    const srcSetKey = `${trimmed}::srcset`
-    const cachedSrcSet = signedUrlCache.get(srcSetKey)
-    const card = await resolveStorefrontImageUrl(trimmed, 'card')
-    const premium = await resolveStorefrontImageUrl(trimmed, 'premium')
-    let srcSet: string | null = null
-    if (cachedSrcSet && cachedSrcSet.expiresAt > Date.now()) {
-      srcSet = cachedSrcSet.url
-    } else {
-      const built = await resolveProductImageSrcSet(trimmed, 'card', storefrontSupabase)
-      srcSet = built.srcSet
-      if (srcSet) {
-        signedUrlCache.set(srcSetKey, { url: srcSet, expiresAt: Date.now() + 50 * 60 * 1000 })
-      }
-    }
-    return { card, srcSet, premium }
+    // thumb/card/premium in parallel through the shared cache: an AVIF path signs once,
+    // a transformable path signs each size once (srcset reuses card + premium).
+    const urls = await Promise.all(
+      SRCSET_PRESETS.map((preset) => resolveStorefrontImageUrl(trimmed, preset)),
+    )
+    return { card: urls[1], srcSet: buildSrcSet(urls), premium: urls[2] }
   } catch {
     // Prefer a product card with placeholder over failing the whole shop page.
     return { card: null, srcSet: null, premium: null }
@@ -877,7 +1065,7 @@ export function invalidateStorefrontOrgCache() {
   fulfillmentInflight = null
   fulfillmentInflightOrgId = null
   productRowCache.clear()
-  productRowsByIdsInflight.clear()
+  productRowInflight.clear()
 }
 
 export type StorefrontCatalogPageItem = {
@@ -938,6 +1126,9 @@ function isStatementTimeoutError(error: { code?: string; message?: string } | nu
   return msg.includes('statement timeout') || msg.includes('canceling statement')
 }
 
+/** Identical concurrent catalog-page RPCs (same org/filters/sort/page/size) share one call. */
+const shareCatalogPage = createInflightRegistry<StorefrontCatalogPageResult>()
+
 export async function fetchStorefrontCatalogPage(
   params: FetchStorefrontCatalogPageParams = {},
 ): Promise<StorefrontCatalogPageResult> {
@@ -953,6 +1144,13 @@ export async function fetchStorefrontCatalogPage(
     p_page_size: params.pageSize ?? 24,
   }
 
+  return shareCatalogPage(JSON.stringify(args), () => runCatalogPageRpc(args, params))
+}
+
+async function runCatalogPageRpc(
+  args: Record<string, unknown>,
+  params: FetchStorefrontCatalogPageParams,
+): Promise<StorefrontCatalogPageResult> {
   // Cold plans occasionally hit statement_timeout; one short retry usually hits a warm plan
   // and returns the full HQ-sellable page instead of falling back to the 277-row slice.
   const maxAttempts = 2

@@ -78,6 +78,9 @@ export type PagedResult<T> = {
 
 const BUCKET = 'product-images'
 const SIGNED_URL_TTL_SEC = 60 * 60
+/** Shared with the storefront batch signer so batched URLs keep the same bucket + expiry. */
+export const PRODUCT_IMAGE_BUCKET = BUCKET
+export const PRODUCT_IMAGE_SIGNED_URL_TTL_SEC = SIGNED_URL_TTL_SEC
 
 /**
  * Resolve a storage path to a usable URL.

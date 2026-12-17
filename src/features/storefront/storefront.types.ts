@@ -22,6 +22,11 @@ export interface StorefrontProduct extends Product {
   /** Premium-width cover for PDP main view. */
   imagePremium?: string | null
   hoverImage: string
+  /**
+   * Set while the cover image is still being signed: the card renders now with its
+   * placeholder and the image fields are filled in when signing completes.
+   */
+  pendingImagePath?: string
   gallery: string[]
   /** Premium-width gallery (same order as gallery) for PDP. */
   galleryPremium?: string[]
