@@ -312,6 +312,11 @@ export default defineConfig({
     },
   },
   test: {
+    // Unit tests must not require a real .env — client.ts reads these at import time.
+    env: {
+      VITE_SUPABASE_URL: 'https://example.supabase.co',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'test-publishable-key',
+    },
     environment: 'node',
     include: ['src/**/*.{test,spec}.{ts,tsx}', 'tests/**/*.{test,spec}.{ts,tsx}'],
     setupFiles: ['src/test/setup/vitest.setup.ts'],

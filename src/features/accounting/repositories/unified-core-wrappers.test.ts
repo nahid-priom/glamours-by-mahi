@@ -4,16 +4,19 @@ vi.mock('@/lib/supabase/client', () => ({
   supabase: {
     rpc: vi.fn(),
   },
+  storefrontSupabase: {
+    rpc: vi.fn(),
+  },
 }))
 
-import { supabase } from '@/lib/supabase/client'
+import { storefrontSupabase, supabase } from '@/lib/supabase/client'
 import { placeEcommerceOrder } from '@/features/storefront/repositories/storefront-orders.repository'
 import { onlineOrdersRepository } from '@/features/sales/repositories/online-orders.repository'
 import { reconciliationRepository } from '@/features/accounting/repositories/reconciliation.repository'
 
 describe('unified core RPC wrappers', () => {
   it('placeEcommerceOrder maps storefront payload to place_online_order', async () => {
-    const rpc = supabase.rpc as unknown as ReturnType<typeof vi.fn>
+    const rpc = storefrontSupabase.rpc as unknown as ReturnType<typeof vi.fn>
     rpc.mockResolvedValueOnce({
       data: {
         sale_id: 'sale-1',
