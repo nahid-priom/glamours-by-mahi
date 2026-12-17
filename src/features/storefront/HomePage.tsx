@@ -13,6 +13,7 @@ import { HomeBeautyGuide } from './components/HomeBeautyGuide'
 import { NewsletterSection } from './components/NewsletterSection'
 import { NearViewport } from './components/NearViewport'
 import { trimProductIds, trendingIdsFromSettings } from './lib/home-section-ids'
+import { LIVE_PRODUCT_QUERY } from './lib/live-product-query'
 import { Skeleton } from '@/components/ui/skeleton'
 
 function SectionSkeleton() {
@@ -55,7 +56,7 @@ export function HomePage() {
     queryKey: ['storefront', 'best-sellers', selectedBestSellerIds],
     queryFn: () => storefrontService.getBestSellers(10, selectedBestSellerIds),
     enabled: settingsReady,
-    staleTime: 60_000,
+    ...LIVE_PRODUCT_QUERY,
   })
   const {
     data: newArrivals,
@@ -66,7 +67,7 @@ export function HomePage() {
     queryKey: ['storefront', 'new-arrivals', selectedNewArrivalIds],
     queryFn: () => storefrontService.getNewArrivals(10, selectedNewArrivalIds),
     enabled: settingsReady,
-    staleTime: 60_000,
+    ...LIVE_PRODUCT_QUERY,
   })
   const {
     data: trending,
@@ -77,13 +78,13 @@ export function HomePage() {
     queryKey: ['storefront', 'trending', selectedTrendingIds],
     queryFn: () => storefrontService.getTrending(12, selectedTrendingIds),
     enabled: settingsReady,
-    staleTime: 60_000,
+    ...LIVE_PRODUCT_QUERY,
   })
   const { data: featured, isPending: featuredPending } = useQuery({
     queryKey: ['storefront', 'featured', selectedFeaturedIds],
     queryFn: () => storefrontService.getFeatured(4, selectedFeaturedIds),
     enabled: settingsReady,
-    staleTime: 60_000,
+    ...LIVE_PRODUCT_QUERY,
   })
 
   // Only fetch limited fallback after featured resolves empty — avoid competing with critical carousels.
@@ -97,7 +98,7 @@ export function HomePage() {
     queryKey: ['storefront', 'limited'],
     queryFn: () => storefrontService.getLimited(6),
     enabled: needLimitedFallback,
-    staleTime: 60_000,
+    ...LIVE_PRODUCT_QUERY,
   })
 
   const featuredEdit = (featured ?? limited ?? trending ?? []).slice(0, 4)

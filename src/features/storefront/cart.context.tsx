@@ -16,6 +16,7 @@ import {
 } from './cart.service'
 import type { CartItem, StorefrontProduct, WishlistItem } from './storefront.types'
 import { storefrontSupabase } from '@/lib/supabase/client'
+import { resolveStorefrontImageUrl } from './repositories/storefront-catalog.repository'
 
 interface CartContextValue {
   items: CartItem[]
@@ -153,6 +154,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
       sub.subscription.unsubscribe()
     }
   }, [refresh, syncAccountWishlist])
+
+  // Items added (or reloaded) before their image was signed get the real image here.
+  useEffect(() => {
+    for (const path of new Set(items.flatMap((i) => i.pendingImagePath ?? []))) {
+      void resolveStorefrontImageUrl(path, 'card')
+        .then((url) => {
+          if (!url) return
+          cartService.setResolvedImage(path, url)
+          refresh()
+        })
+        .catch(() => {
+          /* keeps the placeholder; retried on the next cart change */
+        })
+    }
+  }, [items, refresh])
 
   const totals = useMemo(() => calcCartTotal(items), [items])
 

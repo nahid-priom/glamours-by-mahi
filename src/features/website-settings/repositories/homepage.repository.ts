@@ -29,6 +29,8 @@ import {
   createEmptyShopByStyle,
 } from '../types/homepage.types'
 import { resolveWebsiteMediaUrl } from './hero.repository'
+import { PUBLIC_HOMEPAGE_COLUMNS } from '../../../../shared/storefront-feed'
+import { readFeedShell } from '@/features/storefront/lib/home-feed'
 
 const BUCKET = 'website-media'
 
@@ -537,9 +539,6 @@ export function fetchPublicHomepageSettings(): Promise<PublicHomepageSettings> {
   return sharePublicSettings('public', loadPublicHomepageSettingsFast)
 }
 
-const PUBLIC_HOMEPAGE_COLUMNS =
-  'categories_enabled, categories_title, category_ids, best_selling_enabled, best_selling_title, best_selling_description, best_selling_product_ids, new_arrivals_enabled, new_arrivals_title, new_arrivals_description, new_arrivals_product_ids, trending_enabled, trending_title, trending_description, trending_product_ids, featured_enabled, featured_title, featured_description, featured_product_ids, promo_banner_enabled, promo_banners, promo_banner_desktop_path, promo_banner_mobile_path, promo_banner_link_url, promo_banner_alt, flash_enabled, flash_title, flash_subtitle, flash_ends_at, flash_link_url, custom_sections, shop_by_style_enabled, shop_by_styles, beauty_guide_enabled, beauty_guides, customer_talk, product_badge_definitions, product_badge_assignments, organization_id'
-
 /**
  * Happy path in ONE request: the settings row scoped to the storefront org by slug
  * (no organizations lookup first). Anything unusual — no row yet, a missing column on an
@@ -548,6 +547,9 @@ const PUBLIC_HOMEPAGE_COLUMNS =
  */
 async function loadPublicHomepageSettingsFast(): Promise<PublicHomepageSettings> {
   try {
+    const primed = (await readFeedShell())?.data.settings
+    if (primed) return toPublic(mapRow({ ...(primed as unknown as RawRow), id: 'public' }))
+
     const publicDb = storefrontSupabase as typeof db
     const { data, error } = await filterByStorefrontOrg(
       publicDb

@@ -9,6 +9,8 @@ import {
   fetchStorefrontCatalogPage,
   invalidateStorefrontOrgCache,
   peekStorefrontCoverMedia,
+  primeCatalogPage,
+  primeProductRows,
   resolveStorefrontCoverMedia,
   type CatalogProductRow,
   type StorefrontCatalogPageItem,
@@ -47,6 +49,11 @@ import {
 } from './lib/homepage-smart-selection'
 import { createInflightRegistry } from '@/lib/async/share-inflight'
 import { createMicroBatcher } from '@/lib/async/micro-batch'
+import {
+  autoFetchLimit as sectionAutoFetchLimit,
+  type HomeSectionName,
+} from '../../../shared/storefront-feed'
+import { readFeedSection } from './lib/home-feed'
 
 const delay = (ms = 80) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -245,15 +252,7 @@ function mapCatalogPageItemToStorefront(
   }
 }
 
-/** Map RPC page items with batched signed image URLs (cached). */
 const EMPTY_COVER_MEDIA: StorefrontCoverMedia = { card: null, srcSet: null, premium: null }
-
-/**
- * Longest a product list waits for image signing. With batched/cached signing this is
- * normally enough for every image; anything slower renders with its placeholder and is
- * filled in afterwards (useHydratePendingProductImages), so images never block a section.
- */
-const IMAGE_WAIT_BUDGET_MS = 250
 
 /** The image fields of a storefront product for a resolved cover (placeholder when missing). */
 export function storefrontCoverMediaFields(media: StorefrontCoverMedia) {
@@ -292,49 +291,18 @@ export async function resolvePendingProductImage(
   return { ...rest, ...storefrontCoverMediaFields(media) }
 }
 
-async function mapCatalogPageItemsToStorefront(
+/**
+ * Never waits for signing: cached URLs are used at once, everything else renders with its
+ * placeholder and pendingImagePath, and the pending-image hydrator fills it in.
+ */
+function mapCatalogPageItemsToStorefront(
   items: StorefrontCatalogPageItem[],
-): Promise<StorefrontProduct[]> {
-  const mediaByPath = new Map<string, StorefrontCoverMedia>()
-  const paths = [
-    ...new Set(
-      items
-        .map((item) => item.thumbnailPath?.trim())
-        .filter((path): path is string => Boolean(path)),
-    ),
-  ]
-  // Soft-fail per image — a single Storage/sign error must never drop the
-  // whole catalog page into the PostgREST slice fallback (which showed
-  // "277 products" while rendering only HQ-sellable rows).
-  const pending: Promise<void>[] = []
-  for (const path of paths) {
-    const cached = peekStorefrontCoverMedia(path)
-    if (cached) {
-      mediaByPath.set(path, cached)
-      continue
-    }
-    pending.push(
-      resolveStorefrontCoverMedia(path)
-        .then((media) => void mediaByPath.set(path, media))
-        .catch(() => void mediaByPath.set(path, EMPTY_COVER_MEDIA)),
-    )
-  }
-  if (pending.length > 0) {
-    let budget: ReturnType<typeof setTimeout> | undefined
-    await Promise.race([
-      Promise.all(pending),
-      new Promise<void>((resolve) => {
-        budget = setTimeout(resolve, IMAGE_WAIT_BUDGET_MS)
-      }),
-    ])
-    clearTimeout(budget)
-  }
+): StorefrontProduct[] {
   return items.map((item) => {
     const path = item.thumbnailPath?.trim() || ''
     if (!path) return mapCatalogPageItemToStorefront(item, EMPTY_COVER_MEDIA)
-    const media = mediaByPath.get(path)
+    const media = peekStorefrontCoverMedia(path)
     if (media) return mapCatalogPageItemToStorefront(item, media)
-    // Still signing: render the card now (name, price, discount, stock) with its placeholder.
     return { ...mapCatalogPageItemToStorefront(item, EMPTY_COVER_MEDIA), pendingImagePath: path }
   })
 }
@@ -355,7 +323,8 @@ function applyReviewRatings(
   return products.map((p) => {
     const sum = map.get(p.id)
     if (!sum) return p
-    return { ...p, rating: sum.average, reviewCount: sum.count }
+    const { pendingRating: _done, ...rest } = p
+    return { ...rest, rating: sum.average, reviewCount: sum.count }
   })
 }
 
@@ -376,14 +345,38 @@ async function enrichProductsWithReviewRatings(
   return applyReviewRatings(products, await startReviewRatings(products.map((p) => p.id)))
 }
 
-/** Catalog RPC items → cards, with ratings fetched in parallel to image signing. */
-async function mapCatalogPageItemsWithRatings(
+const RATING_TTL_MS = 60_000
+const ratingCache = new Map<string, { average: number; count: number; at: number }>()
+
+/** Cached ratings are applied at once; the rest are marked and filled in afterwards. */
+function withDeferredRatings(products: StorefrontProduct[]): StorefrontProduct[] {
+  const now = Date.now()
+  return products.map((p) => {
+    const hit = ratingCache.get(p.id)
+    if (hit && now - hit.at < RATING_TTL_MS) {
+      return { ...p, rating: hit.average, reviewCount: hit.count }
+    }
+    return { ...p, pendingRating: true }
+  })
+}
+
+/** Rating for a card returned with pendingRating. Soft-fails to the unrated values. */
+export async function resolvePendingRating(
+  productId: string,
+): Promise<{ rating: number; reviewCount: number } | null> {
+  const map = await startReviewRatings([productId])
+  if (!map) return null
+  const sum = map.get(productId) ?? { average: 0, count: 0 }
+  ratingCache.set(productId, { ...sum, at: Date.now() })
+  return { rating: sum.average, reviewCount: sum.count }
+}
+
+/** Catalog RPC items → cards. Neither images nor ratings delay the result. */
+function mapCatalogPageItemsWithRatings(
   items: StorefrontCatalogPageItem[],
   keep: (product: StorefrontProduct) => boolean = () => true,
-): Promise<StorefrontProduct[]> {
-  const ratings = startReviewRatings(items.map((item) => item.productId))
-  const products = (await mapCatalogPageItemsToStorefront(items)).filter(keep)
-  return applyReviewRatings(products, await ratings)
+): StorefrontProduct[] {
+  return withDeferredRatings(mapCatalogPageItemsToStorefront(items).filter(keep))
 }
 
 async function listFastShopProducts(
@@ -425,7 +418,7 @@ async function loadHomepageAutoRankedProducts(
       page: 1,
       pageSize: Math.min(Math.max(limit, 1), 48),
     })
-    const products = await mapCatalogPageItemsWithRatings(rpc.items, isListingEligible)
+    const products = mapCatalogPageItemsWithRatings(rpc.items, isListingEligible)
     const sliced = products.slice(0, limit)
     setCachedHomepageAutoRank(sort, limit, sliced)
     return sliced
@@ -453,9 +446,8 @@ async function hydrateCuratedSectionProducts(
   if (productIds.length === 0 || limit <= 0) return []
   // Fetch all saved pins (capped) so early HQ-OOS IDs do not skip later eligible pins.
   const rows = await fetchPublishedProductsByIds(productIds.slice(0, 48))
-  const ratings = startReviewRatings(rows.map((row) => row.id))
-  const mapped = (await mapCatalogRowsWithinImageBudget(rows)).filter(eligible)
-  const curated = applyReviewRatings(mapped, await ratings)
+  const mapped = (await mapCatalogRowsWithoutWaiting(rows)).filter(eligible)
+  const curated = withDeferredRatings(mapped)
   return orderProductsByIds(curated, productIds).slice(0, limit)
 }
 
@@ -469,11 +461,11 @@ const PENDING_FULL_MAPPING_TTL_MS = 60_000
 
 /**
  * Curated (manually pinned) rows sign every gallery + variant image before they map.
- * Same rule as catalog RPC items: wait at most IMAGE_WAIT_BUDGET_MS for signing, then
- * render the cards (name, price, stock, discount) with placeholders and fill images in.
- * Without a slow signer the result is identical to mapCatalogRowsToStorefront.
+ * Same rule as catalog RPC items: never wait for signing over the network; render the
+ * cards (name, price, stock, discount) with placeholders and fill images in.
+ * With every URL already cached the result is identical to mapCatalogRowsToStorefront.
  */
-async function mapCatalogRowsWithinImageBudget(
+async function mapCatalogRowsWithoutWaiting(
   rows: CatalogProductRow[],
 ): Promise<StorefrontProduct[]> {
   if (rows.length === 0) return []
@@ -482,7 +474,8 @@ async function mapCatalogRowsWithinImageBudget(
   const inTime = await Promise.race([
     full.catch(() => null),
     new Promise<null>((resolve) => {
-      budget = setTimeout(() => resolve(null), IMAGE_WAIT_BUDGET_MS)
+      // Zero: cached URLs settle in microtasks, anything needing the network does not.
+      budget = setTimeout(() => resolve(null), 0)
     }),
   ])
   clearTimeout(budget)
@@ -528,7 +521,7 @@ async function resolveUnifiedHomepageSection(opts: {
     onPartial,
   } = opts
   const ids = selectedIds.map((id) => id.trim()).filter(Boolean)
-  const autoFetchLimit = Math.min(48, Math.max(limit * 2, limit + ids.length))
+  const autoFetchLimit = sectionAutoFetchLimit(limit, ids.length)
 
   // Manual hydrate + auto rank are independent — run concurrently on cold load.
   // If manual already fills `limit`, auto work is discarded (merge still correct).
@@ -563,6 +556,19 @@ export type HomepageSectionOptions = {
    * concurrent calls share one run).
    */
   onPartial?: (products: StorefrontProduct[]) => void
+}
+
+/** Move a home-feed section (if one was requested and is still fresh) into the caches. */
+async function primeHomeSection(name: HomeSectionName): Promise<void> {
+  const part = await readFeedSection(name)
+  if (!part) return
+  try {
+    const { rpc } = part.data
+    if (rpc) primeCatalogPage(rpc.args, rpc.data, part.asOf)
+    await primeProductRows(part.data, part.asOf)
+  } catch {
+    /* the section loads directly instead */
+  }
 }
 
 /**
@@ -604,7 +610,7 @@ async function listShopProductsViaRpcPage(
   // Successful RPC (including empty) is authoritative — map/enrich soft-fail only.
   let products: StorefrontProduct[] = []
   try {
-    products = await mapCatalogPageItemsWithRatings(rpc.items)
+    products = mapCatalogPageItemsWithRatings(rpc.items)
   } catch {
     products = []
   }
@@ -633,7 +639,7 @@ async function listShopProductsViaBoundedScan(
 ): Promise<StorefrontListResult> {
   const start = (page - 1) * pageSize
 
-  if (cachedCatalog) {
+  if (cachedCatalog && Date.now() - cachedCatalogAt < CATALOG_TTL_MS) {
     const filtered = applyStorefrontFilters(cachedCatalog.filter(isShopVisible), filters)
     return {
       products: await enrichProductsWithReviewRatings(filtered.slice(start, start + pageSize)),
@@ -658,7 +664,7 @@ async function listShopProductsViaBoundedScan(
         page: p,
         pageSize: BOUNDED_SCAN_PAGE_SIZE,
       })
-      const mapped = await mapCatalogPageItemsToStorefront(rpc.items)
+      const mapped = mapCatalogPageItemsToStorefront(rpc.items)
       collected.push(...mapped.filter(isShopVisible))
       const reachedEnd =
         rpc.items.length < BOUNDED_SCAN_PAGE_SIZE ||
@@ -834,11 +840,14 @@ const STATUS_TIMELINE: OrderStatus[] = ['New', 'Confirmed', 'Packed', 'Courier B
 const BEST_SELLER_EXCLUDED_NAMES = new Set(['breeze boys twin set', 'heritage wool wrap'])
 
 let cachedCatalog: StorefrontProduct[] | null = null
+let cachedCatalogAt = 0
+const CATALOG_TTL_MS = 30_000
 
 async function loadCatalog(): Promise<StorefrontProduct[]> {
-  if (cachedCatalog) return cachedCatalog
+  if (cachedCatalog && Date.now() - cachedCatalogAt < CATALOG_TTL_MS) return cachedCatalog
   const rows = await fetchPublishedCatalog()
   cachedCatalog = await mapCatalogRowsToStorefront(rows)
+  cachedCatalogAt = Date.now()
   return cachedCatalog
 }
 
@@ -991,7 +1000,7 @@ export const storefrontService = {
     }
 
     // Rare fallback for odd slug shapes: scan in-memory cache only if already warm.
-    if (cachedCatalog) {
+    if (cachedCatalog && Date.now() - cachedCatalogAt < CATALOG_TTL_MS) {
       const direct = cachedCatalog.find(
         (p) => p.slug === trimmed || matchesProductSlug(p.slug, trimmed) || p.id === trimmed,
       )
@@ -1031,6 +1040,7 @@ export const storefrontService = {
     options?: HomepageSectionOptions,
   ): Promise<StorefrontProduct[]> {
     return shareSection(sectionKey('getNewArrivals', limit, selectedIds), async () => {
+      await primeHomeSection('newArrivals')
       // Explicit selectedIds (even []) skips settings re-fetch — caller already resolved CMS.
       let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
       let enabled = true
@@ -1065,6 +1075,7 @@ export const storefrontService = {
     options?: HomepageSectionOptions,
   ): Promise<StorefrontProduct[]> {
     return shareSection(sectionKey('getTrending', limit, selectedIds), async () => {
+      await primeHomeSection('trending')
       let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
       let enabled = true
 
@@ -1098,6 +1109,7 @@ export const storefrontService = {
     selectedIds?: string[],
   ): Promise<StorefrontProduct[]> {
     return shareSection(sectionKey('getFeatured', limit, selectedIds), async () => {
+      await primeHomeSection('featured')
       let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
       let enabled = true
 
@@ -1138,8 +1150,8 @@ export const storefrontService = {
     const productIds = selectedIds.map((id) => id.trim()).filter(Boolean)
     if (productIds.length === 0) return []
     const rows = await fetchPublishedProductsByIds(productIds.slice(0, limit))
-    const mapped = await enrichProductsWithReviewRatings(
-      (await mapCatalogRowsToStorefront(rows)).filter(isListingEligible),
+    const mapped = withDeferredRatings(
+      (await mapCatalogRowsWithoutWaiting(rows)).filter(isListingEligible),
     )
     const byId = new Map(mapped.map((p) => [p.id, p] as const))
     return productIds
@@ -1154,6 +1166,7 @@ export const storefrontService = {
     options?: HomepageSectionOptions,
   ): Promise<StorefrontProduct[]> {
     return shareSection(sectionKey('getBestSellers', limit, selectedIds), async () => {
+      await primeHomeSection('bestSellers')
       let productIds = (selectedIds ?? []).map((id) => id.trim()).filter(Boolean)
       let enabled = true
 

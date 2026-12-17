@@ -10,6 +10,14 @@ import {
 import { PRODUCT_IMAGE_PRESET_WIDTH } from '@/lib/images/product-image-presets'
 import { createMicroBatcher } from '@/lib/async/micro-batch'
 import {
+  catalogPageArgs,
+  priceChangeTimes,
+  PRODUCT_SELECT,
+  STOREFRONT_ORG_EMBED,
+  type HomeFeedSection,
+} from '../../../../shared/storefront-feed'
+import { loadSharedMediaUrls } from '../lib/home-feed'
+import {
   buildWebsitePriceIndex,
   resolveWebsitePriceFromIndex,
   type BranchPriceRow,
@@ -82,7 +90,48 @@ let cachedFulfillment: {
   branchId: string | null
   locationIds: string[]
   websitePriceIndex: WebsitePriceIndex
+  at: number
 } | null = null
+/** Price, discount and stock-bearing results are only reused this briefly. */
+const VOLATILE_TTL_MS = 30_000
+
+const priceTimes = new Set<number>()
+const priceListeners = new Set<() => void>()
+let priceTimer: ReturnType<typeof setTimeout> | null = null
+
+function armPriceTimer() {
+  if (priceTimer) clearTimeout(priceTimer)
+  priceTimer = null
+  if (priceTimes.size === 0) return
+  const next = Math.min(...priceTimes)
+  // setTimeout overflows past ~24.8 days.
+  const wait = Math.min(Math.max(next - Date.now(), 0), 2_000_000_000)
+  priceTimer = setTimeout(() => {
+    const now = Date.now()
+    const due = [...priceTimes].filter((at) => at <= now)
+    for (const at of due) priceTimes.delete(at)
+    if (due.length > 0) {
+      cachedFulfillment = null
+      productRowCache.clear()
+      primedCatalogPages.clear()
+      for (const listener of priceListeners) listener()
+    }
+    armPriceTimer()
+  }, wait)
+}
+
+function watchPriceChanges(times: number[]) {
+  if (typeof window === 'undefined' || times.length === 0) return
+  for (const at of times) priceTimes.add(at)
+  armPriceTimer()
+}
+
+/** Called the moment a known price or discount starts or ends. */
+export function onPriceChange(listener: () => void): () => void {
+  priceListeners.add(listener)
+  return () => void priceListeners.delete(listener)
+}
+
 /** In-flight dedupe keyed by org — never share across tenants. */
 let fulfillmentInflight: Promise<{
   branchId: string | null
@@ -98,7 +147,7 @@ let fulfillmentInflightOrgId: string | null = null
  * `storefront_organizations_select` RLS policy exposes (this slug, not deleted).
  * Use with filterByStorefrontOrg(). Needs a single FK from the table to organizations.
  */
-export const STOREFRONT_ORG_EMBED = 'organizations!inner(id, slug, deleted_at)'
+export { STOREFRONT_ORG_EMBED }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function filterByStorefrontOrg<Q extends { eq: any; is: any }>(query: Q): Q {
@@ -136,13 +185,63 @@ export async function resolveStorefrontOrgId(): Promise<string> {
   return orgIdInflight
 }
 
+function toFulfillment(data: unknown): {
+  branchId: string | null
+  locationIds: string[]
+  websitePriceIndex: WebsitePriceIndex
+} {
+  const payload = (data ?? {}) as {
+    branch_id?: string | null
+    saleable_location_ids?: string[]
+    prices?: Array<{
+      product_id: string
+      variant_id: string | null
+      retail_price: number | null
+      discount_price: number | null
+      website_discount_enabled?: boolean | null
+      website_discount_type?: 'fixed' | 'percent' | null
+      website_discount_value?: number | null
+      website_discount_starts_at?: string | null
+      website_discount_ends_at?: string | null
+      effective_from: string
+      effective_to: string | null
+    }>
+  }
+
+  const priceRows: BranchPriceRow[] = (payload.prices ?? []).map((p) => ({
+    product_id: p.product_id,
+    variant_id: p.variant_id,
+    retail_price: p.retail_price,
+    discount_price: p.discount_price,
+    wholesale_price: null,
+    effective_from: p.effective_from,
+    effective_to: p.effective_to,
+    website_discount_enabled: p.website_discount_enabled ?? false,
+    website_discount_type: p.website_discount_type ?? null,
+    website_discount_value: p.website_discount_value ?? null,
+    website_discount_starts_at: p.website_discount_starts_at ?? null,
+    website_discount_ends_at: p.website_discount_ends_at ?? null,
+  }))
+
+  watchPriceChanges(priceChangeTimes(priceRows))
+
+  return {
+    branchId: payload.branch_id ?? null,
+    locationIds: payload.saleable_location_ids ?? [],
+    websitePriceIndex: buildWebsitePriceIndex(priceRows),
+  }
+}
+
 export async function resolveStorefrontFulfillmentContext(orgId?: string): Promise<{
   branchId: string | null
   locationIds: string[]
   websitePriceIndex: WebsitePriceIndex
 }> {
   const resolvedOrgId = orgId ?? (await resolveStorefrontOrgId())
-  if (cachedFulfillment?.orgId === resolvedOrgId) {
+  if (
+    cachedFulfillment?.orgId === resolvedOrgId &&
+    Date.now() - cachedFulfillment.at < VOLATILE_TTL_MS
+  ) {
     return {
       branchId: cachedFulfillment.branchId,
       locationIds: cachedFulfillment.locationIds,
@@ -161,44 +260,10 @@ export async function resolveStorefrontFulfillmentContext(orgId?: string): Promi
       })
       if (error) throw error
 
-      const payload = (data ?? {}) as {
-        branch_id?: string | null
-        saleable_location_ids?: string[]
-        prices?: Array<{
-          product_id: string
-          variant_id: string | null
-          retail_price: number | null
-          discount_price: number | null
-          website_discount_enabled?: boolean | null
-          website_discount_type?: 'fixed' | 'percent' | null
-          website_discount_value?: number | null
-          website_discount_starts_at?: string | null
-          website_discount_ends_at?: string | null
-          effective_from: string
-          effective_to: string | null
-        }>
-      }
-
-      const priceRows: BranchPriceRow[] = (payload.prices ?? []).map((p) => ({
-        product_id: p.product_id,
-        variant_id: p.variant_id,
-        retail_price: p.retail_price,
-        discount_price: p.discount_price,
-        wholesale_price: null,
-        effective_from: p.effective_from,
-        effective_to: p.effective_to,
-        website_discount_enabled: p.website_discount_enabled ?? false,
-        website_discount_type: p.website_discount_type ?? null,
-        website_discount_value: p.website_discount_value ?? null,
-        website_discount_starts_at: p.website_discount_starts_at ?? null,
-        website_discount_ends_at: p.website_discount_ends_at ?? null,
-      }))
-
       const ctx = {
         orgId: resolvedOrgId,
-        branchId: payload.branch_id ?? null,
-        locationIds: payload.saleable_location_ids ?? [],
-        websitePriceIndex: buildWebsitePriceIndex(priceRows),
+        ...toFulfillment(data),
+        at: Date.now(),
       }
       cachedFulfillment = ctx
       return {
@@ -270,37 +335,6 @@ type RawProduct = {
     }> | null
   }> | null
 }
-
-const PRODUCT_SELECT = `
-  id,
-  name,
-  description,
-  base_sku,
-  base_barcode,
-  selling_price,
-  unit,
-  has_variants,
-  product_type,
-  is_active,
-  status,
-  is_public_visible,
-  published_at,
-  created_at,
-  updated_at,
-  categories(id, name, code),
-  brands(id, name, code),
-  subcategories(id, name),
-  product_images(storage_path, is_cover, deleted_at, sort_order, variant_id, metadata),
-  product_variants(
-    id, sku, barcode, name, selling_price, is_active, deleted_at, image_path,
-    variant_option_values(
-      deleted_at,
-      product_options(name, deleted_at),
-      product_option_values(value, deleted_at)
-    ),
-    inventory_balances(quantity, qty_reserved, location_id, deleted_at)
-  )
-`
 
 async function mapRawProduct(
   row: RawProduct,
@@ -684,8 +718,7 @@ export async function fetchPublishedProductBySlugHint(
   return null
 }
 
-const PRODUCT_ROW_TTL_MS = 60_000
-const productRowCache = new Map<string, { row: CatalogProductRow; at: number }>()
+const productRowCache = new Map<string, { row: CatalogProductRow | null; at: number }>()
 /** Per-id in-flight dedupe — overlapping callers never fetch the same product twice. */
 const productRowInflight = new Map<string, Promise<CatalogProductRow | null>>()
 
@@ -728,8 +761,8 @@ export async function fetchPublishedProductsByIds(ids: string[]): Promise<Catalo
   const fromCache = new Map<string, CatalogProductRow>()
   for (const id of uniqueIds) {
     const hit = productRowCache.get(id)
-    if (hit && now - hit.at < PRODUCT_ROW_TTL_MS) {
-      fromCache.set(id, hit.row)
+    if (hit && now - hit.at < VOLATILE_TTL_MS) {
+      if (hit.row) fromCache.set(id, hit.row)
     } else {
       missing.push(id)
     }
@@ -760,6 +793,27 @@ export async function fetchPublishedProductsByIds(ids: string[]): Promise<Catalo
   return uniqueIds
     .map((id) => fromCache.get(id) ?? productRowCache.get(id)?.row)
     .filter((row): row is CatalogProductRow => Boolean(row))
+}
+
+/** Seed the row cache with pinned products delivered by the home feed. */
+export async function primeProductRows(feed: HomeFeedSection, asOf: number): Promise<void> {
+  if (feed.nextPriceChangeAt) watchPriceChanges([feed.nextPriceChangeAt])
+  if (feed.productIds.length === 0) return
+  const fulfillment = toFulfillment(feed.fulfillment)
+  const rows = await Promise.all(
+    (feed.rows as unknown as RawProduct[]).map((row) => mapRawProduct(row, fulfillment)),
+  )
+  const byId = new Map(rows.map((row) => [row.id, row] as const))
+  for (const id of feed.productIds) {
+    productRowCache.set(id, { row: byId.get(id) ?? null, at: asOf })
+  }
+}
+
+/** Catalog pages delivered by the home feed, keyed like the in-flight registry. */
+const primedCatalogPages = new Map<string, { data: unknown; asOf: number }>()
+
+export function primeCatalogPage(args: object, data: unknown, asOf: number): void {
+  primedCatalogPages.set(JSON.stringify(args), { data, asOf })
 }
 
 /**
@@ -825,8 +879,13 @@ function persistSignedUrlCache() {
   }, 500)
 }
 
+/** Real expiry of URLs that another visitor's request may have signed earlier. */
+const sharedExpiry = new Map<string, number>()
+
 function rememberSignedUrl(key: string, url: string) {
-  signedUrlCache.set(key, { url, expiresAt: Date.now() + SIGNED_URL_REUSE_MS })
+  const shared = sharedExpiry.get(url)
+  const expiresAt = shared ? shared - 10 * 60 * 1000 : Date.now() + SIGNED_URL_REUSE_MS
+  signedUrlCache.set(key, { url, expiresAt })
   persistSignedUrlCache()
 }
 
@@ -873,6 +932,17 @@ const signUntransformedBatch = createMicroBatcher<string>(
 )
 
 async function signStorefrontPath(path: string, preset: ProductImagePreset): Promise<string | null> {
+  const sharedKey = `${effectivePreset(path, preset)}|${path}`
+  try {
+    const shared = (await loadSharedMediaUrls([sharedKey])).get(sharedKey)
+    // Only take a URL with enough life left for the client-side reuse window.
+    if (shared && shared.expiresAt - Date.now() > 15 * 60 * 1000) {
+      sharedExpiry.set(shared.url, shared.expiresAt)
+      return shared.url
+    }
+  } catch {
+    /* sign directly below */
+  }
   if (effectivePreset(path, preset) === 'original') {
     try {
       const signed = (await signUntransformedBatch([path])).get(path)
@@ -1066,6 +1136,7 @@ export function invalidateStorefrontOrgCache() {
   fulfillmentInflightOrgId = null
   productRowCache.clear()
   productRowInflight.clear()
+  primedCatalogPages.clear()
 }
 
 export type StorefrontCatalogPageItem = {
@@ -1132,19 +1203,33 @@ const shareCatalogPage = createInflightRegistry<StorefrontCatalogPageResult>()
 export async function fetchStorefrontCatalogPage(
   params: FetchStorefrontCatalogPageParams = {},
 ): Promise<StorefrontCatalogPageResult> {
-  const args = {
-    p_org_slug: params.orgSlug ?? STOREFRONT_ORG_SLUG,
-    p_search: params.search ?? null,
-    p_category_id: params.categoryId ?? null,
-    p_brand_id: params.brandId ?? null,
-    p_min_price: params.minPrice ?? null,
-    p_max_price: params.maxPrice ?? null,
-    p_sort: params.sort ?? 'newest',
-    p_page: params.page ?? 1,
-    p_page_size: params.pageSize ?? 24,
+  const args = catalogPageArgs({ ...params, orgSlug: params.orgSlug ?? STOREFRONT_ORG_SLUG })
+  const key = JSON.stringify(args)
+  const primed = primedCatalogPages.get(key)
+  // Used once, so a later refetch always asks the database.
+  primedCatalogPages.delete(key)
+  if (primed && Date.now() - primed.asOf < VOLATILE_TTL_MS) {
+    return toCatalogPage(primed.data, params)
   }
 
-  return shareCatalogPage(JSON.stringify(args), () => runCatalogPageRpc(args, params))
+  return shareCatalogPage(key, () => runCatalogPageRpc(args, params))
+}
+
+function toCatalogPage(
+  data: unknown,
+  params: FetchStorefrontCatalogPageParams,
+): StorefrontCatalogPageResult {
+  const payload = (data ?? {}) as Partial<StorefrontCatalogPageResult> & {
+    items?: StorefrontCatalogPageItem[]
+  }
+  return {
+    items: payload.items ?? [],
+    total_count: Number(payload.total_count ?? 0),
+    page: Number(payload.page ?? params.page ?? 1),
+    page_size: Number(payload.page_size ?? params.pageSize ?? 24),
+    fulfillment_branch_id: payload.fulfillment_branch_id ?? null,
+    asOf: payload.asOf ?? new Date().toISOString(),
+  }
 }
 
 async function runCatalogPageRpc(
@@ -1163,19 +1248,7 @@ async function runCatalogPageRpc(
       ) => ReturnType<typeof supabase.rpc>
     )('get_storefront_catalog_page', args)
 
-    if (!error) {
-      const payload = (data ?? {}) as Partial<StorefrontCatalogPageResult> & {
-        items?: StorefrontCatalogPageItem[]
-      }
-      return {
-        items: payload.items ?? [],
-        total_count: Number(payload.total_count ?? 0),
-        page: Number(payload.page ?? params.page ?? 1),
-        page_size: Number(payload.page_size ?? params.pageSize ?? 24),
-        fulfillment_branch_id: payload.fulfillment_branch_id ?? null,
-        asOf: payload.asOf ?? new Date().toISOString(),
-      }
-    }
+    if (!error) return toCatalogPage(data, params)
 
     lastError = error
     if (!isStatementTimeoutError(error) || attempt >= maxAttempts) break

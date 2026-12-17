@@ -28,31 +28,34 @@ function SocialIcon({
 }
 
 export function UtilityBar() {
-  const { data } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: ['storefront', 'public-navbar'],
     queryFn: () => navbarService.fetchPublic(),
     staleTime: 5 * 60 * 1000,
   })
 
+  // Defaults only hold the space while loading; they are never shown before the real data.
+  const pendingClass = isPending ? 'invisible' : ''
   const location = data?.locationText || 'Dhaka, Bangladesh'
   const phone = data?.phone || brandConfig.phone
-  const facebook = data?.facebookUrl || ''
-  const instagram = data?.instagramUrl || ''
-  const youtube = data?.youtubeUrl || ''
-  const tiktok = data?.tiktokUrl || ''
+  const socialFallback = isPending ? '#' : ''
+  const facebook = data?.facebookUrl || socialFallback
+  const instagram = data?.instagramUrl || socialFallback
+  const youtube = data?.youtubeUrl || socialFallback
+  const tiktok = data?.tiktokUrl || socialFallback
 
   return (
     <div className="hidden border-b border-white/10 bg-[#4A0E1A] text-white sm:block">
       <div className="sf-container flex h-9 max-w-[1440px] items-center justify-between gap-3 text-[11px] font-medium">
         <div className="flex min-w-0 items-center gap-4 text-white/90">
-          <span className="hidden items-center gap-1.5 xl:inline-flex">
+          <span className={`hidden items-center gap-1.5 xl:inline-flex ${pendingClass}`}>
             <MapPin className="h-3 w-3 text-[#D4AF37]" aria-hidden />
             {location}
           </span>
           {phone ? (
             <a
               href={`tel:${phone.replace(/\s+/g, '')}`}
-              className="inline-flex items-center gap-1.5 transition hover:text-white"
+              className={`inline-flex items-center gap-1.5 transition hover:text-white ${pendingClass}`}
             >
               <Phone className="h-3 w-3 text-[#D4AF37]" aria-hidden />
               {phone}
@@ -79,6 +82,7 @@ export function UtilityBar() {
 
         <div className="flex items-center gap-2.5">
           <span className="hidden text-white/70 lg:inline">Follow Us:</span>
+          <div className={`flex items-center gap-2.5 ${pendingClass}`}>
           <SocialIcon label="Facebook" href={facebook}>
             <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
               <path d="M14 9h3V6h-3c-1.7 0-3 1.3-3 3v2H8v3h3v7h3v-7h3l1-3h-4V9c0-.6.4-1 1-1Z" />
@@ -101,6 +105,7 @@ export function UtilityBar() {
               <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.2a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.73a8.19 8.19 0 0 0 4.76 1.52V6.8a4.85 4.85 0 0 1-1-.11Z" />
             </svg>
           </SocialIcon>
+          </div>
         </div>
       </div>
     </div>

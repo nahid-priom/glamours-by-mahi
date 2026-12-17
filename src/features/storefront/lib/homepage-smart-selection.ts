@@ -30,7 +30,8 @@ export const HOMEPAGE_RANK_WINDOWS = {
 export const TRENDING_RANKING_SOURCE = 'sales_momentum_7d' as const
 export const TRENDING_ENGAGEMENT_AVAILABLE = false
 
-const AUTO_RANK_TTL_MS = 90_000
+/** Only bridges warm-up and first render; these cards carry price and stock. */
+const AUTO_RANK_TTL_MS = 10_000
 
 type CacheEntry = {
   at: number

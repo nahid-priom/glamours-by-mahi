@@ -1,10 +1,13 @@
 /// <reference types="vitest/config" />
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { visualizer } from 'rollup-plugin-visualizer'
 import path from 'path'
+import { handleHomeFeed } from './api/_lib/home-feed.ts'
+import { HOME_FEED_PATH } from './shared/storefront-feed.ts'
+import { STOREFRONT_PATH } from './src/lib/deployment/storefront-path.ts'
 
 const PWA_MANIFEST = {
   name: 'Glamorous Gallery By Mahi',
@@ -71,9 +74,59 @@ function preloadStorefrontEarlyBoot(): Plugin {
         const links = [...files]
           .filter((file) => !html.includes(`/${file}"`))
           .map((file) => `    <link rel="modulepreload" crossorigin href="/${file}">`)
+        // The header lives in the layout chunk; fetched only on storefront paths.
+        const layout = Object.values(bundle).find(
+          (out) =>
+            out.type === 'chunk' &&
+            out.facadeModuleId
+              ?.replace(/\\/g, '/')
+              .endsWith('/src/features/storefront/StorefrontLayout.tsx'),
+        )
+        const before = new Set(files)
+        if (layout) visit(layout.fileName)
+        const layoutFiles = [...files].filter(
+          (file) => !before.has(file) && !html.includes(`/${file}"`),
+        )
+        if (layoutFiles.length > 0) {
+          links.push(
+            `    <script>if(${STOREFRONT_PATH}.test(location.pathname))${JSON.stringify(layoutFiles)}.forEach(function(f){var l=document.createElement('link');l.rel='modulepreload';l.crossOrigin='';l.href='/'+f;document.head.appendChild(l)})</script>`,
+          )
+        }
         if (links.length === 0) return html
-        return html.replace('</head>', `${links.join('\n')}\n  </head>`)
+        return html.replace('</head>', () => `${links.join('\n')}\n  </head>`)
       },
+    },
+  }
+}
+
+/** Serves the Vercel function /api/storefront/home-feed in `vite` and `vite preview`. */
+function storefrontHomeFeed(): Plugin {
+  let env: Record<string, string> = {}
+  const middleware: Connect.NextHandleFunction = (req, res, next) => {
+    if (!req.url?.startsWith(HOME_FEED_PATH)) return next()
+    void handleHomeFeed(new Request(`http://localhost${req.url}`, { method: req.method }), {
+      supabaseUrl: env.VITE_SUPABASE_URL,
+      anonKey: env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    })
+      .then(async (response) => {
+        res.statusCode = response.status
+        response.headers.forEach((value, key) => res.setHeader(key, value))
+        // No CDN locally: never let the browser keep product data.
+        res.setHeader('cache-control', 'no-store')
+        res.end(await response.text())
+      })
+      .catch(next)
+  }
+  return {
+    name: 'storefront-home-feed',
+    config(config, { mode }) {
+      env = loadEnv(mode, config.envDir || process.cwd(), 'VITE_')
+    },
+    configureServer(server) {
+      server.middlewares.use(middleware)
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(middleware)
     },
   }
 }
@@ -86,6 +139,7 @@ export default defineConfig({
   plugins: [
     injectBuildIdMeta(),
     preloadStorefrontEarlyBoot(),
+    storefrontHomeFeed(),
     react({
       jsxRuntime: 'automatic',
     }),

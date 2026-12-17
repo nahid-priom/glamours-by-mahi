@@ -3,6 +3,8 @@ import { brandConfig } from '@/config/brand'
 import { resolveStorefrontOrgId } from '@/features/storefront/repositories/storefront-catalog.repository'
 import { validateProductImageFile } from '@/features/products/repositories/catalog.repository'
 import { getDefaultNavbarNavLinks } from '../lib/default-nav-links'
+import { PUBLIC_NAVBAR_COLUMNS } from '../../../../shared/storefront-feed'
+import { readFeedShell } from '@/features/storefront/lib/home-feed'
 import type {
   NavbarNavLink,
   NavbarSettings,
@@ -242,14 +244,15 @@ export async function uploadNavbarLinkIcon(linkId: string, file: File): Promise<
 export async function fetchPublicNavbarSettings(): Promise<PublicNavbarSettings> {
   const publicDb = storefrontSupabase as typeof db
   try {
-    const orgId = await resolveStorefrontOrgId()
-    const { data, error } = await publicDb
-      .from('website_navbar_settings')
-      .select(
-        'location_text, phone, facebook_url, instagram_url, youtube_url, tiktok_url, menu_category_ids, nav_links',
-      )
-      .eq('organization_id', orgId)
-      .maybeSingle()
+    const primed = (await readFeedShell())?.data.navbar
+    const orgId = primed ? 'public' : await resolveStorefrontOrgId()
+    const { data, error } = primed
+      ? { data: primed, error: null }
+      : await publicDb
+          .from('website_navbar_settings')
+          .select(PUBLIC_NAVBAR_COLUMNS)
+          .eq('organization_id', orgId)
+          .maybeSingle()
 
     // Storefront never shows the hard-coded default nav links: when no links are
     // configured, the header shows only the fixed Home link.
